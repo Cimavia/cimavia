@@ -17,10 +17,10 @@ import {
   useMarkFeedbackRead,
   useSessionFeedback,
 } from "@/feature/feedback/hook/useFeedbacks";
-import { useNextInboxPage } from "@/feature/feedback/hook/useNextInboxPage";
 import { AppShell } from "@/feature/shell";
 import { CmvEmptyState, CmvErrorState } from "@/shared/component";
 import { useDebouncedValue } from "@/shared/hook/useDebouncedValue";
+import { useNextBoxPage } from "@/shared/hook/useNextBoxPage";
 import { ApiError } from "@/shared/lib/api";
 
 // `getRouteApi` plutôt qu'un import de `Route` : l'écran est importé PAR la route, l'inverse
@@ -83,7 +83,7 @@ function FeedbackInbox() {
 
   const inbox = useFeedbackInbox(filter);
   const counts = useFeedbackCounts();
-  const nextPage = useNextInboxPage(inbox, `${filter.segment}|${filter.q}`);
+  const nextPage = useNextBoxPage(inbox, `${filter.segment}|${filter.q}`);
   const feedbacks = inbox.data ?? [];
 
   const { feedback: openedId, session: openedSessionId } = route.useSearch();

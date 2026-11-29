@@ -6,7 +6,6 @@ import {
   InvoiceStatus,
   MessageType,
   ProblemType,
-  type ReminderDto,
   ReminderStatus,
   Role,
 } from "@cmv/shared";
@@ -27,6 +26,7 @@ import {
 import { app, baseURL } from "../support/app";
 import { fromTemplate } from "../support/fixtures";
 import { grantPlan, type SharedPlanWorld, sharedPlanWorld } from "../support/plan-sharing";
+import { remindersOf } from "../support/reminders";
 import { deleteAtLatest, patchAtLatest } from "../support/version";
 
 /** Le refus d'une écriture dans l'archive d'un suivi terminé. */
@@ -78,9 +78,7 @@ describe("Rupture d'un lien : l'archive se relit, et ne s'écrit plus", () => {
     );
   const sheetPath = () => `/athletes/${world.ids.ti}/sheet`;
   const overdueOf = async (coach: Agent) =>
-    ((await coach.get("/reminders")).body as ReminderDto[]).filter(
-      (reminder) => reminder.entityId === invoiceId,
-    );
+    (await remindersOf(coach)).filter((reminder) => reminder.entityId === invoiceId);
 
   beforeAll(async () => {
     world = await sharedPlanWorld("relation-end");

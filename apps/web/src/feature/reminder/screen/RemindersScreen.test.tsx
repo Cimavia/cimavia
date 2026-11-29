@@ -6,8 +6,8 @@ import {
   ReminderStatus,
   snoozedDueAt,
 } from "@cmv/shared";
-import { waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reminderApi } from "@/feature/reminder/api";
 import { renderInRoute } from "../../../../test/render";
 import { RemindersScreen } from "./RemindersScreen";
@@ -23,7 +23,9 @@ vi.mock("@/feature/reminder/api", async (importOriginal) => {
     ...actual,
     reminderApi: {
       ...actual.reminderApi,
-      list: vi.fn(),
+      pending: vi.fn(),
+      history: vi.fn(),
+      summary: vi.fn(),
       update: vi.fn(),
       updateStatus: vi.fn(),
     },
@@ -67,11 +69,25 @@ const DISMISSED = reminder({
 });
 
 const ALL = [ON_PLAN, OVERDUE_INVOICE, ORPHAN, DISMISSED];
+const PENDING = [ON_PLAN, OVERDUE_INVOICE];
+const HANDLED = [ORPHAN, DISMISSED];
 
-// Une panne ne vaut que pour le premier appel : le réessai reçoit la liste entière.
-async function mount(reminders: ReminderDto[] | Error = ALL) {
-  vi.mocked(reminderApi.list).mockResolvedValue(reminders instanceof Error ? ALL : reminders);
-  if (reminders instanceof Error) vi.mocked(reminderApi.list).mockRejectedValueOnce(reminders);
+type Mount = { pending?: ReminderDto[] | Error; handled?: ReminderDto[] | Error };
+
+// Une panne ne vaut que pour le premier appel : le réessai reçoit le segment entier.
+function answer<T>(fn: (...args: never[]) => Promise<T>, ok: T, value: T | Error) {
+  vi.mocked(fn).mockResolvedValue(ok);
+  if (value instanceof Error) vi.mocked(fn).mockRejectedValueOnce(value);
+}
+
+async function mount({ pending = PENDING, handled = HANDLED }: Mount = {}) {
+  answer(reminderApi.pending, pending instanceof Error ? PENDING : pending, pending);
+  const page = (items: ReminderDto[]) => ({ items, nextCursor: null });
+  answer(
+    reminderApi.history,
+    page(handled instanceof Error ? HANDLED : handled),
+    handled instanceof Error ? handled : page(handled),
+  );
   const view = await renderInRoute(<RemindersScreen />, {
     path: "/reminders",
     links: ["/plans/$planId", "/invoices"],
@@ -82,6 +98,11 @@ async function mount(reminders: ReminderDto[] | Error = ALL) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(reminderApi.summary).mockResolvedValue({
+    dueCount: 1,
+    pendingCount: 2,
+    handledCount: 130,
+  });
   vi.mocked(reminderApi.updateStatus).mockImplementation(async (id, { status }) =>
     reminder({ ...(ALL.find((item) => item.id === id) as ReminderDto), status }),
   );
@@ -89,7 +110,7 @@ beforeEach(() => {
 
 describe("RemindersScreen — les états", () => {
   it("dit qu'il charge tant que la liste n'est pas arrivée", async () => {
-    vi.mocked(reminderApi.list).mockReturnValue(new Promise(() => {}));
+    vi.mocked(reminderApi.pending).mockReturnValue(new Promise(() => {}));
 
     const { getByText } = await renderInRoute(<RemindersScreen />, { path: "/reminders" });
 
@@ -97,28 +118,64 @@ describe("RemindersScreen — les états", () => {
   });
 
   // « Aucun rappel » sur une panne réseau serait un mensonge : l'erreur a son propre état.
-  it("dit la panne sans segments, puis relit la liste au réessai", async () => {
-    const { user, getByRole, getByText, findByText, queryByRole } = await mount(
-      new Error("réseau"),
-    );
+  it("dit la panne, puis relit les rappels à traiter au réessai", async () => {
+    const { user, getByRole, getByText, findByText } = await mount({
+      pending: new Error("réseau"),
+    });
 
     expect(getByText("common.errorTitle")).toBeInTheDocument();
-    expect(queryByRole("button", { name: "reminder.segment.PENDING" })).toBeNull();
 
     await user.click(getByRole("button", { name: "common.retry" }));
 
     expect(await findByText("Relancer Léa")).toBeInTheDocument();
-    expect(reminderApi.list).toHaveBeenCalledTimes(2);
+    expect(reminderApi.pending).toHaveBeenCalledTimes(2);
+  });
+
+  // La même panne fait tomber le résumé : le réessai le relit aussi, les totaux reviennent.
+  it("relit aussi le résumé au réessai, et les segments retrouvent leur total", async () => {
+    vi.mocked(reminderApi.summary).mockRejectedValueOnce(new Error("réseau"));
+    const { user, getByRole, findByRole } = await mount({ pending: new Error("réseau") });
+    expect(getByRole("button", { name: "reminder.segmentName.HANDLED" })).toBeInTheDocument();
+
+    await user.click(getByRole("button", { name: "common.retry" }));
+
+    expect(await findByRole("button", { name: "reminder.segment.HANDLED" })).toBeInTheDocument();
+    expect(reminderApi.summary).toHaveBeenCalledTimes(2);
+  });
+
+  // Deux lectures depuis #106 : l'historique en panne ne retire pas l'ordre de travail.
+  it("la panne de l'historique n'éteint pas les rappels à traiter", async () => {
+    const { user, getByRole, findByText, queryByText } = await mount({
+      handled: new Error("réseau"),
+    });
+
+    await user.click(getByRole("button", { name: "reminder.segment.HANDLED" }));
+    expect(await findByText("common.errorTitle")).toBeInTheDocument();
+
+    await user.click(getByRole("button", { name: "reminder.segment.PENDING" }));
+    expect(queryByText("common.errorTitle")).toBeNull();
+    expect(await findByText("Relancer Léa")).toBeInTheDocument();
+  });
+
+  // Inconnus, les totaux ne s'écrivent pas : « Traités (0) » sur une panne serait un mensonge.
+  it("tait les totaux des segments quand le résumé manque", async () => {
+    vi.mocked(reminderApi.summary).mockRejectedValue(new Error("réseau"));
+    const { findByRole, queryByRole } = await mount();
+
+    expect(
+      await findByRole("button", { name: "reminder.segmentName.HANDLED" }),
+    ).toBeInTheDocument();
+    expect(queryByRole("button", { name: "reminder.segment.HANDLED" })).toBeNull();
   });
 
   it("dit le vide de chaque segment avec son propre message", async () => {
-    const { user, getByRole, getByText } = await mount([]);
+    const { user, getByRole, findByText, getByText } = await mount({ pending: [], handled: [] });
 
     expect(getByText("reminder.empty.PENDING.title")).toBeInTheDocument();
 
     await user.click(getByRole("button", { name: "reminder.segment.HANDLED" }));
 
-    expect(getByText("reminder.empty.HANDLED.title")).toBeInTheDocument();
+    expect(await findByText("reminder.empty.HANDLED.title")).toBeInTheDocument();
   });
 });
 
@@ -131,13 +188,18 @@ describe("RemindersScreen — la liste", () => {
       "reminder.reason.invoiceOverdue",
     ]);
 
+    // L'historique ne se lit qu'au segment qui le montre : les totaux viennent du résumé.
+    expect(reminderApi.history).not.toHaveBeenCalled();
     await user.click(getByRole("button", { name: "reminder.segment.HANDLED" }));
 
     // Ni note ni motif : « — », pas un texte fabriqué.
-    expect(getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "—",
-      "Abandonné",
-    ]);
+    await waitFor(() =>
+      expect(getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+        "—",
+        "Abandonné",
+      ]),
+    );
+    expect(reminderApi.history).toHaveBeenCalledWith(null);
     expect(queryByText("Relancer Léa")).toBeNull();
     expect(getAllByRole("button", { name: "reminder.reopen" })).toHaveLength(2);
   });
@@ -162,11 +224,14 @@ describe("RemindersScreen — la liste", () => {
 
   // `targetLabel` à null : la cible a disparu (dette N-4). Un lien y serait un lien mort.
   it("tait le lien d'une cible disparue", async () => {
-    const { user, getByRole, getByText, queryAllByRole } = await mount([ORPHAN]);
+    const { user, getByRole, findByText, queryAllByRole } = await mount({
+      pending: [],
+      handled: [ORPHAN],
+    });
 
     await user.click(getByRole("button", { name: "reminder.segment.HANDLED" }));
 
-    expect(getByText("reminder.targetLine")).toBeInTheDocument();
+    expect(await findByText("reminder.targetLine")).toBeInTheDocument();
     expect(queryAllByRole("link")).toHaveLength(0);
   });
 });
@@ -184,12 +249,16 @@ describe("RemindersScreen — les transitions", () => {
     expect(await view.findByRole("status")).toHaveTextContent(`reminder.toast.${status}`);
     expect(reminderApi.updateStatus).toHaveBeenCalledWith("r_plan", { status });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: notificationKeys.all });
-    await waitFor(() => expect(reminderApi.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(reminderApi.pending).toHaveBeenCalledTimes(2));
+    expect(reminderApi.summary).toHaveBeenCalledTimes(2);
   });
 
   it("rouvre un rappel traité", async () => {
     const { user, getByRole, getAllByRole, findByRole } = await mount();
     await user.click(getByRole("button", { name: "reminder.segment.HANDLED" }));
+    await waitFor(() =>
+      expect(getAllByRole("button", { name: "reminder.reopen" })).toHaveLength(2),
+    );
 
     await user.click(getAllByRole("button", { name: "reminder.reopen" })[1] as HTMLElement);
 
@@ -252,5 +321,60 @@ describe("RemindersScreen — repousser", () => {
     expect(dueAt >= snoozedDueAt("NEXT_WEEK", before)).toBe(true);
     expect(dueAt <= snoozedDueAt("NEXT_WEEK", after)).toBe(true);
     expect(queryByRole("button", { name: "reminder.snooze.NEXT_WEEK" })).toBeNull();
+  });
+});
+
+describe("RemindersScreen — l'historique par pages (#106)", () => {
+  /** jsdom n'a pas d'`IntersectionObserver` : celui-ci dit quand le repère du pied entre à l'écran. */
+  let seeSentinel: () => void = () => undefined;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe() {
+          seeSentinel = () => act(() => this.callback([{ isIntersecting: true }]));
+        }
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function openHistory() {
+    const view = await mount();
+    vi.mocked(reminderApi.history).mockReset();
+    vi.mocked(reminderApi.history)
+      .mockResolvedValueOnce({ items: [ORPHAN], nextCursor: "c1" })
+      .mockResolvedValue({ items: [DISMISSED], nextCursor: null });
+    await view.user.click(view.getByRole("button", { name: "reminder.segment.HANDLED" }));
+    expect(await view.findByText("reminder.targetLine")).toBeInTheDocument();
+    return view;
+  }
+
+  it("descend par le curseur de la page précédente quand le coach arrive au pied", async () => {
+    const { findByText, queryByText } = await openHistory();
+
+    seeSentinel();
+
+    expect(await findByText("Abandonné")).toBeInTheDocument();
+    expect(reminderApi.history).toHaveBeenLastCalledWith("c1");
+    // Tout est chargé : plus de pied de liste à observer.
+    await waitFor(() => expect(queryByText("reminder.history.next.loading")).toBeNull());
+  });
+
+  it("dit l'échec de la page suivante, garde ce qui est chargé, et la redemande au réessai", async () => {
+    const view = await openHistory();
+    vi.mocked(reminderApi.history).mockRejectedValueOnce(new Error("réseau"));
+
+    seeSentinel();
+
+    expect(await view.findByText("reminder.history.next.error")).toBeInTheDocument();
+    expect(view.getByText("reminder.targetLine")).toBeInTheDocument();
+
+    await view.user.click(view.getByRole("button", { name: "common.retry" }));
+
+    expect(await view.findByText("Abandonné")).toBeInTheDocument();
   });
 });

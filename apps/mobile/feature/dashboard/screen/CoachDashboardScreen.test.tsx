@@ -142,7 +142,7 @@ beforeEach(() => {
   calls.feedbacks.mockResolvedValue(FEEDBACK_COUNTS);
   calls.invoices.mockResolvedValue([invoice("i-1", "2020-01-01"), invoice("i-2", "2099-01-01")]);
   calls.conversations.mockResolvedValue([CONVERSATION]);
-  calls.reminders.mockResolvedValue({ dueCount: 3, pendingCount: 5 });
+  calls.reminders.mockResolvedValue({ dueCount: 3, pendingCount: 5, handledCount: 0 });
   vi.mocked(accountApi.listInvitations).mockResolvedValue([]);
   calls.organizationInvitations.mockResolvedValue([]);
   vi.mocked(organizationApi.acceptInvitation).mockResolvedValue(undefined);
@@ -334,7 +334,7 @@ describe("CoachDashboardScreen — la panne et le rafraîchissement", () => {
     const { container, findByText } = renderRn(<CoachDashboardScreen />);
     await findByText("common.retry");
     for (const call of Object.values(calls)) call.mockClear();
-    calls.reminders.mockResolvedValue({ dueCount: 3, pendingCount: 5 });
+    calls.reminders.mockResolvedValue({ dueCount: 3, pendingCount: 5, handledCount: 0 });
 
     pressButton(container, "common.retry");
 

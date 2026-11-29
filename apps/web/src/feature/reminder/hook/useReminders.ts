@@ -2,11 +2,10 @@ import type {
   CreateReminderInput,
   ReminderDto,
   ReminderStatusType,
-  ReminderSummaryDto,
   UpdateReminderInput,
 } from "@cmv/shared";
-import { notificationKeys } from "@cmv/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { notificationKeys, reminderQueries } from "@cmv/shared";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reminderApi, reminderKeys } from "@/feature/reminder/api";
 import { useMutationToast } from "@/shared/hook/useMutationToast";
 import { formatDateTime } from "@/shared/util/date.util";
@@ -15,23 +14,32 @@ import { formatDateTime } from "@/shared/util/date.util";
 // `pnpm check:i18n`, qui vérifie qu'elles existent toutes au catalogue.
 // i18n-values reminder.toast: ReminderStatus, created, snoozed
 
-export function useReminders() {
-  return useQuery<ReminderDto[]>({
-    queryKey: reminderKeys.list(),
-    queryFn: reminderApi.list,
-  });
+/** Les rappels à traiter, le plus en retard en tête (#106) : une lecture bornée, sans page suivante. */
+export function usePendingReminders() {
+  return useQuery(reminderQueries(reminderApi).pending);
 }
 
 /**
- * Les compteurs seuls, pour une tuile de tableau de bord : deux entiers plutôt que les 200 lignes
- * de `useReminders`. Même racine de cache que la liste, donc toute mutation de rappel le périme
- * déjà (cf. `useReminderMutation`) — il n'y a pas d'invalidation de plus à écrire.
+ * L'historique — faits et abandonnés —, par pages (#106) : le plus récemment touché d'abord, les
+ * suivantes à la demande (`fetchNextPage`, quand le coach descend). `data` est l'historique à plat,
+ * chaque rappel une fois (`boxOfPages`) : un rappel rouvert puis retraité pendant qu'on descend
+ * remonte en tête, et la page d'où il vient le garde encore.
+ *
+ * `enabled` : l'historique ne se lit qu'au segment qui le montre. Les totaux des segments viennent
+ * du résumé, pas des lignes chargées — rien ne justifie de le demander pour l'écran « À traiter ».
+ */
+export function useReminderHistory(enabled: boolean) {
+  return useInfiniteQuery({ ...reminderQueries(reminderApi).history, enabled });
+}
+
+/**
+ * Les compteurs seuls, sans les lignes : la tuile du tableau de bord, et le total de chaque segment
+ * de « Mes rappels » (#106) — les segments ne sont plus chargés en entier. Même racine de cache que
+ * les deux segments, donc toute mutation de rappel le périme déjà (cf. `useReminderMutation`) — il
+ * n'y a pas d'invalidation de plus à écrire.
  */
 export function useReminderSummary() {
-  return useQuery<ReminderSummaryDto>({
-    queryKey: reminderKeys.summary(),
-    queryFn: reminderApi.summary,
-  });
+  return useQuery(reminderQueries(reminderApi).summary);
 }
 
 /**

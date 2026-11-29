@@ -1,10 +1,12 @@
 import type {
   CreateReminderInput,
   ReminderDto,
+  ReminderHistoryPageDto,
   ReminderSummaryDto,
   UpdateReminderInput,
   UpdateReminderStatusInput,
 } from "../dto/reminder.schema";
+import { boxPagesOptions } from "../util/box-pages.util";
 import type { ApiClient } from "./client";
 
 /**
@@ -23,8 +25,11 @@ import type { ApiClient } from "./client";
  */
 export const reminderKeys = {
   all: ["reminders"] as const,
-  list: () => ["reminders", "list"] as const,
-  // Sous la MÊME racine que la liste : toute mutation de rappel doit périmer le résumé aussi, et
+  /** Les rappels à traiter (#106) : une seule lecture, bornée, sans page suivante. */
+  pending: () => ["reminders", "pending"] as const,
+  /** L'historique, par pages (#106) : la clé d'une requête infinie. */
+  history: () => ["reminders", "history"] as const,
+  // Sous la MÊME racine que les deux segments : toute mutation de rappel doit périmer le résumé aussi, et
   // `useReminderMutation` invalide déjà `all` d'un seul geste — le compteur suit sans une ligne de
   // plus. Une racine à part aurait laissé une tuile figée après un « marquer fait ».
   summary: () => ["reminders", "summary"] as const,
@@ -32,13 +37,19 @@ export const reminderKeys = {
 
 export type ReminderApi = {
   /**
-   * Les rappels à traiter d'abord (le plus en retard en tête), puis les traités (les plus récemment
-   * touchés en tête). L'ordre est imposé par l'API : le client segmente, il ne retrie pas.
+   * Les rappels à traiter, le plus en retard en tête (#106) — `REMINDER_PAGE_SIZE` au plus, sans
+   * page suivante : l'ordre de travail, imposé par l'API.
    */
-  list: () => Promise<ReminderDto[]>;
+  pending: () => Promise<ReminderDto[]>;
   /**
-   * Les deux compteurs, sans les lignes : de quoi alimenter une tuile de tableau de bord. Le comptage
-   * est fait en SQL — charger la liste pour la mesurer renoncerait à l'index.
+   * Une page de l'historique — faits et abandonnés —, du plus récemment touché au plus ancien
+   * (#106). `before` est le `nextCursor` de la page précédente, `null` pour la première.
+   */
+  history: (before: string | null) => Promise<ReminderHistoryPageDto>;
+  /**
+   * Les compteurs, sans les lignes : la tuile du tableau de bord, et le total de chaque segment de
+   * « Mes rappels » (#106). Le comptage est fait en SQL — charger les listes pour les mesurer
+   * renoncerait à l'index.
    */
   summary: () => Promise<ReminderSummaryDto>;
   /** 400 si la cible n'appartient pas au coach — elle n'est pas contrainte par une clé étrangère. */
@@ -58,10 +69,33 @@ export type ReminderApi = {
 
 export function createReminderApi(api: ApiClient): ReminderApi {
   return {
-    list: () => api.get<ReminderDto[]>("/reminders"),
+    pending: () => api.get<ReminderDto[]>("/reminders/pending"),
+    history: (before) =>
+      api.get<ReminderHistoryPageDto>(
+        before == null
+          ? "/reminders/handled"
+          : `/reminders/handled?before=${encodeURIComponent(before)}`,
+      ),
     summary: () => api.get<ReminderSummaryDto>("/reminders/summary"),
     create: (input) => api.post<ReminderDto>("/reminders", input),
     updateStatus: (id, input) => api.patch<ReminderDto>(`/reminders/${id}/status`, input),
     update: (id, input) => api.patch<ReminderDto>(`/reminders/${id}`, input),
+  };
+}
+
+/**
+ * Les trois lectures de « Mes rappels », clé et appel ensemble (#106) : les rappels à traiter,
+ * l'historique par pages, le résumé. Le web et le mobile les lisent telles quelles, et n'y ajoutent
+ * que leurs réglages (`enabled` de l'historique) — écrites deux fois, une clé aurait pu changer
+ * d'un côté sans l'autre.
+ *
+ * L'API est passée à chaque lecture, et non liée une fois pour toutes : c'est elle que les tests
+ * des apps remplacent, au module qui l'expose.
+ */
+export function reminderQueries(reminders: ReminderApi) {
+  return {
+    pending: { queryKey: reminderKeys.pending(), queryFn: () => reminders.pending() },
+    history: { queryKey: reminderKeys.history(), ...boxPagesOptions(reminders.history) },
+    summary: { queryKey: reminderKeys.summary(), queryFn: () => reminders.summary() },
   };
 }

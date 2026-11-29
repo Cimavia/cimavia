@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ReminderEntityType, ReminderStatus } from "../dto/reminder.schema";
 import type { ApiClient } from "./client";
-import { createReminderApi, reminderKeys } from "./reminder.api";
+import { createReminderApi, reminderKeys, reminderQueries } from "./reminder.api";
 
 // Client factice : on n'exerce pas le réseau ici (c'est le rôle des e2e), mais le CONTRAT —
 // quel verbe sur quel chemin, avec quel corps. C'est ce qui casse en silence quand une route bouge.
@@ -24,14 +24,27 @@ function spyClient() {
 }
 
 describe("createReminderApi", () => {
-  it("liste les rappels sur une route unique (l'API sert les deux segments)", async () => {
+  // Deux routes depuis #106 : seul l'historique est paginé.
+  it("lit les rappels à traiter sur leur propre route", async () => {
     const { api, calls } = spyClient();
-    await createReminderApi(api).list();
+    await createReminderApi(api).pending();
 
-    expect(calls).toEqual([{ method: "GET", path: "/reminders", body: undefined }]);
+    expect(calls).toEqual([{ method: "GET", path: "/reminders/pending", body: undefined }]);
   });
 
-  // Route SÉPARÉE de la liste, pour la même raison que `unread-count` côté notifications : une
+  it("lit la première page de l'historique sans curseur, la suivante avec", async () => {
+    const { api, calls } = spyClient();
+    const reminders = createReminderApi(api);
+    await reminders.history(null);
+    await reminders.history("abc_-1");
+
+    expect(calls.map((call) => call.path)).toEqual([
+      "/reminders/handled",
+      "/reminders/handled?before=abc_-1",
+    ]);
+  });
+
+  // Route SÉPARÉE des segments, pour la même raison que `unread-count` côté notifications : une
   // tuile veut un chiffre, pas 200 lignes.
   it("lit le résumé sur sa propre route", async () => {
     const { api, calls } = spyClient();
@@ -103,25 +116,54 @@ describe("createReminderApi", () => {
 });
 
 describe("reminderKeys", () => {
-  // La liste doit partager la racine : les mutations invalident `all`, et c'est ce préfixe commun
-  // qui fait tomber la liste d'un seul geste.
-  it("préfixe la liste par la racine", () => {
-    expect(reminderKeys.list()[0]).toBe(reminderKeys.all[0]);
+  // Les deux segments sous la racine (#106) : marquer un rappel fait le sort de l'un et le pose en
+  // tête de l'autre, et les mutations n'invalident que `all` — elle doit périmer les deux.
+  it("range les deux segments sous la racine, chacun sous sa clé", () => {
+    expect(reminderKeys.pending()[0]).toBe(reminderKeys.all[0]);
+    expect(reminderKeys.history()[0]).toBe(reminderKeys.all[0]);
+    expect(reminderKeys.pending()).not.toEqual(reminderKeys.history());
   });
 
   /**
-   * Le résumé partage la racine de la liste, DÉLIBÉRÉMENT : marquer un rappel fait doit périmer le
-   * compteur de la tuile en même temps que la liste. `useReminderMutation` invalidant déjà `all`,
+   * Le résumé partage la racine des segments, DÉLIBÉRÉMENT : marquer un rappel fait doit périmer le
+   * compteur de la tuile en même temps que les listes. `useReminderMutation` invalidant déjà `all`,
    * c'est cette racine commune qui évite une invalidation supplémentaire à ne pas oublier.
    */
-  it("range le résumé sous la même racine que la liste", () => {
+  it("range le résumé sous la même racine que les segments", () => {
     expect(reminderKeys.summary()[0]).toBe(reminderKeys.all[0]);
-    expect(reminderKeys.summary()).not.toEqual(reminderKeys.list());
+    expect(reminderKeys.summary()).not.toEqual(reminderKeys.pending());
+    expect(reminderKeys.summary()).not.toEqual(reminderKeys.history());
   });
 
   // Racine distincte de celle des notifications : invalider les rappels ne doit pas vider le centre
   // de notifications, et réciproquement.
   it("ne partage pas sa racine avec une autre feature", () => {
     expect(reminderKeys.all[0]).toBe("reminders");
+  });
+});
+
+describe("reminderQueries", () => {
+  // Les lectures portent les clés des segments : c'est sous elles que les mutations les périment.
+  it("range chaque lecture sous sa clé", () => {
+    const queries = reminderQueries(createReminderApi(spyClient().api));
+
+    expect(queries.pending.queryKey).toEqual(reminderKeys.pending());
+    expect(queries.history.queryKey).toEqual(reminderKeys.history());
+    expect(queries.summary.queryKey).toEqual(reminderKeys.summary());
+  });
+
+  it("lit chaque segment et le résumé sur leur route, l'historique depuis sa première page", async () => {
+    const { api, calls } = spyClient();
+    const queries = reminderQueries(createReminderApi(api));
+
+    await queries.pending.queryFn();
+    await queries.history.queryFn({ pageParam: queries.history.initialPageParam });
+    await queries.summary.queryFn();
+
+    expect(calls.map((call) => call.path)).toEqual([
+      "/reminders/pending",
+      "/reminders/handled",
+      "/reminders/summary",
+    ]);
   });
 });

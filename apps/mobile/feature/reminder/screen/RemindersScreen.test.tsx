@@ -11,13 +11,21 @@ vi.mock("@/feature/reminder/api", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/feature/reminder/api")>();
   return {
     ...original,
-    reminderApi: { ...original.reminderApi, list: vi.fn(), updateStatus: vi.fn() },
+    reminderApi: {
+      ...original.reminderApi,
+      pending: vi.fn(),
+      history: vi.fn(),
+      summary: vi.fn(),
+      updateStatus: vi.fn(),
+    },
   };
 });
 
 vi.mock("@/shared/component/OfflineBanner", () => ({ OfflineBanner: () => null }));
 
-const list = vi.mocked(reminderApi.list);
+const list = vi.mocked(reminderApi.pending);
+const history = vi.mocked(reminderApi.history);
+const page = (...items: ReminderDto[]) => ({ items, nextCursor: null });
 
 function reminder(id: string, status: ReminderDto["status"], note: string): ReminderDto {
   return {
@@ -38,11 +46,28 @@ function reminder(id: string, status: ReminderDto["status"], note: string): Remi
 const TODO = reminder("r-1", ReminderStatus.PENDING, "Relancer Léa");
 const DONE = reminder("r-2", ReminderStatus.DONE, "Envoyer le cycle");
 
+/** Le libellé du segment n'a son total qu'une fois le résumé arrivé : on l'attend, puis on presse. */
+async function openSegment(
+  container: HTMLElement,
+  findByText: (text: string) => Promise<HTMLElement>,
+  label = "reminder.segment.HANDLED",
+) {
+  await findByText(label);
+  pressText(container, label);
+}
+
 const refresh = (container: HTMLElement) =>
   press(container.querySelector("[data-refresh]") as HTMLElement);
 
 beforeEach(() => {
-  list.mockResolvedValue([TODO, DONE]);
+  vi.clearAllMocks();
+  list.mockResolvedValue([TODO]);
+  history.mockResolvedValue(page(DONE));
+  vi.mocked(reminderApi.summary).mockResolvedValue({
+    dueCount: 0,
+    pendingCount: 1,
+    handledCount: 130,
+  });
   vi.mocked(reminderApi.updateStatus).mockResolvedValue(TODO);
 });
 
@@ -54,28 +79,43 @@ describe("RemindersScreen — les deux vues", () => {
     expect(queryByText("Envoyer le cycle")).toBeNull();
   });
 
-  /** Un rappel traité n'est pas supprimé : il reste consultable dans l'historique. */
-  it("bascule sur l'historique des rappels traités", async () => {
+  /**
+   * Un rappel traité n'est pas supprimé : il reste consultable dans l'historique. Qui ne se lit
+   * qu'à son ouverture (#106) : les totaux des segments viennent du résumé.
+   */
+  it("bascule sur l'historique des rappels traités, lu à son ouverture seulement", async () => {
     const { container, findByText, queryByText } = renderRn(<RemindersScreen />);
     await findByText("Relancer Léa");
+    expect(history).not.toHaveBeenCalled();
 
-    pressText(container, "reminder.segment.HANDLED");
+    await openSegment(container, findByText);
 
-    expect(queryByText("Envoyer le cycle")).not.toBeNull();
+    expect(await findByText("Envoyer le cycle")).toBeTruthy();
     expect(queryByText("Relancer Léa")).toBeNull();
+    expect(history).toHaveBeenCalledWith(null);
   });
 
   it.each([
-    ["à traiter", [DONE], "reminder.empty.PENDING.title", null],
-    ["traités", [TODO], "reminder.empty.HANDLED.title", "reminder.segment.HANDLED"],
-  ])("dit qu'il n'y a rien %s, dans la vue concernée", async (_, served, empty, segment) => {
-    list.mockResolvedValue(served);
+    ["à traiter", "reminder.empty.PENDING.title", null],
+    ["traités", "reminder.empty.HANDLED.title", "reminder.segment.HANDLED"],
+  ])("dit qu'il n'y a rien %s, dans la vue concernée", async (_, empty, segment) => {
+    list.mockResolvedValue([]);
+    history.mockResolvedValue(page());
     const { container, findByText } = renderRn(<RemindersScreen />);
     await waitFor(() => expect(list).toHaveBeenCalled());
 
-    if (segment != null) pressText(container, segment);
+    if (segment != null) await openSegment(container, findByText, segment);
 
     expect(await findByText(empty)).toBeTruthy();
+  });
+
+  // Inconnus, les totaux ne s'écrivent pas : « Traités (0) » sur une panne serait un mensonge.
+  it("tait les totaux des segments quand le résumé manque", async () => {
+    vi.mocked(reminderApi.summary).mockRejectedValue(new ApiError(500, "boom", null));
+    const { findByText, queryByText } = renderRn(<RemindersScreen />);
+
+    expect(await findByText("reminder.segmentName.HANDLED")).toBeTruthy();
+    expect(queryByText("reminder.segment.HANDLED")).toBeNull();
   });
 });
 
@@ -87,7 +127,10 @@ describe("RemindersScreen — les gestes", () => {
   ])("marque le rappel %s", async (_, label, status, segment) => {
     const { container, findByText } = renderRn(<RemindersScreen />);
     await findByText("Relancer Léa");
-    if (segment != null) pressText(container, segment);
+    if (segment != null) {
+      await openSegment(container, findByText, segment);
+      await findByText("Envoyer le cycle");
+    }
 
     pressText(container, label);
 

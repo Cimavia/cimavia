@@ -56,7 +56,7 @@ describe("useFeedbackInbox (#201)", () => {
   /**
    * La page suivante part du curseur de la précédente, et la boîte se lit à plat, chaque débrief
    * une fois : celui que l'athlète a complété entre deux pages remonte en tête, et la page d'après
-   * le rend encore (`inboxOfPages`).
+   * le rend encore (`boxOfPages`).
    */
   it("descend par le curseur de la page précédente, et rend la boîte sans doublon", async () => {
     vi.mocked(coachFeedbackApi.page)

@@ -159,6 +159,7 @@ l'[index](../dette-technique.md).
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
 | ~~R-1~~ | ~~**Aucun push quand un rappel devient dû**~~ : sans scheduler, il n'apparaissait qu'au prochain chargement du centre. | ✅ | résolu en **#47** — tick externe horaire (`POST /internal/reminders/tick`), push idempotent via `pushedAt` |
+| ~~R-2~~ | ~~**Pas de pagination** sur `GET /reminders` : deux segments bornés à 100 (à traiter / traités).~~ | ✅ | résolue en **#106** — `GET /reminders/pending` (borné à 100) et `GET /reminders/handled` (pages de 50, curseur `(updatedAt, id)`) ; totaux des segments par `GET /reminders/summary` |
 | ~~R-3~~ | ~~**Pas de report d'échéance ni d'édition**~~ : reprogrammer un rappel demandait de le traiter puis d'en créer un autre — deux gestes, et un historique de doublons. | ✅ | résolu en **#105** — `PATCH /reminders/:id` (échéance et/ou note) + bouton « Repousser » sur l'écran **et** dans le centre de notifications |
 | ~~R-5~~ | ~~**Aucune rétention** des rappels `DONE`/`DISMISSED` : la table grossit indéfiniment (même famille que N-2).~~ | ✅ | résolue en **#107** — purgés six mois après leur dernière retouche, au tick ; un rappel à faire reste. La fenêtre de génération de 30 jours empêche un rappel généré purgé de renaître |
 

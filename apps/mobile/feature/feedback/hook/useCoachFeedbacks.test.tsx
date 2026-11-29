@@ -47,7 +47,7 @@ const summary = (id: string) => ({ id, coachReadAt: null }) as CoachFeedbackSumm
 describe("useCoachFeedbackInbox (#201)", () => {
   /**
    * La page suivante part du curseur de la précédente, et la boîte se lit à plat, chaque débrief
-   * une fois : celui que l'athlète a complété entre deux pages remonte en tête (`inboxOfPages`).
+   * une fois : celui que l'athlète a complété entre deux pages remonte en tête (`boxOfPages`).
    */
   it("demande le segment sans recherche, descend par le curseur, et rend la boîte sans doublon", async () => {
     vi.mocked(coachFeedbackApi.page)

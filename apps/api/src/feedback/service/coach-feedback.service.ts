@@ -58,7 +58,7 @@ export class CoachFeedbackService {
    *
    * Le curseur porte `(updatedAt, id)`, qui n'est pas monotone : un débrief complété pendant qu'on
    * pagine remonte en tête et saute des pages suivantes. C'est assumé (#201) — la relecture de la
-   * première page le rend, et le client dédoublonne (`inboxOfPages`).
+   * première page le rend, et le client dédoublonne (`boxOfPages`).
    */
   async list(query: FeedbackInboxQuery): Promise<CoachFeedbackPageDto> {
     // Décodé d'abord : un curseur illisible est un 400 sur tous les chemins, recherche vaine comprise.
