@@ -74,6 +74,10 @@ export function FeedbackInboxList({
 }: Readonly<FeedbackInboxListProps>) {
   const { t } = useTranslation();
   const feedbacks = inbox.data ?? [];
+  // Lus une fois pour toute la liste, pas par ligne : paginée, elle compte des centaines de lignes,
+  // qui s'abonneraient chacune à la session pour en tirer la même valeur.
+  const athleteLabel = useAthleteLabel();
+  const viewerId = authClient.useSession().data?.user.id;
 
   return (
     <div className="flex w-80 shrink-0 flex-col overflow-hidden border-cmv-border border-r">
@@ -113,6 +117,8 @@ export function FeedbackInboxList({
             feedback={feedback}
             opened={feedback.id === openedId}
             onOpen={onOpen}
+            athleteLabel={athleteLabel}
+            viewerId={viewerId}
           />
         ))}
 
@@ -185,14 +191,16 @@ function InboxRow({
   feedback,
   opened,
   onOpen,
+  athleteLabel,
+  viewerId,
 }: Readonly<{
   feedback: CoachFeedbackSummaryDto;
   opened: boolean;
   onOpen: (feedback: CoachFeedbackSummaryDto) => void;
+  athleteLabel: ReturnType<typeof useAthleteLabel>;
+  viewerId: string | undefined;
 }>) {
   const { t } = useTranslation();
-  const athleteLabel = useAthleteLabel();
-  const viewerId = authClient.useSession().data?.user.id;
 
   return (
     <button

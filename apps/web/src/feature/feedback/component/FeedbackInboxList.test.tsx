@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { FeedbackInboxList } from "@/feature/feedback/component/FeedbackInboxList";
 import { renderWithProviders } from "../../../../test/render";
 
-vi.mock("@/shared/lib/auth", () => ({
-  authClient: { useSession: () => ({ data: { user: { id: "coach-1" } } }) },
+const { useSession } = vi.hoisted(() => ({
+  useSession: vi.fn(() => ({ data: { user: { id: "coach-1" } } })),
 }));
+vi.mock("@/shared/lib/auth", () => ({ authClient: { useSession } }));
 
 function feedback(overrides: Partial<CoachFeedbackSummaryDto>): CoachFeedbackSummaryDto {
   return {
@@ -92,6 +93,20 @@ describe("FeedbackInboxList", () => {
 
     expect(queryByText("Léa Moreau")).not.toBeNull();
     expect(queryByText("Thomas Rey")).not.toBeNull();
+  });
+
+  /**
+   * Paginée, la colonne compte des centaines de lignes : la session se lit pour la liste, pas pour
+   * chaque ligne — autant de lectures pour une ligne que pour trois.
+   */
+  it("lit la session une fois pour la liste, quel que soit son nombre de lignes", () => {
+    renderList([UNREAD]);
+    const forOne = useSession.mock.calls.length;
+    useSession.mockClear();
+
+    renderList([UNREAD, READ, feedback({ id: "f-3", athleteName: "Inès Roy" })]);
+
+    expect(useSession.mock.calls.length).toBe(forOne);
   });
 
   it("propose « À traiter » en premier, puis « Non lus » et « Tous »", () => {
