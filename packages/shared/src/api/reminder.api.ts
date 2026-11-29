@@ -6,6 +6,7 @@ import type {
   UpdateReminderInput,
   UpdateReminderStatusInput,
 } from "../dto/reminder.schema";
+import { boxPagesOptions } from "../util/box-pages.util";
 import type { ApiClient } from "./client";
 
 /**
@@ -79,5 +80,22 @@ export function createReminderApi(api: ApiClient): ReminderApi {
     create: (input) => api.post<ReminderDto>("/reminders", input),
     updateStatus: (id, input) => api.patch<ReminderDto>(`/reminders/${id}/status`, input),
     update: (id, input) => api.patch<ReminderDto>(`/reminders/${id}`, input),
+  };
+}
+
+/**
+ * Les trois lectures de « Mes rappels », clé et appel ensemble (#106) : les rappels à traiter,
+ * l'historique par pages, le résumé. Le web et le mobile les lisent telles quelles, et n'y ajoutent
+ * que leurs réglages (`enabled` de l'historique) — écrites deux fois, une clé aurait pu changer
+ * d'un côté sans l'autre.
+ *
+ * L'API est passée à chaque lecture, et non liée une fois pour toutes : c'est elle que les tests
+ * des apps remplacent, au module qui l'expose.
+ */
+export function reminderQueries(reminders: ReminderApi) {
+  return {
+    pending: { queryKey: reminderKeys.pending(), queryFn: () => reminders.pending() },
+    history: { queryKey: reminderKeys.history(), ...boxPagesOptions(reminders.history) },
+    summary: { queryKey: reminderKeys.summary(), queryFn: () => reminders.summary() },
   };
 }

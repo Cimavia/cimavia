@@ -2,19 +2,15 @@ import type {
   CreateReminderInput,
   ReminderDto,
   ReminderStatusType,
-  ReminderSummaryDto,
   UpdateReminderInput,
 } from "@cmv/shared";
-import { boxPagesOptions, notificationKeys } from "@cmv/shared";
+import { notificationKeys, reminderQueries } from "@cmv/shared";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reminderApi, reminderKeys } from "@/feature/reminder/api";
 
 /** Les rappels à traiter, le plus en retard en tête (#106) : une lecture bornée, sans page suivante. */
 export function usePendingReminders() {
-  return useQuery<ReminderDto[]>({
-    queryKey: reminderKeys.pending(),
-    queryFn: reminderApi.pending,
-  });
+  return useQuery(reminderQueries(reminderApi).pending);
 }
 
 /**
@@ -25,11 +21,7 @@ export function usePendingReminders() {
  * `enabled` : l'historique ne se lit qu'au segment qui le montre — les totaux viennent du résumé.
  */
 export function useReminderHistory(enabled: boolean) {
-  return useInfiniteQuery({
-    queryKey: reminderKeys.history(),
-    ...boxPagesOptions(reminderApi.history),
-    enabled,
-  });
+  return useInfiniteQuery({ ...reminderQueries(reminderApi).history, enabled });
 }
 
 /**
@@ -38,10 +30,7 @@ export function useReminderHistory(enabled: boolean) {
  * périme déjà.
  */
 export function useReminderSummary() {
-  return useQuery<ReminderSummaryDto>({
-    queryKey: reminderKeys.summary(),
-    queryFn: reminderApi.summary,
-  });
+  return useQuery(reminderQueries(reminderApi).summary);
 }
 
 /**

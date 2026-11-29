@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ReminderEntityType, ReminderStatus } from "../dto/reminder.schema";
 import type { ApiClient } from "./client";
-import { createReminderApi, reminderKeys } from "./reminder.api";
+import { createReminderApi, reminderKeys, reminderQueries } from "./reminder.api";
 
 // Client factice : on n'exerce pas le réseau ici (c'est le rôle des e2e), mais le CONTRAT —
 // quel verbe sur quel chemin, avec quel corps. C'est ce qui casse en silence quand une route bouge.
@@ -139,5 +139,31 @@ describe("reminderKeys", () => {
   // de notifications, et réciproquement.
   it("ne partage pas sa racine avec une autre feature", () => {
     expect(reminderKeys.all[0]).toBe("reminders");
+  });
+});
+
+describe("reminderQueries", () => {
+  // Les lectures portent les clés des segments : c'est sous elles que les mutations les périment.
+  it("range chaque lecture sous sa clé", () => {
+    const queries = reminderQueries(createReminderApi(spyClient().api));
+
+    expect(queries.pending.queryKey).toEqual(reminderKeys.pending());
+    expect(queries.history.queryKey).toEqual(reminderKeys.history());
+    expect(queries.summary.queryKey).toEqual(reminderKeys.summary());
+  });
+
+  it("lit chaque segment et le résumé sur leur route, l'historique depuis sa première page", async () => {
+    const { api, calls } = spyClient();
+    const queries = reminderQueries(createReminderApi(api));
+
+    await queries.pending.queryFn();
+    await queries.history.queryFn({ pageParam: queries.history.initialPageParam });
+    await queries.summary.queryFn();
+
+    expect(calls.map((call) => call.path)).toEqual([
+      "/reminders/pending",
+      "/reminders/handled",
+      "/reminders/summary",
+    ]);
   });
 });
