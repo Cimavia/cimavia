@@ -15,11 +15,13 @@ import { searchMatcher } from "./search.util";
 
 /**
  * Le tableau de suivi des athlètes du coach (#113) : une ligne par athlète, composée de cinq
- * sources déjà chargées par ailleurs (athlètes, cycles, débriefs, conversations, factures).
+ * sources (athlètes, cycles, comptes de débriefs, conversations, factures).
  *
- * **Jointure côté client, délibérément** — pas d'endpoint d'agrégat. Les cinq listes sont déjà en
+ * **Jointure côté client, délibérément** — pas d'endpoint d'agrégat. Quatre listes sont déjà en
  * cache pour d'autres écrans et partagent leurs clés ; les recomposer ici ne coûte aucune requête,
  * et cette fonction se réutilise telle quelle sur mobile (#30). Le jour où ça mordra, #114 tranche.
+ * Les débriefs font exception depuis #201 : leur boîte est paginée, la ligne lit donc les comptes
+ * de l'API (`GET /feedbacks/counts`), que la boîte charge aussi.
  *
  * Chaque type d'entrée décrit ce dont la ligne dépend, **et rien de plus** (même idiome
  * qu'`InvoiceTiming`) : un DTO complet convient, une ligne réduite aussi, et les tests n'ont pas à
@@ -42,15 +44,16 @@ export type AthletePlanSource = PlanPeriod & {
   myAccess: MyAccess | null;
 };
 
-export type AthleteFeedbackSource = {
-  id: string;
+/**
+ * Les non-lus d'UN athlète, comptés par l'API (`CoachFeedbackCountsDto.byAthlete`, #201) : la
+ * boîte est paginée, la liste chargée n'est plus la liste entière. Un athlète absent n'a rien à
+ * relire.
+ */
+export type AthleteFeedbackCount = {
   athleteId: string;
-  coachReadAt: string | null;
-  /**
-   * Bouge quand l'athlète complète son débrief, qui repasse alors non lu : c'est depuis cette date
-   * qu'il attend le coach, pas depuis sa création.
-   */
-  updatedAt: string;
+  unread: number;
+  /** Le non-lu qui attend depuis le plus longtemps, `null` s'il a été lu entre deux lectures. */
+  oldestUnreadId: string | null;
 };
 
 // La conversation ne nomme pas son athlète : il se lit parmi ses participants, et seul le fil À
@@ -121,7 +124,7 @@ export type AthleteRow = {
 export type AthleteRowsInput = {
   athletes: readonly AthleteIdentity[] | null | undefined;
   plans: readonly AthletePlanSource[] | null | undefined;
-  feedbacks: readonly AthleteFeedbackSource[] | null | undefined;
+  feedbackCounts: readonly AthleteFeedbackCount[] | null | undefined;
   conversations: readonly AthleteConversationSource[] | null | undefined;
   invoices: readonly AthleteInvoiceSource[] | null | undefined;
   /** Date CIVILE (`todayIsoDate()`) : `Invoice.dueDate` et `Plan.startDate` en sont, pas des instants. */
@@ -145,10 +148,9 @@ export function buildAthleteRows(input: AthleteRowsInput): AthleteRow[] | null {
    * ne lit — il ne risque pas de passer pour le cycle de quelqu'un.
    */
   const plansOf = groupBy(listOf(input.plans), (plan) => plan.athleteId);
-  // Groupés une fois : la colonne en tire son compteur ET l'id du débrief que le lien doit ouvrir.
-  const unreadFeedbacksOf = groupBy(
-    listOf(input.feedbacks).filter((feedback) => feedback.coachReadAt == null),
-    (feedback) => feedback.athleteId,
+  // Le compteur ET le débrief que le lien doit ouvrir, élu par l'API sur toute la boîte (#201).
+  const feedbackCountOf = new Map(
+    listOf(input.feedbackCounts).map((count) => [count.athleteId, count]),
   );
   const unreadMessagesByAthlete = new Map<string, number>();
   for (const conversation of listOf(input.conversations)) {
@@ -169,10 +171,9 @@ export function buildAthleteRows(input: AthleteRowsInput): AthleteRow[] | null {
     athleteId: athlete.athleteId,
     athleteName: athlete.athleteName,
     plan: currentAthletePlan(plansOf(athlete.athleteId), input.today),
-    unreadFeedbacks: input.feedbacks == null ? null : unreadFeedbacksOf(athlete.athleteId).length,
-    oldestUnreadFeedbackId:
-      firstByDate(unreadFeedbacksOf(athlete.athleteId), (feedback) => feedback.updatedAt, "oldest")
-        ?.id ?? null,
+    unreadFeedbacks:
+      input.feedbackCounts == null ? null : (feedbackCountOf.get(athlete.athleteId)?.unread ?? 0),
+    oldestUnreadFeedbackId: feedbackCountOf.get(athlete.athleteId)?.oldestUnreadId ?? null,
     // Pas encore de fil ouvert = 0 message non lu, pas « inconnu » : la liste a répondu.
     unreadMessages:
       input.conversations == null ? null : (unreadMessagesByAthlete.get(athlete.athleteId) ?? 0),
@@ -300,22 +301,18 @@ function matchesFilter(row: AthleteRow, filter: AthleteRowFilter): boolean {
 }
 
 /**
- * Le premier selon `dateOf`, dans le sens demandé — le débrief non lu le plus ANCIEN qu'ouvre le
- * lien de la colonne, la facture la plus RÉCENTE qui donne sa pastille. À date égale, le plus petit
- * `id`, dans les deux sens : le choix ne doit pas dépendre de l'ordre d'arrivée, sans quoi le lien
- * et la pastille changeraient d'un chargement à l'autre.
+ * La facture la plus RÉCENTE selon `dateOf`, qui donne sa pastille. À date égale, le plus petit
+ * `id` : le choix ne doit pas dépendre de l'ordre d'arrivée, sans quoi la pastille changerait d'un
+ * chargement à l'autre.
  */
-function firstByDate<T extends { id: string }>(
+function latestByDate<T extends { id: string }>(
   items: readonly T[],
   dateOf: (item: T) => string,
-  order: "oldest" | "latest",
 ): T | null {
-  const direction = order === "oldest" ? 1 : -1;
-  const [first] = [...items].sort(
-    (left, right) =>
-      direction * dateOf(left).localeCompare(dateOf(right)) || left.id.localeCompare(right.id),
+  const [latest] = [...items].sort(
+    (left, right) => dateOf(right).localeCompare(dateOf(left)) || left.id.localeCompare(right.id),
   );
-  return first ?? null;
+  return latest ?? null;
 }
 
 /**
@@ -327,7 +324,7 @@ function latestInvoiceState(
   invoices: readonly IssuedInvoice[],
   today: string,
 ): InvoiceState | null {
-  const latest = firstByDate(invoices, (invoice) => invoice.issuedAt, "latest");
+  const latest = latestByDate(invoices, (invoice) => invoice.issuedAt);
   return latest == null ? null : resolveInvoiceState(latest, today);
 }
 

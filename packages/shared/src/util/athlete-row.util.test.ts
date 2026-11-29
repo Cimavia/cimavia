@@ -34,17 +34,8 @@ const LEA_PLAN = {
 const FULL: AthleteRowsInput = {
   athletes: [LEA, NOAH],
   plans: [LEA_PLAN],
-  feedbacks: [
-    { id: "fbk_1", athleteId: LEA.athleteId, coachReadAt: null, updatedAt: "2026-10-24T09:00:00Z" },
-    { id: "fbk_2", athleteId: LEA.athleteId, coachReadAt: null, updatedAt: "2026-10-25T09:00:00Z" },
-    // Le plus ancien de tous, mais lu : il n'attend plus personne, le lien ne l'ouvre pas.
-    {
-      id: "fbk_3",
-      athleteId: LEA.athleteId,
-      coachReadAt: "2026-10-23T09:00:00Z",
-      updatedAt: "2026-10-23T08:00:00Z",
-    },
-  ],
+  // Noah n'a rien à relire : l'API ne le nomme pas.
+  feedbackCounts: [{ athleteId: LEA.athleteId, unread: 2, oldestUnreadId: "fbk_1" }],
   conversations: [
     {
       kind: "DIRECT",
@@ -155,39 +146,24 @@ describe("buildAthleteRows", () => {
     expect(rows?.map((row) => row.plan)).toEqual([null, null]);
   });
 
-  it("compte les débriefs NON LUS et retient le plus ancien pour le lien", () => {
+  it("reprend les non-lus de l'API et le débrief que le lien ouvre", () => {
     const [lea, noah] = buildAthleteRows(FULL) ?? [];
     expect(lea?.unreadFeedbacks).toBe(2);
-    // Le plus ancien des deux non lus — c'est celui que la colonne doit ouvrir (#704).
+    // Élu par l'API sur toute la boîte, paginée côté client (#201) : la ligne ne le recalcule pas.
     expect(lea?.oldestUnreadFeedbackId).toBe("fbk_1");
     expect(noah?.unreadFeedbacks).toBe(0);
     expect(noah?.oldestUnreadFeedbackId).toBeNull();
   });
 
-  /**
-   * Un débrief lu repasse non lu quand l'athlète le complète : il n'attend le coach que depuis.
-   * Compté depuis sa CRÉATION, ce débrief d'il y a un mois, revenu ce matin, passerait devant
-   * celui qui attend depuis une semaine — l'inverse de l'ordre de la boîte de réception.
-   */
-  it("élit le non-lu qui attend depuis le plus longtemps, pas le plus ancien créé", () => {
-    const completedToday = {
-      id: "fbk_repris",
-      athleteId: LEA.athleteId,
-      coachReadAt: null,
-      createdAt: "2026-09-25T09:00:00Z",
-      updatedAt: "2026-10-26T08:00:00Z",
-    };
-    const waitingSinceLastWeek = {
-      id: "fbk_attente",
-      athleteId: LEA.athleteId,
-      coachReadAt: null,
-      createdAt: "2026-10-19T09:00:00Z",
-      updatedAt: "2026-10-19T09:00:00Z",
-    };
-
+  // Lu, ou complété, entre les deux lectures de l'API : le compte tient, le lien n'a rien à ouvrir.
+  it("garde le compte quand l'API n'a pu élire aucun débrief", () => {
     const [lea] =
-      buildAthleteRows({ ...FULL, feedbacks: [completedToday, waitingSinceLastWeek] }) ?? [];
-    expect(lea?.oldestUnreadFeedbackId).toBe("fbk_attente");
+      buildAthleteRows({
+        ...FULL,
+        feedbackCounts: [{ athleteId: LEA.athleteId, unread: 1, oldestUnreadId: null }],
+      }) ?? [];
+    expect(lea?.unreadFeedbacks).toBe(1);
+    expect(lea?.oldestUnreadFeedbackId).toBeNull();
   });
 
   /**
@@ -212,46 +188,29 @@ describe("buildAthleteRows", () => {
   });
 
   /**
-   * Le plus ancien débrief et la plus récente facture se lisent sur les DATES, pas sur l'ordre
-   * d'arrivée : l'API ne garantit aucun tri. Rendre la liste à l'envers ne doit changer ni le
-   * débrief ouvert par le lien, ni la pastille de facturation.
+   * La plus récente facture se lit sur les DATES, pas sur l'ordre d'arrivée : l'API ne garantit
+   * aucun tri. Rendre la liste à l'envers ne doit pas changer la pastille de facturation.
    */
-  it("élit le débrief et la facture quel que soit l'ordre reçu", () => {
-    const [lea] =
-      buildAthleteRows({
-        ...FULL,
-        feedbacks: FULL.feedbacks?.toReversed(),
-        invoices: FULL.invoices?.toReversed(),
-      }) ?? [];
-    expect(lea?.oldestUnreadFeedbackId).toBe("fbk_1");
+  it("élit la facture quel que soit l'ordre reçu", () => {
+    const [lea] = buildAthleteRows({ ...FULL, invoices: FULL.invoices?.toReversed() }) ?? [];
     expect(lea?.invoiceState).toBe(InvoiceState.OVERDUE);
   });
 
   /**
-   * Deux débriefs, ou deux factures, à la même seconde : le plus petit `id` l'emporte, dans les
-   * deux ordres. Sinon le lien de la colonne et la pastille changeraient d'un chargement à l'autre.
+   * Deux factures à la même seconde : le plus petit `id` l'emporte, dans les deux ordres. Sinon la
+   * pastille changerait d'un chargement à l'autre.
    */
-  it("départage par l'id deux éléments datés à l'identique, quel que soit l'ordre reçu", () => {
+  it("départage par l'id deux factures datées à l'identique, quel que soit l'ordre reçu", () => {
     const at = "2026-10-25T09:00:00Z";
-    const feedback = { athleteId: LEA.athleteId, coachReadAt: null, updatedAt: at };
-    const feedbacks = [
-      { ...feedback, id: "fbk_b" },
-      { ...feedback, id: "fbk_a" },
-    ];
     const invoice = { athleteId: LEA.athleteId, dueDate: "2026-10-20", issuedAt: at };
     const invoices = [
       { ...invoice, id: "inv_b", status: InvoiceStatus.PAID },
       { ...invoice, id: "inv_a", status: InvoiceStatus.PENDING },
     ];
 
-    const asReceived = buildAthleteRows({ ...FULL, feedbacks, invoices });
-    const reversed = buildAthleteRows({
-      ...FULL,
-      feedbacks: feedbacks.toReversed(),
-      invoices: invoices.toReversed(),
-    });
+    const asReceived = buildAthleteRows({ ...FULL, invoices });
+    const reversed = buildAthleteRows({ ...FULL, invoices: invoices.toReversed() });
     for (const [lea] of [asReceived ?? [], reversed ?? []]) {
-      expect(lea?.oldestUnreadFeedbackId).toBe("fbk_a");
       expect(lea?.invoiceState).toBe(InvoiceState.OVERDUE);
     }
   });
@@ -295,7 +254,7 @@ describe("buildAthleteRows", () => {
     const blind = buildAthleteRows({
       athletes: [LEA],
       plans: undefined,
-      feedbacks: undefined,
+      feedbackCounts: undefined,
       conversations: undefined,
       invoices: undefined,
       today: TODAY,
@@ -310,7 +269,7 @@ describe("buildAthleteRows", () => {
     const empty = buildAthleteRows({
       athletes: [LEA],
       plans: [],
-      feedbacks: [],
+      feedbackCounts: [],
       conversations: [],
       invoices: [],
       today: TODAY,

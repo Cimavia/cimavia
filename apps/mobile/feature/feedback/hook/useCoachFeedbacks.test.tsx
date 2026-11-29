@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { coachFeedbackApi } from "@/feature/feedback/api";
 import {
+  useCoachFeedbackCounts,
   useCoachFeedbackDetail,
   useMarkFeedbackRead,
 } from "@/feature/feedback/hook/useCoachFeedbacks";
@@ -15,7 +16,12 @@ vi.mock("@/feature/feedback/api", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/feature/feedback/api")>();
   return {
     ...original,
-    coachFeedbackApi: { ...original.coachFeedbackApi, getBySession: vi.fn(), markRead: vi.fn() },
+    coachFeedbackApi: {
+      ...original.coachFeedbackApi,
+      counts: vi.fn(),
+      getBySession: vi.fn(),
+      markRead: vi.fn(),
+    },
   };
 });
 
@@ -41,6 +47,23 @@ describe("useCoachFeedbackDetail", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(coachFeedbackApi.getBySession).toHaveBeenCalledWith("s-1");
     expect(queryClient.getQueryData(coachFeedbackKeys.bySession("s-1"))).toEqual(feedback);
+  });
+});
+
+describe("useCoachFeedbackCounts", () => {
+  // Sous la racine : marquer un débrief lu fait tomber la tuile avec la liste.
+  it("lit les comptes sous la racine des débriefs, sans sonder", async () => {
+    const counts = { toProcess: 1, unread: 1, byAthlete: [] };
+    vi.mocked(coachFeedbackApi.counts).mockResolvedValue(counts);
+
+    const { result } = renderHook(() => useCoachFeedbackCounts(), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryData(coachFeedbackKeys.counts())).toEqual(counts);
+    expect(coachFeedbackKeys.counts()[0]).toBe(coachFeedbackKeys.all[0]);
+    expect(
+      queryClient.getQueryCache().find({ queryKey: coachFeedbackKeys.counts() })?.options,
+    ).not.toHaveProperty("refetchInterval");
   });
 });
 

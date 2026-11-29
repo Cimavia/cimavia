@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { coachFeedbackApi } from "@/feature/feedback/api";
 import { renderWithQueryClient } from "../../../../test/query";
-import { useFeedbacks, useMarkFeedbackRead } from "./useFeedbacks";
+import { useFeedbackCounts, useFeedbacks, useMarkFeedbackRead } from "./useFeedbacks";
 
 const { toastMock } = vi.hoisted(() => ({ toastMock: { onSuccess: vi.fn(), onError: vi.fn() } }));
 
@@ -11,7 +11,12 @@ vi.mock("@/feature/feedback/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/feature/feedback/api")>();
   return {
     ...actual,
-    coachFeedbackApi: { ...actual.coachFeedbackApi, list: vi.fn(), markRead: vi.fn() },
+    coachFeedbackApi: {
+      ...actual.coachFeedbackApi,
+      list: vi.fn(),
+      counts: vi.fn(),
+      markRead: vi.fn(),
+    },
   };
 });
 vi.mock("@/shared/hook/useMutationToast", () => ({ useMutationToast: () => toastMock }));
@@ -19,6 +24,7 @@ vi.mock("@/shared/hook/useMutationToast", () => ({ useMutationToast: () => toast
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(coachFeedbackApi.list).mockResolvedValue([]);
+  vi.mocked(coachFeedbackApi.counts).mockResolvedValue({ toProcess: 0, unread: 0, byAthlete: [] });
   vi.mocked(coachFeedbackApi.markRead).mockResolvedValue(undefined as never);
 });
 
@@ -46,6 +52,36 @@ describe("useFeedbacks", () => {
   // Le tableau de bord n'en tire qu'un compteur : pas de requête toutes les 30 s pour lui.
   it("ne sonde pas quand l'appelant n'en veut qu'un compteur", async () => {
     const { result, options } = pollingOf(false);
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(options()).toMatchObject({ refetchInterval: false });
+  });
+});
+
+describe("useFeedbackCounts", () => {
+  function countsPolling(poll?: boolean) {
+    const { wrapper, queryClient } = renderWithQueryClient();
+    const { result } = renderHook(
+      () => useFeedbackCounts(poll === undefined ? undefined : { poll }),
+      { wrapper },
+    );
+    return {
+      result,
+      options: () =>
+        queryClient.getQueryCache().find({ queryKey: coachFeedbackKeys.counts() })?.options,
+    };
+  }
+
+  it("sonde les comptes par défaut, sous la racine que le marquage lu périme", async () => {
+    const { result, options } = countsPolling();
+
+    await waitFor(() => expect(result.current.data?.toProcess).toBe(0));
+    expect(options()).toMatchObject({ refetchInterval: 30_000 });
+    expect(coachFeedbackKeys.counts()[0]).toBe(coachFeedbackKeys.all[0]);
+  });
+
+  it("ne sonde pas pour le tableau de bord", async () => {
+    const { result, options } = countsPolling(false);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(options()).toMatchObject({ refetchInterval: false });

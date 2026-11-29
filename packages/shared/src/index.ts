@@ -798,7 +798,7 @@ export {
 } from "./util/athlete-label.util";
 export type {
   AthleteConversationSource,
-  AthleteFeedbackSource,
+  AthleteFeedbackCount,
   AthleteIdentity,
   AthleteInvoiceSource,
   AthletePlanSource,

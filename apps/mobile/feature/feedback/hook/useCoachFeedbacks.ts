@@ -1,4 +1,8 @@
-import type { CoachFeedbackSummaryDto, SessionFeedbackDto } from "@cmv/shared";
+import type {
+  CoachFeedbackCountsDto,
+  CoachFeedbackSummaryDto,
+  SessionFeedbackDto,
+} from "@cmv/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { coachFeedbackApi, coachFeedbackKeys } from "@/feature/feedback/api";
 import { keepFeedbackUrls } from "@/shared/lib/signed-url";
@@ -12,6 +16,17 @@ export function useCoachFeedbacks() {
   return useQuery<CoachFeedbackSummaryDto[]>({
     queryKey: coachFeedbackKeys.list(),
     queryFn: coachFeedbackApi.list,
+  });
+}
+
+/**
+ * Les comptes de la boîte (#201), pour la tuile et les lignes du tableau de bord : la boîte est
+ * paginée, la liste chargée ne les donne plus. Pas de sondage, pour la raison de `useCoachFeedbacks`.
+ */
+export function useCoachFeedbackCounts() {
+  return useQuery<CoachFeedbackCountsDto>({
+    queryKey: coachFeedbackKeys.counts(),
+    queryFn: coachFeedbackApi.counts,
   });
 }
 

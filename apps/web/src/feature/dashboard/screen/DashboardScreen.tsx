@@ -1,9 +1,9 @@
 import {
   buildAthleteRows,
   type CoachAthleteDto,
+  type CoachFeedbackCountsDto,
   countOverdueInvoices,
   countPendingInvoices,
-  countUnreadFeedbacks,
   splitFollows,
   todayIsoDate,
 } from "@cmv/shared";
@@ -18,7 +18,7 @@ import { useMyOrganizationInvitations } from "@/feature/company/hook/useOrganiza
 import { AthleteTrackingSection } from "@/feature/dashboard/component/AthleteTrackingSection";
 import { DashboardTile } from "@/feature/dashboard/component/DashboardTile";
 import { EndedAthletesSection } from "@/feature/dashboard/component/EndedAthletesSection";
-import { useFeedbacks } from "@/feature/feedback/hook/useFeedbacks";
+import { useFeedbackCounts } from "@/feature/feedback/hook/useFeedbacks";
 import { useInvoices } from "@/feature/invoice/hook/useInvoices";
 import { useConversations } from "@/feature/message/hook/useMessages";
 import { useUnreadNotificationCount } from "@/feature/notification/hook/useNotifications";
@@ -70,6 +70,14 @@ type OverviewTile = {
  */
 type TileSource = { isError: boolean; refetch: () => unknown };
 
+/**
+ * Les NON-LUS, pas « À traiter » : la tuile dit ce qui attend une lecture (#202). `null` tant que
+ * les comptes ne sont pas arrivés, ou s'ils sont tombés → « — ».
+ */
+function unreadFeedbacks(counts: CoachFeedbackCountsDto | undefined): number | null {
+  return counts?.unread ?? null;
+}
+
 export function DashboardScreen() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -84,7 +92,7 @@ export function DashboardScreen() {
    * ferait six requêtes par minute en permanence pour des chiffres que personne ne regarde
    * bouger. `refetchOnWindowFocus` les rafraîchit au moment où on les lit vraiment.
    */
-  const feedbacks = useFeedbacks({ poll: false });
+  const feedbackCounts = useFeedbackCounts({ poll: false });
   const invoices = useInvoices();
   const conversations = useConversations({ poll: false });
   const reminderSummary = useReminderSummary();
@@ -145,7 +153,7 @@ export function DashboardScreen() {
   const sources: TileSource[] = [
     athletes,
     plans,
-    feedbacks,
+    feedbackCounts,
     invoices,
     conversations,
     reminderSummary,
@@ -163,7 +171,7 @@ export function DashboardScreen() {
   const todoTiles: TodoTile[] = [
     {
       labelKey: "dashboard.tiles.feedback",
-      count: countUnreadFeedbacks(feedbacks.data),
+      count: unreadFeedbacks(feedbackCounts.data),
       hintKey: "dashboard.tiles.feedbackHint",
       tone: "warning",
       to: "/feedbacks",
@@ -227,7 +235,7 @@ export function DashboardScreen() {
   const rows = buildAthleteRows({
     athletes: follows?.ongoing,
     plans: plans.data,
-    feedbacks: feedbacks.data,
+    feedbackCounts: feedbackCounts.data?.byAthlete,
     conversations: conversations.data,
     invoices: invoices.data,
     today,
