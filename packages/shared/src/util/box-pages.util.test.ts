@@ -69,4 +69,10 @@ describe("boxPagesOptions", () => {
     });
     expect(box.map(({ id }) => id)).toEqual(["r2", "r1"]);
   });
+
+  // Rappelée à chaque rendu, la fonction doit rendre le MÊME `select` : TanStack recalcule la boîte
+  // dès que sa référence change.
+  it("rend le même select d'un appel à l'autre", () => {
+    expect(boxPagesOptions(readPage).select).toBe(boxPagesOptions(readPage).select);
+  });
 });

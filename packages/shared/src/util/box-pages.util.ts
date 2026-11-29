@@ -41,6 +41,11 @@ export function boxOfPages<T extends { id: string }>(data: BoxPages<T>): T[] {
  * suivante au `nextCursor` de la précédente, la boîte rendue à plat (`boxOfPages`). Les deux boîtes
  * les lisent sur le web comme sur mobile ; chaque hook n'y ajoute que sa clé et ses réglages
  * (sondage, `enabled`, `placeholderData`).
+ *
+ * `select` est `boxOfPages` LUI-MÊME, jamais une flèche qui l'appelle : les hooks rappellent cette
+ * fonction à chaque rendu, et TanStack ne garde le résultat de `select` que tant que sa référence
+ * ne change pas. Une flèche neuve referait la boîte à chaque rendu — un tableau neuf, que tout ce
+ * qui le suit (`useNextBoxPage`, les mémos de l'écran) prendrait pour une liste qui a changé.
  */
 export function boxPagesOptions<T extends { id: string }>(
   readPage: (before: string | null) => Promise<CursorPage<T>>,
@@ -49,6 +54,6 @@ export function boxPagesOptions<T extends { id: string }>(
     queryFn: ({ pageParam }: { pageParam: string | null }) => readPage(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage: CursorPage<T>) => lastPage.nextCursor,
-    select: (data: BoxPages<T>) => boxOfPages(data),
+    select: boxOfPages<T>,
   };
 }
