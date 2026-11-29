@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common";
+import { type ReminderHistoryQuery, reminderHistoryQuerySchema } from "@cmv/shared";
+import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { RequireCapability } from "../../auth/decorator/require-capability.decorator";
+import { ZodSchemaPipe } from "../../zod/zod-schema.pipe";
 import { CreateReminderDto } from "../dto/create-reminder.dto";
 import { UpdateReminderDto } from "../dto/update-reminder.dto";
 import { UpdateReminderStatusDto } from "../dto/update-reminder-status.dto";
@@ -27,6 +29,23 @@ export class ReminderController {
   @Get()
   list() {
     return this.reminders.list();
+  }
+
+  /**
+   * Les rappels à traiter, le plus en retard en tête (#106) : bornés, sans page suivante.
+   *
+   * `pending` et `handled` sont des segments LITTÉRAUX, comme `summary` : ils doivent rester
+   * déclarés avant toute route `GET` paramétrée.
+   */
+  @Get("pending")
+  listPending() {
+    return this.reminders.listPending();
+  }
+
+  // L'historique, par pages (#106) : le seul segment qui s'accumule.
+  @Get("handled")
+  listHandled(@Query(new ZodSchemaPipe(reminderHistoryQuerySchema)) query: ReminderHistoryQuery) {
+    return this.reminders.listHandled(query);
   }
 
   /**

@@ -52,8 +52,9 @@ export type ReminderApi = {
    */
   history: (before: string | null) => Promise<ReminderHistoryPageDto>;
   /**
-   * Les deux compteurs, sans les lignes : de quoi alimenter une tuile de tableau de bord. Le comptage
-   * est fait en SQL — charger la liste pour la mesurer renoncerait à l'index.
+   * Les compteurs, sans les lignes : la tuile du tableau de bord, et le total de chaque segment de
+   * « Mes rappels » (#106). Le comptage est fait en SQL — charger les listes pour les mesurer
+   * renoncerait à l'index.
    */
   summary: () => Promise<ReminderSummaryDto>;
   /** 400 si la cible n'appartient pas au coach — elle n'est pas contrainte par une clé étrangère. */

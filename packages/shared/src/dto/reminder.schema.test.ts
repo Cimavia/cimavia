@@ -229,7 +229,9 @@ describe("reminderDtoSchema", () => {
 
 describe("reminderSummaryDtoSchema", () => {
   it("accepte un coach sans aucun rappel", () => {
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 0, pendingCount: 0 }).success).toBe(true);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 0, pendingCount: 0, handledCount: 0 }).success,
+    ).toBe(true);
   });
 
   /**
@@ -239,25 +241,35 @@ describe("reminderSummaryDtoSchema", () => {
    * deux ensembles disjoints est une erreur.
    */
   it("accepte des rappels dus qui sont un sous-ensemble des rappels à traiter", () => {
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 2, pendingCount: 5 }).success).toBe(true);
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 5, pendingCount: 5 }).success).toBe(true);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 2, pendingCount: 5, handledCount: 0 }).success,
+    ).toBe(true);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 5, pendingCount: 5, handledCount: 3 }).success,
+    ).toBe(true);
   });
 
   // Un compteur ne descend pas sous zéro et ne se fractionne pas : une valeur négative ou décimale
   // trahit un bug de comptage, on la refuse au lieu de l'afficher.
   it("refuse un compteur négatif ou décimal", () => {
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: -1, pendingCount: 0 }).success).toBe(
-      false,
-    );
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 1.5, pendingCount: 2 }).success).toBe(
-      false,
-    );
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: -1, pendingCount: 0, handledCount: 0 })
+        .success,
+    ).toBe(false);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 1.5, pendingCount: 2, handledCount: 0 })
+        .success,
+    ).toBe(false);
   });
 
-  // Les deux champs sont requis : une tuile qui reçoit `undefined` afficherait « — » alors que
+  // Les trois champs sont requis : une tuile qui reçoit `undefined` afficherait « — » alors que
   // l'API a bien répondu — un silence pris pour une absence de données.
   it("refuse un résumé partiel", () => {
     expect(reminderSummaryDtoSchema.safeParse({ dueCount: 3 }).success).toBe(false);
+    // Sans `handledCount`, le segment « Traités » afficherait le compte des lignes chargées (#106).
+    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 0, pendingCount: 0 }).success).toBe(
+      false,
+    );
   });
 });
 

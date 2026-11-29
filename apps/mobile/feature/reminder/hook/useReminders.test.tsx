@@ -44,7 +44,11 @@ beforeEach(() => {
 
 describe("useReminderSummary", () => {
   it("lit les compteurs sous la racine des rappels, qu'une mutation périme donc déjà", async () => {
-    vi.mocked(reminderApi.summary).mockResolvedValue({ dueCount: 2, pendingCount: 5 });
+    vi.mocked(reminderApi.summary).mockResolvedValue({
+      dueCount: 2,
+      pendingCount: 5,
+      handledCount: 4,
+    });
 
     const { result } = renderHook(() => useReminderSummary(), { wrapper });
 
@@ -52,6 +56,7 @@ describe("useReminderSummary", () => {
     expect(queryClient.getQueryData(reminderKeys.summary())).toEqual({
       dueCount: 2,
       pendingCount: 5,
+      handledCount: 4,
     });
   });
 });

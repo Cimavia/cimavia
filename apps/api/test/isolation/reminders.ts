@@ -94,7 +94,7 @@ describe("Rappels du coach (#44)", () => {
    * rappel en retard. C'est pourquoi le dashboard n'expose que `dueCount`.
    */
   it("le résumé compte les rappels dus, sous-ensemble des rappels à traiter", async () => {
-    expect(await summary(coachA)).toEqual({ dueCount: 1, pendingCount: 2 });
+    expect(await summary(coachA)).toEqual({ dueCount: 1, pendingCount: 2, handledCount: 0 });
   });
 
   /**
@@ -112,7 +112,7 @@ describe("Rappels du coach (#44)", () => {
     expect(read.status).toBe(200);
     expect(read.body.readAt).not.toBeNull();
 
-    expect(await summary(coachA)).toEqual({ dueCount: 1, pendingCount: 2 });
+    expect(await summary(coachA)).toEqual({ dueCount: 1, pendingCount: 2, handledCount: 0 });
   });
 
   /**
@@ -222,7 +222,7 @@ describe("Rappels du coach (#44)", () => {
    * dans 24 h — à traiter, mais pas encore dû. C'est ce qui distingue les deux nombres.
    */
   it("un rappel traité sort des deux compteurs", async () => {
-    expect(await summary(coachA)).toEqual({ dueCount: 0, pendingCount: 1 });
+    expect(await summary(coachA)).toEqual({ dueCount: 0, pendingCount: 1, handledCount: 1 });
   });
 
   it("refuse un statut inconnu (400)", async () => {
@@ -236,7 +236,7 @@ describe("Rappels du coach (#44)", () => {
     const mine = required((await reminders(coachA))[0], "rappel du coach A");
     expect(await reminders(coachB)).toHaveLength(0);
     // Le résumé est scopé comme la liste : compter n'est pas un contournement de la lecture.
-    expect(await summary(coachB)).toEqual({ dueCount: 0, pendingCount: 0 });
+    expect(await summary(coachB)).toEqual({ dueCount: 0, pendingCount: 0, handledCount: 0 });
     expect(
       (await coachB.patch(`/reminders/${mine.id}/status`).send({ status: "DONE" })).status,
     ).toBe(404);
@@ -636,6 +636,7 @@ describe("Report d'échéance d'un rappel (#105)", () => {
     expect(res.body).toMatchObject({
       dueCount: expect.any(Number),
       pendingCount: expect.any(Number),
+      handledCount: expect.any(Number),
     });
   });
 });
@@ -870,6 +871,7 @@ describe("Génération automatique des rappels (#47)", () => {
     expect(await coachH.get("/reminders/summary").then((r) => r.body)).toEqual({
       dueCount: 0,
       pendingCount: 0,
+      handledCount: 0,
     });
   });
 

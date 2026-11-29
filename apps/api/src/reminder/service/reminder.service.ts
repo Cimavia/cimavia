@@ -1,6 +1,8 @@
 import type {
   CreateReminderInput,
   ReminderDto,
+  ReminderHistoryPageDto,
+  ReminderHistoryQuery,
   ReminderSummaryDto,
   UpdateReminderInput,
   UpdateReminderStatusInput,
@@ -18,6 +20,12 @@ import { ownedBy } from "../../access/access.mapper";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { currentActor } from "../../tenancy/tenant-context.type";
+import {
+  decodeCursor,
+  newestFirstPageOf,
+  olderThan,
+  RECENTLY_TOUCHED_FIRST,
+} from "../../util/cursor-page.util";
 import { type ReminderTargetLabels, toReminderDto } from "../reminder.mapper";
 
 /**
@@ -61,16 +69,56 @@ export class ReminderService {
       }),
     ]);
 
-    const reminders = [...pending, ...handled];
-    if (reminders.length === 0) return [];
-
-    const labels = await this.resolveTargetLabels(reminders);
-    return reminders.map((reminder) => toReminderDto(reminder, labels));
+    return this.toDtos([...pending, ...handled]);
   }
 
   /**
-   * Les deux compteurs d'une tuile de tableau de bord, sans charger une seule ligne : deux `count`
-   * sur l'index, là où `list()` renverrait jusqu'à 200 rappels pour qu'on en mesure deux.
+   * Les rappels **à traiter**, le plus en retard en tête (#106) — l'ordre de travail. Bornés à
+   * `REMINDER_PAGE_SIZE`, sans page suivante : un coach qui a cent rappels en retard a un problème
+   * que la pagination ne résout pas. Servis à part de l'historique, chacun avec sa borne : sur une
+   * liste unique, une pile de rappels traités pousserait ceux-ci hors de la borne.
+   */
+  async listPending(): Promise<ReminderDto[]> {
+    const pending = await this.db.reminder.findMany({
+      where: { status: ReminderStatus.PENDING },
+      orderBy: { dueAt: "asc" },
+      take: REMINDER_PAGE_SIZE,
+    });
+    return this.toDtos(pending);
+  }
+
+  /**
+   * Une page de l'**historique** — faits et abandonnés —, du plus récemment touché au plus ancien
+   * (#106). Le seul segment qui s'accumule, donc le seul paginé.
+   *
+   * Le curseur porte `(updatedAt, id)`, qui n'est pas monotone : un rappel rouvert puis retraité
+   * pendant qu'on pagine remonte en tête et saute des pages suivantes. C'est assumé, comme pour la
+   * boîte des débriefs (#201) — la relecture de la première page le rend, et le client dédoublonne
+   * (`boxOfPages`). Un rappel ROUVERT, lui, sort simplement de l'historique.
+   *
+   * Pas d'index `(coachId, status, updatedAt)` : la purge de #107 borne l'historique à six mois,
+   * quelques centaines de lignes par coach au plus, que l'index `(coachId, status, dueAt)` borne
+   * déjà au coach courant.
+   */
+  async listHandled(query: ReminderHistoryQuery): Promise<ReminderHistoryPageDto> {
+    // Décodé d'abord : un curseur illisible est un 400, pas une première page servie en silence.
+    const position = query.before == null ? null : decodeCursor(query.before);
+
+    const newestFirst = await this.db.reminder.findMany({
+      where: { status: { not: ReminderStatus.PENDING }, ...olderThan(position, "updatedAt") },
+      orderBy: [...RECENTLY_TOUCHED_FIRST],
+      // Une ligne de plus que la page : elle dit qu'il reste plus ancien, sans second comptage.
+      take: query.limit + 1,
+    });
+
+    const page = newestFirstPageOf(newestFirst, query.limit, "updatedAt");
+    return { items: await this.toDtos(page.rows), nextCursor: page.nextCursor };
+  }
+
+  /**
+   * Les compteurs de la tuile du tableau de bord et des segments de « Mes rappels », sans charger
+   * une seule ligne : trois `count` sur l'index, là où `list()` renverrait jusqu'à 200 rappels pour
+   * qu'on les mesure.
    *
    * **`dueCount` ne filtre PAS sur `readAt`**, contrairement à `countDueUnread` qui alimente le badge
    * de la cloche. La différence est le cœur de la méthode : `readAt` dit « vu dans le centre »,
@@ -79,13 +127,17 @@ export class ReminderService {
    *
    * Les deux nombres s'emboîtent (`dueCount <= pendingCount`) : un rappel dû est un rappel à traiter
    * dont l'échéance est passée. Les afficher côte à côte montrerait deux fois les mêmes rappels.
+   *
+   * `handledCount` (#106) donne, avec `pendingCount`, le total de chaque segment de « Mes rappels » :
+   * la liste n'est plus entière, un compteur tiré des lignes chargées serait faux.
    */
   async summary(now: Date): Promise<ReminderSummaryDto> {
-    const [dueCount, pendingCount] = await Promise.all([
+    const [dueCount, pendingCount, handledCount] = await Promise.all([
       this.db.reminder.count({ where: dueWhere(now) }),
       this.db.reminder.count({ where: { status: ReminderStatus.PENDING } }),
+      this.db.reminder.count({ where: { status: { not: ReminderStatus.PENDING } } }),
     ]);
-    return { dueCount, pendingCount };
+    return { dueCount, pendingCount, handledCount };
   }
 
   /**
@@ -285,6 +337,13 @@ export class ReminderService {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
+
+  // Les DTO d'une liste de rappels, leurs cibles nommées en deux requêtes pour toute la liste.
+  private async toDtos(reminders: Reminder[]): Promise<ReminderDto[]> {
+    if (reminders.length === 0) return [];
+    const labels = await this.resolveTargetLabels(reminders);
+    return reminders.map((reminder) => toReminderDto(reminder, labels));
+  }
 
   // Un rappel du coach courant, ou 404 (scope coachId appliqué par le tenancy layer).
   private async getOwnedOrThrow(id: string): Promise<Reminder> {

@@ -212,8 +212,9 @@ export const reminderHistoryPageDtoSchema = cursorPageSchema(reminderDtoSchema);
 export type ReminderHistoryPageDto = z.infer<typeof reminderHistoryPageDtoSchema>;
 
 /**
- * Résumé chiffré des rappels du coach : ce qu'affiche une tuile de tableau de bord, sans charger la
- * liste. Sans lui, compter deux rappels dus coûterait les 200 lignes que `GET /reminders` renvoie.
+ * Résumé chiffré des rappels du coach : ce qu'affiche une tuile de tableau de bord, et le total de
+ * chaque segment de « Mes rappels », sans charger la liste. Depuis #106, la liste n'est plus
+ * entière : un compteur tiré des lignes chargées dirait « Traités (50) » quand il y en a 130.
  *
  * **`dueCount` ne regarde PAS `readAt`**, contrairement au badge du centre de notifications
  * (`NotificationFeedService.unreadCount`, qui additionne les rappels dus **non lus**). Un rappel
@@ -224,7 +225,7 @@ export type ReminderHistoryPageDto = z.infer<typeof reminderHistoryPageDtoSchema
  * Les deux nombres **s'emboîtent, ils ne partitionnent pas** : un rappel dû est un rappel à traiter
  * dont l'échéance est passée, donc `dueCount <= pendingCount`. Un client qui les afficherait côte à
  * côte présenterait deux fois les mêmes rappels — c'est pourquoi le dashboard n'expose que
- * `dueCount`.
+ * `dueCount`. `handledCount`, lui, partitionne avec `pendingCount` : à traiter, ou traité.
  */
 /**
  * Ce que rend un tick du déclencheur (#47). Aucun client ne le lit : il est là pour que le cron
@@ -253,5 +254,6 @@ export type ReminderTickResultDto = z.infer<typeof reminderTickResultDtoSchema>;
 export const reminderSummaryDtoSchema = z.object({
   dueCount: z.number().int().min(0),
   pendingCount: z.number().int().min(0),
+  handledCount: z.number().int().min(0),
 });
 export type ReminderSummaryDto = z.infer<typeof reminderSummaryDtoSchema>;
