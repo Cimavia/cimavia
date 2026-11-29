@@ -1231,6 +1231,18 @@ liste des domaines vivent dans l'index.
 > `prebuild --clean` régénère `apps/mobile/android/`, celui du dev client, qu'un `expo run:android`
 > ne refait pas : il est mis de côté le temps de la build, puis remis, et l'APK sort avant.
 
+> **Tranché en [#904](https://github.com/Cimavia/cimavia/issues/904)** (la build e2e de la CI à
+> court de mémoire) : la cause était le **plafond de Metaspace** du daemon Gradle, 512 Mio dans le
+> `gradle.properties` que le prebuild régénère, et non la mémoire que l'émulateur prend au runner.
+> Mesuré à froid sur 4 workers : 475 Mio avec `lintVital`, 276 Mio sans. La build e2e passe donc
+> à Gradle `-Dorg.gradle.jvmargs=… -XX:MaxMetaspaceSize=1g` sur sa ligne de commande, que le
+> fichier réécrit ne peut pas contredire. Elle tourne **sans `lintVital`** (l'APK de test ne sort
+> pas du runner ; les builds EAS, elles, gardent le lint) et **sans daemon**, pour rendre les
+> ~7 Gio de Gradle et Kotlin avant les parcours. Une étape qui ne rend plus la main échoue au bout
+> de 20 min, l'étape nommée, au lieu de laisser le job finir *annulé* à 45 min. La build **reste
+> dans l'étape de l'émulateur** : la sortir n'aurait plus rien à éviter, pour un point d'entrée de
+> plus.
+
 > **Tranché en [#628](https://github.com/Cimavia/cimavia/issues/628)** (une migration destructive
 > signalée en CI) : **squawk 2.67**, sur les seuls `migration.sql` qu'une PR ajoute, modifie ou
 > renomme — une migration jouée ne se modifie plus. `pnpm check:migrations`, étape du job *Lint +
