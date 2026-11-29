@@ -100,6 +100,24 @@ describe("CoachFeedbacksScreen — les états", () => {
     expect(queryAllByText(/\.(allDone|allRead|empty)\.title$/)).toHaveLength(1);
   });
 
+  /**
+   * `keepPreviousData` garde la liste du segment quitté le temps que l'autre réponde. Vide, elle ne
+   * doit pas dire le vide du segment choisi : « Aucun débrief » sous « Tous », pendant la requête,
+   * alors qu'il y en a des dizaines.
+   */
+  it("au changement de segment, attend la réponse plutôt que d'annoncer son vide", async () => {
+    page.mockResolvedValue(served());
+    const { container, findByText, queryByText } = renderRn(<CoachFeedbacksScreen />);
+    await findByText("feedback.inbox.allDone.title");
+    page.mockReturnValue(new Promise(() => undefined));
+
+    press(chip(container, "feedback.inbox.filter.all"));
+
+    await waitFor(() => expect(container.querySelector('[role="progressbar"]')).not.toBeNull());
+    expect(queryByText("feedback.inbox.empty.title")).toBeNull();
+    expect(queryByText("feedback.inbox.allDone.title")).toBeNull();
+  });
+
   it("se rafraîchit quand on tire la liste, comptes compris", async () => {
     page.mockResolvedValue(served());
     const { container, findByText } = renderRn(<CoachFeedbacksScreen />);

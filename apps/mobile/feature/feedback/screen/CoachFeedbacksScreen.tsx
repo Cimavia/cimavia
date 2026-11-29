@@ -39,7 +39,7 @@ import { formatRelativeTime } from "@/shared/util/date.util";
 
 type InboxQuery = Pick<
   ReturnType<typeof useCoachFeedbackInbox>,
-  "data" | "isPending" | "isError" | "refetch"
+  "data" | "isPending" | "isPlaceholderData" | "isError" | "refetch"
 >;
 
 /**
@@ -150,7 +150,9 @@ function InboxState({
 }: Readonly<{ inbox: InboxQuery; segment: FeedbackInboxSegment }>) {
   const { t } = useTranslation();
   if (inbox.data == null && inbox.isError) return <CmvErrorState onRetry={() => inbox.refetch()} />;
-  if (inbox.isPending) return <ActivityIndicator />;
+  // `keepPreviousData` : au changement de segment, l'ancienne liste tient lieu de nouvelle. Vide,
+  // elle dirait le vide du NOUVEAU segment avant qu'il réponde — « Aucun débrief » sous « Tous ».
+  if (inbox.isPending || inbox.isPlaceholderData) return <ActivityIndicator />;
 
   const empty = FEEDBACK_INBOX_EMPTY_KEY[segment];
   return (
