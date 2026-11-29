@@ -59,8 +59,8 @@ export function cursorPageQuerySchema(defaultLimit: number) {
 }
 
 /**
- * Une page : ses lignes, du plus ANCIEN au plus récent — l'ordre où un fil se lit —, et le curseur
- * de la page d'avant. `nextCursor` à `null` veut dire « rien de plus ancien », pas « inconnu » :
+ * Une page : ses lignes dans l'ordre où le flux se lit — un fil du plus ANCIEN au plus récent, la
+ * boîte des débriefs du plus récent au plus ancien (#201) —, et le curseur de la page qui suit. `nextCursor` à `null` veut dire « rien de plus ancien », pas « inconnu » :
  * l'API le sait toujours, elle a demandé une ligne de plus que la page pour le savoir.
  */
 export function cursorPageSchema<T extends z.ZodType>(item: T) {

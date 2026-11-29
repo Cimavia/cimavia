@@ -1,4 +1,9 @@
-import { type MediaType, maxFeedbackMediaCount } from "../dto/feedback.schema";
+import type { CursorPage } from "../dto/cursor-page.schema";
+import {
+  type CoachFeedbackSummaryDto,
+  type MediaType,
+  maxFeedbackMediaCount,
+} from "../dto/feedback.schema";
 
 /**
  * Ce dont dépend « ce débrief est-il à relire ? », et rien de plus — même forme structurelle
@@ -22,6 +27,38 @@ export function countUnreadFeedbacks(
 ): number | null {
   if (feedbacks == null) return null;
   return feedbacks.filter((feedback) => feedback.coachReadAt == null).length;
+}
+
+/**
+ * La boîte telle que le cache client la tient depuis #201 : les pages chargées, la plus RÉCENTE
+ * d'abord, puis chaque page plus ancienne à mesure qu'on descend. Forme des requêtes infinies de
+ * TanStack, redite ici comme `MessagePages` : `@cmv/shared` n'en dépend pas.
+ */
+export type FeedbackInboxPages = {
+  pages: readonly CursorPage<CoachFeedbackSummaryDto>[];
+  pageParams: readonly unknown[];
+};
+
+/**
+ * La boîte à afficher, du plus récemment touché au plus ancien : les pages bout à bout, chaque
+ * débrief UNE fois. Fait pour l'option `select` de la requête infinie.
+ *
+ * Le doublon est le prix du curseur sur `updatedAt` (#201) : un débrief chargé en page 3, que
+ * l'athlète complète, remonte en tête — la relecture de la page 1 le rend, la page 3 encore en cache
+ * le garde. On garde la PREMIÈRE occurrence : une ligne ne fait que remonter, celle du haut est
+ * donc la plus fraîche.
+ */
+export function inboxOfPages(data: FeedbackInboxPages): CoachFeedbackSummaryDto[] {
+  const seen = new Set<string>();
+  const inbox: CoachFeedbackSummaryDto[] = [];
+  for (const page of data.pages) {
+    for (const feedback of page.items) {
+      if (seen.has(feedback.id)) continue;
+      seen.add(feedback.id);
+      inbox.push(feedback);
+    }
+  }
+  return inbox;
 }
 
 /** Ce dont dépend le badge « Répondu » d'une ligne de débrief. */

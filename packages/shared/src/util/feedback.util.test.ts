@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type CoachFeedbackSummaryDto,
   MAX_FEEDBACK_AUDIOS,
   MAX_FEEDBACK_PHOTOS,
   MAX_FEEDBACK_VIDEOS,
@@ -8,9 +9,66 @@ import {
 import {
   countUnreadFeedbacks,
   draftAfterLoad,
+  inboxOfPages,
   remainingMediaSlots,
   replyBadge,
 } from "./feedback.util";
+
+function summary(id: string, content: string | null = null): CoachFeedbackSummaryDto {
+  return {
+    id,
+    scheduledSessionId: `ss_${id}`,
+    planId: "p_1",
+    athleteId: "a_1",
+    athleteName: "Léa",
+    sessionTitle: "Fractionné",
+    scheduledDate: "2026-11-20",
+    content,
+    mediaCount: 0,
+    coachReadAt: null,
+    firstReply: null,
+    createdAt: "2026-11-20T08:00:00.000Z",
+    updatedAt: "2026-11-20T08:00:00.000Z",
+  };
+}
+
+describe("inboxOfPages", () => {
+  it("met les pages bout à bout, la plus récente en tête", () => {
+    const inbox = inboxOfPages({
+      pages: [
+        { items: [summary("f3"), summary("f2")], nextCursor: "c1" },
+        { items: [summary("f1")], nextCursor: null },
+      ],
+      pageParams: [null, "c1"],
+    });
+    expect(inbox.map((feedback) => feedback.id)).toEqual(["f3", "f2", "f1"]);
+  });
+
+  /**
+   * Le débrief complété pendant qu'on pagine : relu en tête par la page 1, encore présent dans la
+   * page 3 restée en cache. Une ligne ne fait que remonter — celle du haut est la plus fraîche.
+   */
+  it("garde la première occurrence d'un débrief vu sur deux pages", () => {
+    const inbox = inboxOfPages({
+      pages: [
+        { items: [summary("f1", "complété"), summary("f3")], nextCursor: "c1" },
+        { items: [summary("f2"), summary("f1", "avant")], nextCursor: null },
+      ],
+      pageParams: [null, "c1"],
+    });
+    expect(inbox.map((feedback) => [feedback.id, feedback.content])).toEqual([
+      ["f1", "complété"],
+      ["f3", null],
+      ["f2", null],
+    ]);
+  });
+
+  it("rend une boîte vide quand la première page l'est", () => {
+    expect(inboxOfPages({ pages: [{ items: [], nextCursor: null }], pageParams: [null] })).toEqual(
+      [],
+    );
+  });
+});
 
 describe("countUnreadFeedbacks", () => {
   it("compte les débriefs que le coach n'a pas ouverts", () => {

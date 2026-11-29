@@ -274,9 +274,13 @@ export {
 } from "./dto/exercise-metric.schema";
 export type {
   AttachFeedbackMediaInput,
+  CoachFeedbackCountsDto,
+  CoachFeedbackPageDto,
   CoachFeedbackSummaryDto,
   FeedbackAudioMimeType,
   FeedbackBlockTracking,
+  FeedbackInboxFilter,
+  FeedbackInboxQuery,
   FeedbackMediaDto,
   MediaType as MediaTypeType,
   RequestFeedbackUploadUrlInput,
@@ -286,13 +290,20 @@ export type {
 } from "./dto/feedback.schema";
 export {
   attachFeedbackMediaSchema,
+  coachFeedbackCountsDtoSchema,
+  coachFeedbackPageDtoSchema,
   coachFeedbackSummaryDtoSchema,
   FEEDBACK_AUDIO_MIME_TYPES,
   FEEDBACK_CONTENT_MAX_LENGTH,
+  FEEDBACK_INBOX_PAGE_SIZE,
+  FEEDBACK_INBOX_SEARCH_MAX_LENGTH,
   FEEDBACK_PHOTO_MAX_DIMENSION_PX,
   FEEDBACK_VIDEO_MAX_HEIGHT_PX,
+  FeedbackInboxSegment,
   feedbackAudioMimeTypeSchema,
   feedbackBlockTrackingSchema,
+  feedbackInboxQuerySchema,
+  feedbackInboxSegmentSchema,
   feedbackMediaDtoSchema,
   isAllowedFeedbackAudioMime,
   MAX_FEEDBACK_AUDIO_DURATION_SECONDS,
@@ -948,6 +959,7 @@ export {
   settingProgressionMeasure,
 } from "./util/dosage-progression.util";
 export type {
+  FeedbackInboxPages,
   FeedbackMediaSlots,
   FeedbackReadState,
   FeedbackReplyState,
@@ -955,6 +967,7 @@ export type {
 export {
   countUnreadFeedbacks,
   draftAfterLoad,
+  inboxOfPages,
   remainingMediaSlots,
   replyBadge,
 } from "./util/feedback.util";
