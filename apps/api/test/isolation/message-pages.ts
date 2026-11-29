@@ -130,7 +130,7 @@ describe("Messagerie : le fil par pages (#77)", () => {
   });
 
   it("rend la page la plus récente, à son curseur, quand la relecture dépasse le plafond", async () => {
-    const since = encodeCursor({ createdAt: dateAt(0), id: idAt(0) });
+    const since = encodeCursor({ at: dateAt(0), id: idAt(0) });
 
     const { status, body } = await page(athlete, conversationId, `?since=${since}`);
 
@@ -181,7 +181,7 @@ describe("Messagerie : le fil par pages (#77)", () => {
         .send({ type: "TEXT", content: "Le seul de mon fil" });
       expect(own.status).toBe(201);
       // Un id du fil de l'autre, à une date postérieure à tout : son propre fil est « avant ».
-      const forged = encodeCursor({ createdAt: new Date(Date.now() + 60_000), id: idAt(TOTAL) });
+      const forged = encodeCursor({ at: new Date(Date.now() + 60_000), id: idAt(TOTAL) });
 
       const { status, body } = await page(outsider, outsiderConversationId, `?before=${forged}`);
 
@@ -189,14 +189,14 @@ describe("Messagerie : le fil par pages (#77)", () => {
       expect(body.items.map(({ id }) => id)).toEqual([own.body.id]);
 
       // Une relecture depuis le début des temps, idem : rien que le sien, et rien avant.
-      const epoch = encodeCursor({ createdAt: new Date(0), id: idAt(0) });
+      const epoch = encodeCursor({ at: new Date(0), id: idAt(0) });
       const since = await page(outsider, outsiderConversationId, `?since=${epoch}`);
       expect(since.status).toBe(200);
       expect(since.body).toEqual({ items: [own.body], nextCursor: null });
     });
 
     it("le fil d'un autre reste introuvable, avec ou sans curseur (404)", async () => {
-      const cursor = encodeCursor({ createdAt: dateAt(60), id: idAt(60) });
+      const cursor = encodeCursor({ at: dateAt(60), id: idAt(60) });
       expect((await page(outsider, conversationId)).status).toBe(404);
       expect((await page(outsider, conversationId, `?before=${cursor}`)).status).toBe(404);
       expect((await page(outsider, conversationId, `?since=${cursor}`)).status).toBe(404);

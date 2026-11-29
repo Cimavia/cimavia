@@ -5,6 +5,7 @@ import {
   cursorPageOf,
   decodeCursor,
   encodeCursor,
+  newestFirstPageOf,
   notOlderThan,
   olderThan,
   windowSinceOf,
@@ -12,16 +13,17 @@ import {
 
 const AT = new Date("2026-11-27T10:00:00.123Z");
 const row = (id: string, createdAt = AT) => ({ id, createdAt });
+const position = (id: string, at = AT) => ({ id, at });
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 describe("encodeCursor / decodeCursor", () => {
   it("rend la position encodée, à la milliseconde", () => {
-    expect(decodeCursor(encodeCursor(row("m1")))).toEqual(row("m1"));
+    expect(decodeCursor(encodeCursor(position("m1")))).toEqual(position("m1"));
   });
 
   // Ce que l'API émet doit passer le schéma de requête par lequel le client le rend.
   it("émet un curseur que le schéma de requête accepte", () => {
-    expect(pageCursorSchema.safeParse(encodeCursor(row("cmi0abc_-9"))).success).toBe(true);
+    expect(pageCursorSchema.safeParse(encodeCursor(position("cmi0abc_-9"))).success).toBe(true);
   });
 
   it.each([
@@ -43,9 +45,17 @@ describe("olderThan", () => {
   });
 
   it("garde ce qui est plus ancien, et à la même date ce qui a un id inférieur", () => {
-    expect(olderThan(row("m5"))).toEqual({
+    expect(olderThan(position("m5"))).toEqual({
       createdAt: { lte: AT },
       OR: [{ createdAt: { lt: AT } }, { createdAt: AT, id: { lt: "m5" } }],
+    });
+  });
+
+  // La boîte des débriefs pagine sur ce qui a été touché en dernier (#201).
+  it("borne la colonne de tri qu'on lui nomme", () => {
+    expect(olderThan(position("f5"), "updatedAt")).toEqual({
+      updatedAt: { lte: AT },
+      OR: [{ updatedAt: { lt: AT } }, { updatedAt: AT, id: { lt: "f5" } }],
     });
   });
 });
@@ -53,15 +63,22 @@ describe("olderThan", () => {
 describe("notOlderThan", () => {
   // Le complément d'`olderThan` : la position elle-même en fait partie.
   it("garde ce qui est plus récent, et à la même date ce qui a un id supérieur ou égal", () => {
-    expect(notOlderThan(row("m5"))).toEqual({
+    expect(notOlderThan(position("m5"))).toEqual({
       createdAt: { gte: AT },
       OR: [{ createdAt: { gt: AT } }, { createdAt: AT, id: { gte: "m5" } }],
+    });
+  });
+
+  it("borne la colonne de tri qu'on lui nomme", () => {
+    expect(notOlderThan(position("f5"), "updatedAt")).toEqual({
+      updatedAt: { gte: AT },
+      OR: [{ updatedAt: { gt: AT } }, { updatedAt: AT, id: { gte: "f5" } }],
     });
   });
 });
 
 describe("windowSinceOf", () => {
-  const since = encodeCursor(row("m2"));
+  const since = encodeCursor(position("m2"));
   const newestFirst = (count: number) =>
     Array.from({ length: count }, (_, i) => row(`m${count - i}`));
 
@@ -87,7 +104,7 @@ describe("windowSinceOf", () => {
       `m${CURSOR_PAGE_MAX_LIMIT}`,
       `m${CURSOR_PAGE_MAX_LIMIT + 1}`,
     ]);
-    expect(decodeCursor(page.nextCursor ?? "")).toEqual(row(`m${CURSOR_PAGE_MAX_LIMIT}`));
+    expect(decodeCursor(page.nextCursor ?? "")).toEqual(position(`m${CURSOR_PAGE_MAX_LIMIT}`));
     expect(hasOlder).not.toHaveBeenCalled();
   });
 });
@@ -106,7 +123,7 @@ describe("cursorPageOf", () => {
     const page = cursorPageOf([row("m3"), row("m2"), row("m1")], 2);
     expect(page.rows.map(({ id }) => id)).toEqual(["m2", "m3"]);
     expect(page.nextCursor).not.toBeNull();
-    expect(decodeCursor(page.nextCursor ?? "")).toEqual(row("m2"));
+    expect(decodeCursor(page.nextCursor ?? "")).toEqual(position("m2"));
   });
 
   it("rend une page vide sans curseur pour un flux vide", () => {
@@ -117,5 +134,29 @@ describe("cursorPageOf", () => {
     const rows = [row("m2"), row("m1")];
     cursorPageOf(rows, 2);
     expect(rows.map(({ id }) => id)).toEqual(["m2", "m1"]);
+  });
+});
+
+describe("newestFirstPageOf", () => {
+  const EARLIER = new Date("2026-11-20T08:00:00.000Z");
+  const touched = (id: string, updatedAt: Date) => ({ id, createdAt: AT, updatedAt });
+
+  // Une boîte se lit du haut vers le bas : la page garde l'ordre de lecture de la base.
+  it("laisse les lignes du plus récent au plus ancien", () => {
+    const page = newestFirstPageOf([touched("f2", AT), touched("f1", EARLIER)], 5, "updatedAt");
+    expect(page.rows.map(({ id }) => id)).toEqual(["f2", "f1"]);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  // Le curseur suit la colonne de TRI, pas la création : sinon la page suivante partirait d'un
+  // instant sans rapport avec l'ordre servi.
+  it("pointe la plus ancienne gardée, à l'instant de la colonne de tri", () => {
+    const page = newestFirstPageOf(
+      [touched("f3", AT), touched("f2", EARLIER), touched("f1", EARLIER)],
+      2,
+      "updatedAt",
+    );
+    expect(page.rows.map(({ id }) => id)).toEqual(["f3", "f2"]);
+    expect(decodeCursor(page.nextCursor ?? "")).toEqual(position("f2", EARLIER));
   });
 });
