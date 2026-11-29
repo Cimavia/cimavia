@@ -523,8 +523,8 @@ describe("Auto-coaching : écrire et diffuser un cycle pour soi (#14)", () => {
     // … et relu en tant que COACH, sur la même session.
     const received = await solo.get("/feedbacks");
     expect(received.status).toBe(200);
-    expect(received.body).toHaveLength(1);
-    expect(received.body[0]).toMatchObject({
+    expect(received.body.items).toHaveLength(1);
+    expect(received.body.items[0]).toMatchObject({
       athleteId: soloId,
       content: "Bonnes sensations",
       // Personne n'a répondu : l'avis automatique, signé de soi, ne compte pas (#316).
@@ -539,6 +539,12 @@ describe("Auto-coaching : écrire et diffuser un cycle pour soi (#14)", () => {
     // propre auteur. C'est la règle posée dans `NotificationService`, qui vaut pour tout émetteur.
     expect((await solo.get("/me/notifications")).body).toHaveLength(0);
     expect((await solo.get("/me/notifications/unread-count")).body.count).toBe(0);
+
+    // « À traiter » (#202) : il ne se répond pas à lui-même — le lire suffit à vider sa file.
+    const todo = async () => (await solo.get("/feedbacks?segment=todo")).body.items as unknown[];
+    expect(await todo()).toHaveLength(1);
+    expect((await solo.post(`/feedbacks/${received.body.items[0].id}/read`)).status).toBe(201);
+    expect(await todo()).toEqual([]);
   });
 
   /**

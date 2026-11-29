@@ -1,10 +1,15 @@
-import { FEEDBACK_EVENT_MESSAGE_TYPES } from "@cmv/shared";
+import { FEEDBACK_EVENT_MESSAGE_TYPES, type FeedbackInboxQuery } from "@cmv/shared";
 import { NotFoundException } from "@nestjs/common";
+import type { ClsService } from "nestjs-cls";
 import { describe, expect, it, vi } from "vitest";
 import type { UserDirectoryService } from "../../account/service/user-directory.service";
 import type { PrismaService } from "../../infra/prisma/prisma.service";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
+import { TENANT_CLS_KEY } from "../../tenancy/tenant-context.type";
+import { decodeCursor, encodeCursor } from "../../util/cursor-page.util";
 import { CoachFeedbackService } from "./coach-feedback.service";
+
+const ALL: FeedbackInboxQuery = { segment: "all", q: undefined, limit: 30 };
 
 const FEEDBACK = {
   id: "f1",
@@ -37,10 +42,13 @@ function build(messages: readonly Reply[], reads: readonly Read[] = []) {
   const createReads = vi.fn().mockResolvedValue({ count: 1 });
   const findFeedback = vi.fn().mockResolvedValue(FEEDBACK);
   const listFeedbacks = vi.fn().mockResolvedValue([FEEDBACK]);
+  // Les athlètes de la boîte : Léa, et le Coach courant qui s'auto-coache.
+  const athletesOfInbox = vi.fn().mockResolvedValue([{ athleteId: "a1" }, { athleteId: "c1" }]);
   const db = {
     sessionFeedback: {
       findMany: listFeedbacks,
       findFirst: findFeedback,
+      groupBy: athletesOfInbox,
     },
     scheduledSession: { findMany: vi.fn().mockResolvedValue([SESSION]) },
     sessionFeedbackRead: {
@@ -58,8 +66,12 @@ function build(messages: readonly Reply[], reads: readonly Read[] = []) {
       ]),
     ),
   } as unknown as UserDirectoryService;
+  const cls = {
+    get: (key: string) => (key === TENANT_CLS_KEY ? { userId: "c1" } : undefined),
+  } as unknown as ClsService;
   return {
-    service: new CoachFeedbackService(db, users, prisma),
+    service: new CoachFeedbackService(db, users, prisma, cls),
+    athletesOfInbox,
     findMessages,
     createReads,
     findFeedback,
@@ -75,7 +87,9 @@ describe("CoachFeedbackService.list — « répondu »", () => {
       { senderId: "c1", createdAt: new Date("2026-09-01T11:00:00Z") },
     ]);
 
-    const [summary] = await service.list();
+    const {
+      items: [summary],
+    } = await service.list(ALL);
 
     expect(summary?.firstReply).toEqual({
       at: "2026-09-01T10:00:00.000Z",
@@ -91,7 +105,9 @@ describe("CoachFeedbackService.list — « répondu »", () => {
       { senderId: "c1", createdAt: new Date("2026-09-01T11:00:00Z") },
     ]);
 
-    const [summary] = await service.list();
+    const {
+      items: [summary],
+    } = await service.list(ALL);
 
     expect(summary?.firstReply).toEqual({
       at: "2026-09-01T10:00:00.000Z",
@@ -104,7 +120,9 @@ describe("CoachFeedbackService.list — « répondu »", () => {
   it("reste à null quand seul l'athlète a écrit", async () => {
     const { service } = build([{ senderId: "a1", createdAt: new Date("2026-09-01T09:00:00Z") }]);
 
-    const [summary] = await service.list();
+    const {
+      items: [summary],
+    } = await service.list(ALL);
 
     expect(summary?.firstReply).toBeNull();
   });
@@ -117,7 +135,7 @@ describe("CoachFeedbackService.list — « répondu »", () => {
   it("ne lit que les réponses aux débriefs listés, avis écartés, sans leur contenu", async () => {
     const { service, findMessages } = build([]);
 
-    await service.list();
+    await service.list(ALL);
 
     expect(findMessages).toHaveBeenCalledWith({
       where: {
@@ -135,7 +153,9 @@ describe("CoachFeedbackService.list — « lu »", () => {
     const readAt = new Date("2026-09-02T08:00:00Z");
     const { service } = build([], [{ sessionFeedbackId: "f1", readAt }]);
 
-    const [summary] = await service.list();
+    const {
+      items: [summary],
+    } = await service.list(ALL);
 
     expect(summary?.coachReadAt).toBe("2026-09-02T08:00:00.000Z");
   });
@@ -143,7 +163,9 @@ describe("CoachFeedbackService.list — « lu »", () => {
   it("le laisse à relire sans lecture du coach courant", async () => {
     const { service } = build([]);
 
-    const [summary] = await service.list();
+    const {
+      items: [summary],
+    } = await service.list(ALL);
 
     expect(summary?.coachReadAt).toBeNull();
   });
@@ -208,5 +230,137 @@ describe("CoachFeedbackService.get (#201)", () => {
     findFeedback.mockResolvedValue(null);
 
     await expect(service.get("f-autre")).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("CoachFeedbackService.list — la boîte paginée (#201)", () => {
+  const whereOf = (listFeedbacks: ReturnType<typeof vi.fn>) =>
+    listFeedbacks.mock.calls[0]?.[0].where.AND[0];
+
+  it("lit une ligne de plus que la page, du plus récemment touché au plus ancien", async () => {
+    const { service, listFeedbacks } = build([]);
+
+    await service.list({ ...ALL, limit: 5 });
+
+    expect(listFeedbacks).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        take: 6,
+      }),
+    );
+  });
+
+  // La ligne de trop dit qu'il en reste : le curseur pointe la dernière gardée, sur `updatedAt`.
+  it("rend le curseur de la page suivante, à l'instant de la dernière modification", async () => {
+    const { service, listFeedbacks } = build([]);
+    const older = { ...FEEDBACK, id: "f0", scheduledSessionId: "s1" };
+    listFeedbacks.mockResolvedValue([FEEDBACK, older]);
+
+    const page = await service.list({ ...ALL, limit: 1 });
+
+    expect(page.items.map((item) => item.id)).toEqual(["f1"]);
+    expect(decodeCursor(page.nextCursor ?? "")).toEqual({ at: FEEDBACK.updatedAt, id: "f1" });
+  });
+
+  it("repart de la position du curseur reçu", async () => {
+    const { service, listFeedbacks } = build([]);
+    const before = encodeCursor({ at: FEEDBACK.updatedAt, id: "f9" });
+
+    await service.list({ ...ALL, before });
+
+    expect(listFeedbacks.mock.calls[0]?.[0].where.AND[1]).toEqual({
+      updatedAt: { lte: FEEDBACK.updatedAt },
+      OR: [
+        { updatedAt: { lt: FEEDBACK.updatedAt } },
+        { updatedAt: FEEDBACK.updatedAt, id: { lt: "f9" } },
+      ],
+    });
+  });
+
+  // « Tous » ne trie rien : ni les athlètes, ni les lectures.
+  it("ne filtre rien sur « Tous » sans recherche", async () => {
+    const { service, listFeedbacks, athletesOfInbox } = build([]);
+
+    await service.list(ALL);
+
+    expect(whereOf(listFeedbacks)).toEqual({});
+    expect(athletesOfInbox).not.toHaveBeenCalled();
+  });
+
+  // La lecture est au Coach COURANT (#610) : celle de M ne sort pas le débrief des non-lus de C.
+  it("garde sur « Non lus » ce que le coach courant n'a pas lu", async () => {
+    const { service, listFeedbacks } = build([]);
+
+    await service.list({ ...ALL, segment: "unread" });
+
+    expect(whereOf(listFeedbacks)).toEqual({ reads: { none: { coachId: "c1" } } });
+  });
+
+  /**
+   * « Non lu OU sans réponse » (#202), une branche par athlète — et aucune pour le Coach courant,
+   * qui ne se répond pas sur ses propres débriefs : « à traiter » s'y réduit à « non lu ».
+   */
+  it("garde sur « À traiter » le non-lu, ou le sans réponse d'un autre que l'athlète", async () => {
+    const { service, listFeedbacks } = build([]);
+
+    await service.list({ ...ALL, segment: "todo" });
+
+    expect(whereOf(listFeedbacks)).toEqual({
+      OR: [
+        { reads: { none: { coachId: "c1" } } },
+        {
+          athleteId: "a1",
+          messages: {
+            none: {
+              type: { notIn: [...FEEDBACK_EVENT_MESSAGE_TYPES] },
+              senderId: { not: "a1" },
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  // La recherche, elle, borne les athlètes : seuls ceux qu'elle désigne ont leurs branches.
+  it("borne « À traiter » aux athlètes que la recherche désigne", async () => {
+    const { service, listFeedbacks } = build([]);
+
+    await service.list({ ...ALL, segment: "todo", q: "lea" });
+
+    expect(whereOf(listFeedbacks).AND[0]).toEqual({ athleteId: { in: ["a1"] } });
+    expect(whereOf(listFeedbacks).AND[1].OR).toHaveLength(2);
+  });
+
+  // Un curseur illisible est un 400 sur tous les chemins, même quand la recherche ne trouve rien.
+  it("refuse un curseur illisible avant même de chercher", async () => {
+    const { service, athletesOfInbox } = build([]);
+
+    await expect(service.list({ ...ALL, q: "Zoé", before: "AAAA" })).rejects.toThrow(
+      "Curseur de page illisible",
+    );
+    expect(athletesOfInbox).not.toHaveBeenCalled();
+  });
+
+  // « lea » trouve « Léa » : la règle de `searchMatcher`, appliquée aux noms, pas un ILIKE.
+  it("cherche le nom de l'athlète sans casse ni accent", async () => {
+    const { service, listFeedbacks } = build([]);
+
+    await service.list({ ...ALL, q: "lea" });
+
+    expect(whereOf(listFeedbacks)).toEqual({ AND: [{ athleteId: { in: ["a1"] } }] });
+  });
+
+  it("rend une page vide, sans lire la boîte, quand la recherche ne désigne personne", async () => {
+    const { service, listFeedbacks } = build([]);
+
+    expect(await service.list({ ...ALL, q: "Zoé" })).toEqual({ items: [], nextCursor: null });
+    expect(listFeedbacks).not.toHaveBeenCalled();
+  });
+
+  it("rend une page vide quand la boîte n'a aucun débrief", async () => {
+    const { service, listFeedbacks } = build([]);
+    listFeedbacks.mockResolvedValue([]);
+
+    expect(await service.list(ALL)).toEqual({ items: [], nextCursor: null });
   });
 });

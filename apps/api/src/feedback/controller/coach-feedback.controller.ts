@@ -1,6 +1,8 @@
-import { Controller, Get, Param, Post } from "@nestjs/common";
+import { type FeedbackInboxQuery, feedbackInboxQuerySchema } from "@cmv/shared";
+import { Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { RequireCapability } from "../../auth/decorator/require-capability.decorator";
+import { ZodSchemaPipe } from "../../zod/zod-schema.pipe";
 import { CoachFeedbackService } from "../service/coach-feedback.service";
 import { FeedbackService } from "../service/feedback.service";
 
@@ -15,9 +17,11 @@ export class CoachFeedbackController {
     private readonly feedback: FeedbackService,
   ) {}
 
+  // Par pages, du plus récemment touché vers le passé (#201) : `?segment=`, `?q=`, et `?before=`
+  // qui reprend le `nextCursor` de la page d'avant.
   @Get("feedbacks")
-  list() {
-    return this.coachFeedback.list();
+  list(@Query(new ZodSchemaPipe(feedbackInboxQuerySchema)) query: FeedbackInboxQuery) {
+    return this.coachFeedback.list(query);
   }
 
   // Un débrief par son id (#201) : le volet de lecture ne le cherche plus dans la liste.

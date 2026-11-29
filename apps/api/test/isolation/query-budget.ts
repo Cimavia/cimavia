@@ -139,6 +139,11 @@ describe("Requêtes SQL des listes du Coach : 1 athlète puis 4 (#629)", () => {
       // +1 (#610) : les lectures du Coach courant, propres à chacun. Les auteurs des réponses
       // passent dans la lecture des noms déjà faite pour les athlètes.
       "/feedbacks": 7,
+      // +1 (#202) : les athlètes de la boîte, que « À traiter » range une branche chacun. Bornés
+      // par les athlètes, pas par les débriefs.
+      "/feedbacks?segment=todo": 8,
+      // +2 (#201) : les mêmes athlètes, puis leurs noms — la recherche ne descend pas en SQL.
+      "/feedbacks?q=qb": 9,
       // +5 (#607) : le même droit, lu sur le cycle de chaque facture — et son propriétaire.
       // +1 (#608) : le Coach de chaque ligne.
       "/invoices": 11,

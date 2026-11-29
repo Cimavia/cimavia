@@ -1,11 +1,28 @@
-import type { CoachFeedbackSummaryDto } from "@cmv/shared";
-import { FEEDBACK_EVENT_MESSAGE_TYPES, required } from "@cmv/shared";
+import type {
+  CoachFeedbackPageDto,
+  CoachFeedbackSummaryDto,
+  FeedbackInboxQuery,
+} from "@cmv/shared";
+import {
+  FEEDBACK_EVENT_MESSAGE_TYPES,
+  FeedbackInboxSegment,
+  required,
+  searchMatcher,
+} from "@cmv/shared";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, ScheduledSession, SessionFeedback } from "@prisma/client";
+import { ClsService } from "nestjs-cls";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
+import { currentActor } from "../../tenancy/tenant-context.type";
+import {
+  decodeCursor,
+  newestFirstPageOf,
+  olderThan,
+  RECENTLY_TOUCHED_FIRST,
+} from "../../util/cursor-page.util";
 import { toIsoDate } from "../../util/date.util";
 
 /** Le compte des médias suffit au résumé : il n'en porte que le nombre. */
@@ -27,20 +44,121 @@ export class CoachFeedbackService {
     private readonly users: UserDirectoryService,
     // « Répondu » se lit dans les fils des AUTRES Coachs : voir `firstCoachReplyByFeedback`.
     private readonly prisma: PrismaService,
+    private readonly cls: ClsService,
   ) {}
 
   /**
-   * Tous les débriefs reçus, du plus récemment touché au plus ancien : c'est l'ordre utile au
-   * coach, qui traite ce qui vient d'arriver. Pas de pagination (cf. dette P2-2) — un coach a
-   * des dizaines d'athlètes, pas des milliers.
+   * La boîte, page par page (#201), du plus récemment touché au plus ancien : c'est l'ordre utile
+   * au coach, qui traite ce qui vient d'arriver. Toujours paginée — c'est la seule liste du produit
+   * qui croît sans borne et sans geste, un débrief par séance et par athlète.
+   *
+   * Le segment et la recherche se décident ICI, sur toute la boîte : sur une page chargée, « non
+   * lus » voudrait dire « non lus parmi les 30 derniers ».
+   *
+   * Le curseur porte `(updatedAt, id)`, qui n'est pas monotone : un débrief complété pendant qu'on
+   * pagine remonte en tête et saute des pages suivantes. C'est assumé (#201) — la relecture de la
+   * première page le rend, et le client dédoublonne (`inboxOfPages`).
    */
-  async list(): Promise<CoachFeedbackSummaryDto[]> {
+  async list(query: FeedbackInboxQuery): Promise<CoachFeedbackPageDto> {
+    // Décodé d'abord : un curseur illisible est un 400 sur tous les chemins, recherche vaine comprise.
+    const position = query.before == null ? null : decodeCursor(query.before);
+    const filter = await this.inboxFilter(query);
+    if (filter == null) return { items: [], nextCursor: null };
     // Sans filtre de propriétaire : le scope ouvre aussi les débriefs des cycles partagés (#610).
-    const feedbacks = await this.db.sessionFeedback.findMany({
-      orderBy: { updatedAt: "desc" },
+    // Tout sous `AND` : le segment et le curseur portent chacun leur `OR`.
+    const newestFirst = await this.db.sessionFeedback.findMany({
+      where: { AND: [filter, olderThan(position, "updatedAt")] },
+      orderBy: [...RECENTLY_TOUCHED_FIRST],
+      take: query.limit + 1,
       include: WITH_MEDIA_COUNT,
     });
-    return this.summariesOf(feedbacks);
+    const page = newestFirstPageOf(newestFirst, query.limit, "updatedAt");
+    return { items: await this.summariesOf(page.rows), nextCursor: page.nextCursor };
+  }
+
+  /**
+   * Le filtre du segment et de la recherche, ou `null` quand la recherche ne désigne personne —
+   * une page vide, sans requête de plus.
+   *
+   * La recherche porte sur le NOM de l'athlète, et ne descend pas en SQL : le nom n'a pas de forme
+   * comparable en base (#141 ne l'a posée que pour les exercices), et un `ILIKE` ferait cesser
+   * « lea » de trouver « Léa ». Les athlètes de la boîte se comptent en dizaines, pas en milliers :
+   * leurs noms passent donc par `searchMatcher`, la règle unique du dépôt, et la requête ne garde
+   * que les débriefs de ceux qui répondent.
+   *
+   * Sans recherche, « à traiter » ne borne PAS les athlètes : la liste lue juste avant peut ignorer
+   * celui dont le premier débrief arrive entre-temps, et la branche « non lu » doit le rattraper.
+   */
+  private async inboxFilter({
+    segment,
+    q,
+  }: FeedbackInboxQuery): Promise<Prisma.SessionFeedbackWhereInput | null> {
+    if (segment !== FeedbackInboxSegment.TODO && q == null) {
+      return segment === FeedbackInboxSegment.UNREAD ? this.unreadWhere() : {};
+    }
+    if (q == null) return this.toProcessWhere(await this.athleteIds());
+    const athleteIds = await this.athletesNamed(q);
+    if (athleteIds.length === 0) return null;
+    const conditions: Prisma.SessionFeedbackWhereInput[] = [{ athleteId: { in: athleteIds } }];
+    if (segment === FeedbackInboxSegment.UNREAD) conditions.push(this.unreadWhere());
+    if (segment === FeedbackInboxSegment.TODO) conditions.push(this.toProcessWhere(athleteIds));
+    return { AND: conditions };
+  }
+
+  /** Les athlètes de la boîte : ceux d'au moins un débrief que l'acteur lit. */
+  private async athleteIds(): Promise<string[]> {
+    const groups = await this.db.sessionFeedback.groupBy({ by: ["athleteId"] });
+    return groups.map((group) => group.athleteId);
+  }
+
+  /** Ceux dont le nom répond à la recherche, sans casse ni accent. */
+  private async athletesNamed(q: string): Promise<string[]> {
+    const athleteIds = await this.athleteIds();
+    const names = await this.users.namesByIds(athleteIds);
+    const matches = searchMatcher(q);
+    return athleteIds.filter((athleteId) =>
+      matches(required(names.get(athleteId), `[feedback] athlète ${athleteId} sans nom résolu`)),
+    );
+  }
+
+  /**
+   * Non lu par le Coach COURANT (#610) : aucune lecture de lui. Le filtre de relation échappe au
+   * scope, d'où l'acteur nommé ici — il RESTREINT des débriefs déjà scopés, il n'en ouvre aucun.
+   */
+  private unreadWhere(): Prisma.SessionFeedbackWhereInput {
+    return { reads: { none: { coachId: currentActor(this.cls).userId } } };
+  }
+
+  /**
+   * « À traiter » (#202) : non lu, OU sans réponse d'un Coach — la règle de
+   * `firstCoachReplyByFeedback`, dite en filtre : aucun message rattaché qui ne soit ni un avis,
+   * ni de l'athlète du débrief.
+   *
+   * Une branche par athlète : Prisma ne compare pas `message.senderId` à `athleteId` sans SQL brut
+   * (règle dure n°1). Autant de branches que d'athlètes dans la boîte — des dizaines —, chacune un
+   * `NOT EXISTS` sur l'index `message(sessionFeedbackId)`.
+   *
+   * Le filtre de relation lit les messages de TOUS les fils, hors scope — c'est voulu, comme
+   * `firstCoachReplyByFeedback` : C doit savoir que M a répondu. Il ne rend aucun message, il ne
+   * fait que trier des débriefs que le scope ouvre déjà.
+   *
+   * Sur ses PROPRES débriefs, un Coach qui s'auto-coache ne se répond pas : pas de branche pour
+   * lui, « à traiter » s'y réduit à « non lu ».
+   */
+  private toProcessWhere(athleteIds: readonly string[]): Prisma.SessionFeedbackWhereInput {
+    const self = currentActor(this.cls).userId;
+    const unanswered = athleteIds
+      .filter((athleteId) => athleteId !== self)
+      .map((athleteId) => ({
+        athleteId,
+        messages: {
+          none: {
+            type: { notIn: [...FEEDBACK_EVENT_MESSAGE_TYPES] },
+            senderId: { not: athleteId },
+          },
+        },
+      }));
+    return { OR: [this.unreadWhere(), ...unanswered] };
   }
 
   /**

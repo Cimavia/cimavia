@@ -3,7 +3,9 @@ import { CoachAthleteStatus, coachFeedbackKeys } from "@cmv/shared";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  useFeedbacks,
+  useFeedback,
+  useFeedbackCounts,
+  useFeedbackInbox,
   useMarkFeedbackRead,
   useSessionFeedback,
 } from "@/feature/feedback/hook/useFeedbacks";
@@ -17,7 +19,9 @@ import { renderInRoute } from "../../../../test/render";
  * marque lu.
  */
 vi.mock("@/feature/feedback/hook/useFeedbacks", () => ({
-  useFeedbacks: vi.fn(),
+  useFeedback: vi.fn(),
+  useFeedbackCounts: vi.fn(),
+  useFeedbackInbox: vi.fn(),
   useMarkFeedbackRead: vi.fn(),
   useSessionFeedback: vi.fn(),
 }));
@@ -93,15 +97,34 @@ const READ = summary({
   coachReadAt: "2026-10-16T20:00:00.000Z",
 });
 
+/** La page servie par l'API (#201) : ce que la boîte affiche, sans rien refiltrer. */
 function mockList(state: Record<string, unknown>): void {
-  vi.mocked(useFeedbacks).mockReturnValue({
+  vi.mocked(useFeedbackInbox).mockReturnValue({
     data: [UNREAD, READ],
     isPending: false,
     isError: false,
     refetch: vi.fn(),
+    hasNextPage: false,
+    isFetching: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
     ...state,
-  } as unknown as ReturnType<typeof useFeedbacks>);
+  } as unknown as ReturnType<typeof useFeedbackInbox>);
 }
+
+/**
+ * Le débrief lu par son id (#201) : celui que l'API rendrait. `byId` simule sa réponse — absente,
+ * l'écran se contente de la ligne de la boîte. `detailFails` la met en panne.
+ */
+const byId: Record<string, CoachFeedbackSummaryDto> = {};
+const detailRefetch = vi.fn();
+const detailState = { fails: false };
+
+// Le détail d'une séance : rien ne part pour `null`, comme le vrai hook.
+const SESSION_DETAIL = {
+  data: { id: "f-1", media: [], trackedBlocks: [], messages: [] } as unknown as SessionFeedbackDto,
+  isPending: false,
+};
 
 function open(feedbackId?: string) {
   return renderInRoute(<FeedbacksScreen />, {
@@ -119,10 +142,25 @@ beforeEach(() => {
   vi.mocked(useMarkFeedbackRead).mockReturnValue({ mutate: markRead } as unknown as ReturnType<
     typeof useMarkFeedbackRead
   >);
-  vi.mocked(useSessionFeedback).mockReturnValue({
-    data: { media: [], trackedBlocks: [], messages: [] } as unknown as SessionFeedbackDto,
-    isPending: false,
-  } as unknown as ReturnType<typeof useSessionFeedback>);
+  for (const id of Object.keys(byId)) delete byId[id];
+  detailState.fails = false;
+  vi.mocked(useFeedback).mockImplementation(
+    (id) =>
+      ({
+        data: id == null || detailState.fails ? undefined : byId[id],
+        isError: id != null && detailState.fails,
+        refetch: detailRefetch,
+      }) as unknown as ReturnType<typeof useFeedback>,
+  );
+  vi.mocked(useFeedbackCounts).mockReturnValue({
+    data: { toProcess: 4, unread: 1, byAthlete: [] },
+  } as unknown as ReturnType<typeof useFeedbackCounts>);
+  vi.mocked(useSessionFeedback).mockImplementation(
+    (sessionId) =>
+      (sessionId == null ? { data: undefined } : SESSION_DETAIL) as unknown as ReturnType<
+        typeof useSessionFeedback
+      >,
+  );
 });
 
 describe("FeedbacksScreen", () => {
@@ -133,23 +171,53 @@ describe("FeedbacksScreen", () => {
     expect(queryByText("Thomas Rey")).not.toBeNull();
   });
 
-  /**
-   * Trois états distincts, jamais confondus : « aucun débrief » sur une panne réseau serait un
-   * mensonge, et la boîte ne se monte pas du tout tant qu'il n'y a rien à trier.
-   */
+  // « Aucun débrief » sur une panne réseau serait un mensonge.
   it("dit la panne plutôt que le vide", async () => {
     mockList({ data: undefined, isError: true });
     const { queryByText } = await open();
 
     expect(queryByText("common.errorTitle")).not.toBeNull();
-    expect(queryByText("feedback.empty.title")).toBeNull();
+    expect(queryByText("feedback.inbox.allDone.title")).toBeNull();
   });
 
-  it("dit le vide quand aucun débrief n'est arrivé", async () => {
+  /**
+   * « À traiter » d'abord (#202) : c'est la file que le coach vient vider. Vide, elle dit qu'il a
+   * tout traité — pas qu'il n'a rien reçu.
+   */
+  it("ouvre sur « À traiter », et dit « tout est traité » quand la file est vide", async () => {
     mockList({ data: [] });
     const { queryByText } = await open();
 
-    expect(queryByText("feedback.empty.title")).not.toBeNull();
+    expect(useFeedbackInbox).toHaveBeenLastCalledWith({ segment: "todo", q: "" });
+    expect(queryByText("feedback.inbox.allDone.title")).not.toBeNull();
+    expect(queryByText("feedback.empty.title")).toBeNull();
+  });
+
+  it("demande à l'API le segment choisi", async () => {
+    const { user, getByRole } = await open();
+
+    await user.click(getByRole("button", { name: "feedback.inbox.filter.all" }));
+
+    expect(useFeedbackInbox).toHaveBeenLastCalledWith({ segment: "all", q: "" });
+  });
+
+  // Une requête par mot tapé, pas par touche : la recherche part une fois la frappe arrêtée.
+  it("envoie la recherche à l'API une fois la frappe arrêtée", async () => {
+    const { user, getByRole } = await open();
+
+    await user.type(getByRole("searchbox", { name: "feedback.inbox.searchLabel" }), "léa");
+
+    expect(useFeedbackInbox).not.toHaveBeenCalledWith({ segment: "todo", q: "lé" });
+    await waitFor(() =>
+      expect(useFeedbackInbox).toHaveBeenLastCalledWith({ segment: "todo", q: "léa" }),
+    );
+  });
+
+  // Le compteur suit « À traiter » (#202), compté par l'API sur toute la boîte.
+  it("dit ce qui reste à traiter, compté par l'API", async () => {
+    const { queryByText } = await open();
+
+    expect(queryByText("feedback.inbox.toProcessCount")).not.toBeNull();
   });
 
   // Tant qu'aucun débrief n'est ouvert, le volet invite à en choisir un — il ne montre pas un
@@ -170,6 +238,74 @@ describe("FeedbacksScreen", () => {
 
     expect(queryByText("feedback.inbox.pick")).toBeNull();
     expect(markRead).toHaveBeenCalledWith("f-1");
+  });
+
+  /**
+   * La boîte est paginée, et triée par segment : le débrief qu'un lien désigne n'y est pas
+   * forcément. Il s'ouvre quand même, lu par son id (#201).
+   */
+  it("ouvre par son id un débrief absent de la page chargée", async () => {
+    byId["f-9"] = summary({ id: "f-9", athleteName: "Inès Laval" });
+    const { getByRole } = await open("f-9");
+
+    expect(useFeedback).toHaveBeenLastCalledWith("f-9");
+    expect(getByRole("heading", { name: "Inès Laval" })).toBeInTheDocument();
+    expect(markRead).toHaveBeenCalledWith("f-9");
+  });
+
+  /**
+   * La boîte est sondée, la lecture par l'id non : l'athlète qui complète le débrief ouvert le
+   * remet non lu dans la boîte, et le volet doit le montrer — puis le remarquer lu.
+   */
+  it("montre la ligne de la boîte quand l'athlète a écrit depuis la lecture par l'id", async () => {
+    byId["f-1"] = { ...UNREAD, content: "Ancien texte", coachReadAt: "2026-10-16T20:00:00.000Z" };
+    mockList({
+      data: [{ ...UNREAD, content: "Complété", updatedAt: "2026-10-17T08:00:00.000Z" }, READ],
+    });
+    const { getAllByText, queryByText } = await open("f-1");
+
+    expect(getAllByText("Complété").length).toBeGreaterThan(0);
+    expect(queryByText("Ancien texte")).toBeNull();
+    expect(markRead).toHaveBeenCalledWith("f-1");
+  });
+
+  // La lecture par l'id en panne ne vide pas le volet d'un débrief que la liste montre.
+  it("garde ouvert le débrief de la boîte quand sa lecture par l'id échoue", async () => {
+    detailState.fails = true;
+    const { queryByText } = await open("f-1");
+
+    expect(queryByText("feedback.inbox.pick")).toBeNull();
+    expect(queryByText("common.errorTitle")).toBeNull();
+  });
+
+  // Rien pour le remplacer : la panne se dit, et se rejoue, plutôt que « choisis un débrief ».
+  it("dit la panne d'un lien vers un débrief absent de la boîte, et relit au réessai", async () => {
+    detailState.fails = true;
+    const { getByRole, queryByText } = await open("f-9");
+
+    expect(queryByText("feedback.inbox.pick")).toBeNull();
+    fireEvent.click(getByRole("button", { name: "common.retry" }));
+    expect(detailRefetch).toHaveBeenCalled();
+  });
+
+  // La puce « à propos de… » désigne la séance : son détail donne l'id du débrief.
+  it("ouvre le débrief d'une séance par l'id que son détail donne", async () => {
+    await renderInRoute(<FeedbacksScreen />, {
+      path: "/feedbacks",
+      links: ["/", "/messages", "/library", "/plans", "/invoices", "/reminders", "/account"],
+      search: { session: "s-1" },
+    });
+
+    expect(useSessionFeedback).toHaveBeenCalledWith("s-1");
+    expect(useFeedback).toHaveBeenLastCalledWith("f-1");
+  });
+
+  // Sans lien, aucune séance n'est demandée : un `null` qui partirait ouvrirait un débrief au hasard.
+  it("ne résout aucune séance sans lien", async () => {
+    await open();
+
+    expect(useSessionFeedback).not.toHaveBeenCalledWith(expect.any(String));
+    expect(useFeedback).toHaveBeenLastCalledWith(null);
   });
 
   it("ne remarque pas lu un débrief déjà lu", async () => {
@@ -347,7 +483,7 @@ describe("FeedbacksScreen", () => {
     const { getByText, queryByText } = await open();
 
     expect(getByText("common.loading")).toBeInTheDocument();
-    expect(queryByText("feedback.empty.title")).toBeNull();
+    expect(queryByText("feedback.inbox.allDone.title")).toBeNull();
   });
 
   it("relit la liste au réessai", async () => {
@@ -378,7 +514,7 @@ describe("FeedbacksScreen", () => {
     await waitFor(() => expect(queryByText("athlete.sheet.description")).toBeNull());
   });
 
-  // `firstReply` vit dans la liste : c'est lui qui pose le badge « répondu » sur la ligne traitée.
+  // `firstReply` vit dans la boîte : c'est lui qui pose le badge « répondu » sur la ligne traitée.
   it("périme toute la boîte quand une réponse est partie", async () => {
     const { queryClient } = await open("f-1");
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
