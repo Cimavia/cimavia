@@ -1512,13 +1512,18 @@
     "inbox": {
       "title": "Débriefs",
       "subtitle": "Les retours de tes athlètes, du plus récent au plus ancien.",
-      "unreadCount": "{{count}} non lu(s)",
+      "toProcessCount": "{{count}} à traiter",
       "pick": "Sélectionne un débrief pour le lire.",
       "filter": {
-        "all": "Tous",
-        "unread": "Non lus"
+        "todo": "À traiter",
+        "unread": "Non lus",
+        "all": "Tous"
       },
       "filterLabel": "Débriefs affichés",
+      "allDone": {
+        "title": "Tout est traité !",
+        "description": "Rien n'attend ta lecture ni ta réponse. Les nouveaux débriefs de tes athlètes arriveront ici."
+      },
       "allRead": {
         "title": "Tout est lu !",
         "description": "Aucun débrief en attente. Les nouveaux débriefs de tes athlètes apparaîtront ici."
@@ -1528,6 +1533,10 @@
       "noMatch": {
         "title": "Aucun athlète trouvé",
         "description": "Aucun débrief d'un athlète dont le nom contient « {{query}} »."
+      },
+      "next": {
+        "loading": "Chargement des débriefs suivants…",
+        "error": "Les débriefs suivants n'ont pas pu être chargés."
       }
     },
     "replied": "Répondu",

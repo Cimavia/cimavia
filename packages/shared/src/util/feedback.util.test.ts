@@ -10,6 +10,7 @@ import {
   countUnreadFeedbacks,
   draftAfterLoad,
   inboxOfPages,
+  openedFeedback,
   remainingMediaSlots,
   replyBadge,
 } from "./feedback.util";
@@ -95,6 +96,31 @@ describe("countUnreadFeedbacks", () => {
   // Tous lus : le compteur tombe à zéro sans jamais devenir `null` — la donnée est connue.
   it("rend 0 quand tout est lu", () => {
     expect(countUnreadFeedbacks([{ coachReadAt: "2026-07-29T08:00:00.000Z" }])).toBe(0);
+  });
+});
+
+describe("openedFeedback", () => {
+  const read = { ...summary("f1", "Bien tenu"), coachReadAt: "2026-11-20T09:00:00.000Z" };
+  // L'athlète a complété le débrief : la boîte sondée le sait, la lecture par l'id pas encore.
+  const completed = {
+    ...summary("f1", "Bien tenu, et la vidéo"),
+    updatedAt: "2026-11-20T10:00:00.000Z",
+  };
+
+  it("prend la ligne de la boîte quand l'athlète a écrit depuis la lecture par l'id", () => {
+    expect(openedFeedback(completed, read)).toBe(completed);
+  });
+
+  // À date égale, c'est le marquage lu qui vient d'écrire la lecture par l'id.
+  it("garde la lecture par l'id tant que la ligne n'est pas plus récente", () => {
+    expect(openedFeedback(summary("f1"), read)).toBe(read);
+    expect(openedFeedback(undefined, read)).toBe(read);
+  });
+
+  // En route ou en panne, la lecture par l'id manque : le volet ne se vide pas pour autant.
+  it("se contente de la ligne sans lecture par l'id, et rend null sans l'une ni l'autre", () => {
+    expect(openedFeedback(completed, undefined)).toBe(completed);
+    expect(openedFeedback(undefined, undefined)).toBeNull();
   });
 });
 

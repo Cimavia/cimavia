@@ -61,6 +61,28 @@ export function inboxOfPages(data: FeedbackInboxPages): CoachFeedbackSummaryDto[
   return inbox;
 }
 
+/**
+ * Le débrief à montrer OUVERT (#201) : sa lecture par l'id (`detail`), ou la ligne de la boîte
+ * (`row`) quand elle est plus récente.
+ *
+ * La lecture par l'id n'est pas sondée, la boîte l'est : quand l'athlète complète le débrief ouvert,
+ * c'est la ligne qui l'apprend la première — nouveau texte, `coachReadAt` repassé à `null`, et le
+ * volet doit le remarquer lu. `updatedAt` en décide : il bouge quand l'athlète écrit, pas quand le
+ * Coach lit. À date égale, la lecture par l'id gagne : c'est elle que le marquage lu vient
+ * d'écrire, la ligne ne l'a pas encore relu.
+ *
+ * Sans lecture par l'id — en route, ou en panne —, la ligne suffit : le volet ne se vide pas sous
+ * un débrief que la liste montre. Ni l'un ni l'autre : `null`.
+ */
+export function openedFeedback(
+  row: CoachFeedbackSummaryDto | undefined,
+  detail: CoachFeedbackSummaryDto | undefined,
+): CoachFeedbackSummaryDto | null {
+  if (detail == null) return row ?? null;
+  if (row != null && row.updatedAt > detail.updatedAt) return row;
+  return detail;
+}
+
 /** Ce dont dépend le badge « Répondu » d'une ligne de débrief. */
 export type FeedbackReplyState = { firstReply: { coachId: string; coachName: string } | null };
 

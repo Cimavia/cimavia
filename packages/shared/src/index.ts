@@ -968,6 +968,7 @@ export {
   countUnreadFeedbacks,
   draftAfterLoad,
   inboxOfPages,
+  openedFeedback,
   remainingMediaSlots,
   replyBadge,
 } from "./util/feedback.util";

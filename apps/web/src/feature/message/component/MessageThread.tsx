@@ -18,12 +18,11 @@ import { messageKeys } from "@/feature/message/api";
 import { Composer } from "@/feature/message/component/Composer";
 import { MessageBubble } from "@/feature/message/component/MessageBubble";
 import { NewMessagesPill } from "@/feature/message/component/NewMessagesPill";
-import { OlderMessagesRow } from "@/feature/message/component/OlderMessagesRow";
 import { ParticipantAvatars } from "@/feature/message/component/ParticipantAvatars";
 import { useMarkRead, useSendMessage, useThreadMessages } from "@/feature/message/hook/useMessages";
 import { useOlderMessages } from "@/feature/message/hook/useOlderMessages";
 import { useSendMessageMedia } from "@/feature/message/hook/useSendMessageMedia";
-import { CmvErrorState } from "@/shared/component";
+import { CmvErrorState, CmvPageLoadRow } from "@/shared/component";
 import { useExercisedCapability } from "@/shared/hook/useCapabilities";
 import { useFollowEndedText } from "@/shared/hook/useFollowEndedText";
 import { useFreshMediaUrl } from "@/shared/hook/useFreshMediaUrl";
@@ -134,7 +133,11 @@ export function MessageThread({ conversation }: Readonly<MessageThreadProps>) {
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div ref={thread.scrollRef} className="flex flex-1 flex-col overflow-y-auto p-cmv-lg">
             <div ref={thread.contentRef} className="flex flex-1 flex-col gap-cmv-sm">
-              <OlderMessagesRow older={older} />
+              <CmvPageLoadRow
+                pages={older}
+                loadingLabel={t("messages.older.loading")}
+                errorLabel={t("messages.older.error")}
+              />
               {items.length === 0 && !messages.isPending ? (
                 <div className="m-auto flex flex-col items-center gap-cmv-xs text-center">
                   <p className="text-cmv-text-hi">{t("messages.empty.title")}</p>
