@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { CURSOR_PAGE_MAX_LIMIT } from "./cursor-page.schema";
 import {
   attachFeedbackMediaSchema,
+  FEEDBACK_INBOX_PAGE_SIZE,
+  FEEDBACK_INBOX_SEARCH_MAX_LENGTH,
+  feedbackInboxQuerySchema,
   isAllowedFeedbackAudioMime,
   MAX_FEEDBACK_AUDIO_SIZE_BYTES,
   MediaType,
@@ -15,6 +19,50 @@ import {
   MAX_FEEDBACK_VIDEO_SIZE_BYTES,
 } from "./media.schema";
 import { SESSION_MAX_BLOCKS } from "./session-block.schema";
+
+describe("feedbackInboxQuerySchema (#201)", () => {
+  // L'API ne choisit pas le segment de l'écran : sans lui, elle sert tout, par pages.
+  it("sert « Tous » par pages quand rien n'est demandé", () => {
+    expect(feedbackInboxQuerySchema.parse({})).toEqual({
+      segment: "all",
+      limit: FEEDBACK_INBOX_PAGE_SIZE,
+    });
+  });
+
+  it("lit le segment, la recherche coupée, le curseur et la taille de page", () => {
+    expect(
+      feedbackInboxQuerySchema.parse({
+        segment: "todo",
+        q: "  Léa ",
+        before: "abc_-1",
+        limit: "5",
+      }),
+    ).toEqual({ segment: "todo", q: "Léa", before: "abc_-1", limit: 5 });
+  });
+
+  // Un champ effacé, ou des espaces seuls : pas de recherche, et non une recherche de « ».
+  it("traite une recherche blanche comme une absence de recherche", () => {
+    expect(feedbackInboxQuerySchema.parse({ q: "   " }).q).toBeUndefined();
+  });
+
+  it.each([
+    ["un segment inconnu", { segment: "archived" }],
+    ["une recherche trop longue", { q: "x".repeat(FEEDBACK_INBOX_SEARCH_MAX_LENGTH + 1) }],
+    ["une page au-delà du plafond", { limit: String(CURSOR_PAGE_MAX_LIMIT + 1) }],
+    ["un curseur hors alphabet", { before: "a/b" }],
+    // Un `?cursor=` mal nommé serait sinon ignoré : la même page reviendrait en boucle.
+    ["une clé inconnue", { cursor: "abc" }],
+    // `?q=a&q=b` arrive en tableau : refusé par Zod, pas un 500 au `.trim()`.
+    ["une recherche répétée", { q: ["a", "b"] }],
+  ])("refuse %s", (_, query) => {
+    expect(feedbackInboxQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  // L'intercepteur de tenancy lit `?as=` dans la même requête : toléré ici, pas refusé.
+  it("tolère le paramètre de capacité", () => {
+    expect(feedbackInboxQuerySchema.parse({ as: "coach" }).as).toBe("coach");
+  });
+});
 
 describe("upsertSessionFeedbackSchema", () => {
   it("accepte un débrief sans texte (débrief média-seul, complété en plusieurs fois)", () => {

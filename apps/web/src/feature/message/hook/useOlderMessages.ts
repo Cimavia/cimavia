@@ -1,6 +1,7 @@
 import { olderPageOutcome, shouldLoadOlderPage } from "@cmv/shared";
-import { type RefCallback, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useThreadMessages } from "@/feature/message/hook/useMessages";
+import type { CmvPageLoad } from "@/shared/component";
 import { useWhenInView } from "@/shared/hook/useWhenInView";
 
 type ThreadQuery = Pick<
@@ -8,14 +9,8 @@ type ThreadQuery = Pick<
   "data" | "fetchNextPage" | "hasNextPage" | "isFetching" | "isFetchingNextPage"
 >;
 
-export type OlderMessages = {
-  /** Le repère posé en tête du fil : quand il entre à l'écran, la page d'avant se charge. */
-  sentinelRef: RefCallback<Element>;
-  loading: boolean;
-  /** La dernière page demandée n'est pas arrivée. Plus rien ne part seul : c'est `retry`. */
-  failed: boolean;
-  retry: () => void;
-};
+/** La remontée du fil, telle que `CmvPageLoadRow` la rend en tête. */
+export type OlderMessages = CmvPageLoad;
 
 /**
  * La remontée du fil (#77) : le lecteur qui arrive en tête fait charger la page d'avant, et reste

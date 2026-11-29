@@ -91,11 +91,11 @@ liste des domaines vivent dans l'index.
 > quand l'athlète le complète, et n'attend le coach que depuis. Classé par création, un débrief d'il
 > y a un mois revenu ce matin passerait devant celui qui attend depuis une semaine ; classé ainsi, le
 > lien ouvre le dernier non-lu de la boîte de réception, triée par `updatedAt` décroissant.
-> **Le calcul est exact parce que la liste n'est pas paginée** : le tableau charge tous les
-> débriefs. [#201](https://github.com/Cimavia/cimavia/issues/201) ne nomme que la tuile, mais le
-> tableau dépend aussi de la liste entière — son compteur par athlète comme ce lien. Paginée, la
-> liste ferait de « le plus ancien non lu » « le plus ancien parmi les 30 derniers » : l'un et
-> l'autre devront être servis par l'API.
+> **Rectifié en [#201](https://github.com/Cimavia/cimavia/issues/201)** : le calcul était exact
+> parce que le tableau chargeait tous les débriefs. La boîte étant paginée, le compteur par athlète
+> et ce lien sont servis par l'API sur toute la boîte (`GET /feedbacks/counts`, `byAthlete`) — et
+> non « le plus ancien parmi les 30 derniers ». Même règle, départagée par l'id comme le curseur ;
+> `oldestUnreadId` vaut `null` si le non-lu élu a été lu entre deux lectures, et le compteur reste.
 
 > **Deux écarts volontaires** à la même maquette : les tuiles sont réparties en **deux rangées**
 > nommées (« À traiter » / « Vue d'ensemble ») là où la maquette n'en prévoyait qu'une de quatre —

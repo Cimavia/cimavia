@@ -1,6 +1,6 @@
 import type {
   CoachAthleteDto,
-  CoachFeedbackSummaryDto,
+  CoachFeedbackCountsDto,
   ConversationDto,
   InvoiceDto,
   PendingOrganizationInvitationDto,
@@ -50,7 +50,7 @@ vi.mock("@/feature/company/api", async (importOriginal) => {
 });
 vi.mock("@/feature/feedback/api", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/feature/feedback/api")>();
-  return { ...original, coachFeedbackApi: { ...original.coachFeedbackApi, list: vi.fn() } };
+  return { ...original, coachFeedbackApi: { ...original.coachFeedbackApi, counts: vi.fn() } };
 });
 vi.mock("@/feature/invoice/api", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/feature/invoice/api")>();
@@ -90,12 +90,12 @@ const ATHLETE = {
   isSelf: false,
 } as CoachAthleteDto;
 
-const UNREAD = { id: "f-1", athleteId: "ath-1", coachReadAt: null } as CoachFeedbackSummaryDto;
-const READ = {
-  id: "f-2",
-  athleteId: "ath-1",
-  coachReadAt: "2026-09-01T08:00:00.000Z",
-} as CoachFeedbackSummaryDto;
+// Un débrief à lire chez ath-1, compté par l'API (#201) : la boîte paginée ne le dirait plus.
+const FEEDBACK_COUNTS: CoachFeedbackCountsDto = {
+  toProcess: 2,
+  unread: 1,
+  byAthlete: [{ athleteId: "ath-1", unread: 1, oldestUnreadId: "f-1" }],
+};
 
 const invoice = (id: string, dueDate: string) =>
   ({
@@ -116,7 +116,7 @@ const CONVERSATION = {
 
 const calls = {
   athletes: vi.mocked(accountApi.listAthletes),
-  feedbacks: vi.mocked(coachFeedbackApi.list),
+  feedbacks: vi.mocked(coachFeedbackApi.counts),
   invoices: vi.mocked(invoiceApi.list),
   conversations: vi.mocked(messageApi.listConversations),
   reminders: vi.mocked(reminderApi.summary),
@@ -139,7 +139,7 @@ const loaded = (container: HTMLElement) =>
 beforeEach(() => {
   session.current = { user: { id: "coach-1", name: "Kylian" } };
   calls.athletes.mockResolvedValue([ATHLETE]);
-  calls.feedbacks.mockResolvedValue([UNREAD, READ]);
+  calls.feedbacks.mockResolvedValue(FEEDBACK_COUNTS);
   calls.invoices.mockResolvedValue([invoice("i-1", "2020-01-01"), invoice("i-2", "2099-01-01")]);
   calls.conversations.mockResolvedValue([CONVERSATION]);
   calls.reminders.mockResolvedValue({ dueCount: 3, pendingCount: 5 });

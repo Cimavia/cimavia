@@ -69,7 +69,7 @@ describe("Fils et débriefs d'un cycle partagé : la séance citée doit se lire
     expect(inCycle.status).toBe(200);
     expect(inCycle.body.id).toBe(feedbackId);
 
-    const inboxM = (await world.m.get("/feedbacks")).body as { id: string }[];
+    const inboxM = (await world.m.get("/feedbacks")).body.items as { id: string }[];
     expect(inboxM.map((feedback) => feedback.id)).toContain(feedbackId);
     expect((await world.m.post(`/feedbacks/${feedbackId}/read`)).body.coachReadAt).not.toBeNull();
   });

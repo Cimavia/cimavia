@@ -1,27 +1,93 @@
-import { type MediaType, maxFeedbackMediaCount } from "../dto/feedback.schema";
+import type { CursorPage } from "../dto/cursor-page.schema";
+import {
+  type CoachFeedbackSummaryDto,
+  FeedbackInboxSegment,
+  type MediaType,
+  maxFeedbackMediaCount,
+} from "../dto/feedback.schema";
 
 /**
- * Ce dont dépend « ce débrief est-il à relire ? », et rien de plus — même forme structurelle
- * qu'`InvoiceTiming` et `ReminderTiming` : la fonction accepte donc aussi bien un
- * `CoachFeedbackSummaryDto` complet qu'une ligne réduite.
+ * Les segments de la boîte, dans l'ordre où le web et le mobile les montrent (#202) : « À traiter »
+ * d'abord, la file que le Coach vient vider ; « Tous » au bout. Une table et non deux recopies :
+ * l'ordre et les libellés sont une seule décision, comme `MESSAGE_ATTACHMENT_LABEL_KEY`.
  */
-export type FeedbackReadState = { coachReadAt: string | null };
+export const FEEDBACK_INBOX_SEGMENTS = [
+  { value: FeedbackInboxSegment.TO_PROCESS, labelKey: "feedback.inbox.filter.todo" },
+  { value: FeedbackInboxSegment.UNREAD, labelKey: "feedback.inbox.filter.unread" },
+  { value: FeedbackInboxSegment.ALL, labelKey: "feedback.inbox.filter.all" },
+] as const satisfies readonly { value: FeedbackInboxSegment; labelKey: string }[];
 
 /**
- * Les débriefs que le Coach courant n'a pas encore ouverts — et ceux que l'athlète a COMPLÉTÉS
- * depuis : l'API repasse alors `coachReadAt` à `null`, ce qui les remet dans la pile. Sur un cycle
- * partagé, la lecture d'un autre Coach n'y change rien (#610). « Non lu » veut donc
- * dire « quelque chose reste à lire », pas « jamais ouvert ».
+ * Le vide d'un segment, sans recherche : chacun dit ce qu'il trie, aucun ne dit « rien reçu » à
+ * tort — « À traiter » vide veut dire « tout est traité », pas « aucun débrief ».
+ */
+export const FEEDBACK_INBOX_EMPTY_KEY = {
+  [FeedbackInboxSegment.TO_PROCESS]: {
+    title: "feedback.inbox.allDone.title",
+    description: "feedback.inbox.allDone.description",
+  },
+  [FeedbackInboxSegment.UNREAD]: {
+    title: "feedback.inbox.allRead.title",
+    description: "feedback.inbox.allRead.description",
+  },
+  [FeedbackInboxSegment.ALL]: {
+    title: "feedback.inbox.empty.title",
+    description: "feedback.inbox.empty.description",
+  },
+} as const satisfies Record<FeedbackInboxSegment, { title: string; description: string }>;
+
+/**
+ * La boîte telle que le cache client la tient depuis #201 : les pages chargées, la plus RÉCENTE
+ * d'abord, puis chaque page plus ancienne à mesure qu'on descend. Forme des requêtes infinies de
+ * TanStack, redite ici comme `MessagePages` : `@cmv/shared` n'en dépend pas.
+ */
+export type FeedbackInboxPages = {
+  pages: readonly CursorPage<CoachFeedbackSummaryDto>[];
+  pageParams: readonly unknown[];
+};
+
+/**
+ * La boîte à afficher, du plus récemment touché au plus ancien : les pages bout à bout, chaque
+ * débrief UNE fois. Fait pour l'option `select` de la requête infinie.
  *
- * `null` en entrée → `null` en sortie : tant que la liste n'est pas là (chargement, panne), le
- * rendu affiche « — » et non un `0` qui laisserait croire qu'il n'y a rien à relire (règle
- * nullable).
+ * Le doublon est le prix du curseur sur `updatedAt` (#201) : un débrief chargé en page 3, que
+ * l'athlète complète, remonte en tête — la relecture de la page 1 le rend, la page 3 encore en cache
+ * le garde. On garde la PREMIÈRE occurrence : une ligne ne fait que remonter, celle du haut est
+ * donc la plus fraîche.
  */
-export function countUnreadFeedbacks(
-  feedbacks: readonly FeedbackReadState[] | null | undefined,
-): number | null {
-  if (feedbacks == null) return null;
-  return feedbacks.filter((feedback) => feedback.coachReadAt == null).length;
+export function inboxOfPages(data: FeedbackInboxPages): CoachFeedbackSummaryDto[] {
+  const seen = new Set<string>();
+  const inbox: CoachFeedbackSummaryDto[] = [];
+  for (const page of data.pages) {
+    for (const feedback of page.items) {
+      if (seen.has(feedback.id)) continue;
+      seen.add(feedback.id);
+      inbox.push(feedback);
+    }
+  }
+  return inbox;
+}
+
+/**
+ * Le débrief à montrer OUVERT (#201) : sa lecture par l'id (`detail`), ou la ligne de la boîte
+ * (`row`) quand elle est plus récente.
+ *
+ * La lecture par l'id n'est pas sondée, la boîte l'est : quand l'athlète complète le débrief ouvert,
+ * c'est la ligne qui l'apprend la première — nouveau texte, `coachReadAt` repassé à `null`, et le
+ * volet doit le remarquer lu. `updatedAt` en décide : il bouge quand l'athlète écrit, pas quand le
+ * Coach lit. À date égale, la lecture par l'id gagne : c'est elle que le marquage lu vient
+ * d'écrire, la ligne ne l'a pas encore relu.
+ *
+ * Sans lecture par l'id — en route, ou en panne —, la ligne suffit : le volet ne se vide pas sous
+ * un débrief que la liste montre. Ni l'un ni l'autre : `null`.
+ */
+export function openedFeedback(
+  row: CoachFeedbackSummaryDto | undefined,
+  detail: CoachFeedbackSummaryDto | undefined,
+): CoachFeedbackSummaryDto | null {
+  if (detail == null) return row ?? null;
+  if (row != null && row.updatedAt > detail.updatedAt) return row;
+  return detail;
 }
 
 /** Ce dont dépend le badge « Répondu » d'une ligne de débrief. */

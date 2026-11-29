@@ -1,6 +1,6 @@
 import {
   type CoachAthleteDto,
-  type CoachFeedbackSummaryDto,
+  type CoachFeedbackCountsDto,
   type ConversationDto,
   type InvoiceDto,
   InvoiceStatus,
@@ -60,7 +60,7 @@ vi.mock("@/feature/plan/api", async (importOriginal) => ({
 }));
 vi.mock("@/feature/feedback/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/feature/feedback/api")>();
-  return { ...actual, coachFeedbackApi: { ...actual.coachFeedbackApi, list: vi.fn() } };
+  return { ...actual, coachFeedbackApi: { ...actual.coachFeedbackApi, counts: vi.fn() } };
 });
 vi.mock("@/feature/invoice/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/feature/invoice/api")>();
@@ -109,12 +109,12 @@ const plan = (athleteId: string, startDate: string, weekCount = 4) =>
     status: PlanStatus.PUBLISHED,
   }) as PlanSummaryDto;
 
-const FEEDBACK = {
-  id: "fb_1",
-  athleteId: "ath_lea",
-  coachReadAt: null,
-  createdAt: "2026-09-01T10:00:00.000Z",
-} as CoachFeedbackSummaryDto;
+// Un débrief de Léa à lire, compté par l'API (#201) : la boîte paginée ne le dirait plus.
+const FEEDBACK_COUNTS: CoachFeedbackCountsDto = {
+  toProcess: 1,
+  unread: 1,
+  byAthlete: [{ athleteId: "ath_lea", unread: 1, oldestUnreadId: "fb_1" }],
+};
 
 // Échue depuis longtemps : la facture la plus récente de Léa est EN RETARD.
 const OVERDUE = {
@@ -152,7 +152,7 @@ async function mount(sources: Sources = {}, search: Record<string, string> = {})
   answer(accountApi.listAthletes, sources.athletes ?? [LEA, NOAH]);
   answer(listPlans, sources.plans ?? [plan("ath_lea", THIS_MONDAY)]);
   answer(invoiceApi.list, sources.invoices ?? [OVERDUE]);
-  answer(coachFeedbackApi.list, [FEEDBACK]);
+  answer(coachFeedbackApi.counts, FEEDBACK_COUNTS);
   answer(messageApi.listConversations, sources.conversations ?? [CONVERSATION]);
   answer(reminderApi.summary, { dueCount: 0 });
   answer(notificationApi.unreadCount, { count: 5, coach: 5, athlete: 0 });

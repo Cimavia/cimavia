@@ -72,7 +72,9 @@ test.describe("Le débrief d'un cycle partagé", () => {
     await seed.debrief(athlete, plan.sessionId, `Séance partagée — ${athlete.name}`);
 
     // M répond depuis son fil avec l'athlète, rattaché au débrief.
-    const [feedback] = await json<{ id: string }[]>(await m.api.get("/feedbacks"), "boîte de M");
+    const {
+      items: [feedback],
+    } = await json<{ items: { id: string }[] }>(await m.api.get("/feedbacks"), "boîte de M");
     await seed.message(m, athleteId, "Lève le pied", feedback?.id);
 
     await seed.authenticate(context, c);

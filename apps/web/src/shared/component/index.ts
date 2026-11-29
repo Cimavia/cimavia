@@ -19,6 +19,8 @@ export { CmvLeaveDialog } from "./CmvLeaveDialog";
 export { CmvMediaPlayer } from "./CmvMediaPlayer";
 export type { CmvMenuItem } from "./CmvMenu";
 export { CmvMenu } from "./CmvMenu";
+export type { CmvPageLoad } from "./CmvPageLoadRow";
+export { CmvPageLoadRow } from "./CmvPageLoadRow";
 export { CmvPager } from "./CmvPager";
 export { CmvPanel } from "./CmvPanel";
 export { CmvProgressBar } from "./CmvProgressBar";

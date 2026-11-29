@@ -21,8 +21,8 @@ import {
 } from "@/feature/feedback/component/FeedbackReplySection";
 import { TrackedBlockList } from "@/feature/feedback/component/TrackedBlockList";
 import {
+  useCoachFeedback,
   useCoachFeedbackDetail,
-  useCoachFeedbacks,
   useMarkFeedbackRead,
 } from "@/feature/feedback/hook/useCoachFeedbacks";
 import { useFeedbackReply } from "@/feature/feedback/hook/useFeedbackReply";
@@ -46,12 +46,20 @@ export function CoachFeedbackDetailScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
 
   const { data: feedback, isPending, isError, refetch } = useCoachFeedbackDetail(sessionId);
-  // Une relecture ratée, 401 compris (#439), ne doit pas démonter la réponse en cours de saisie.
-  const failed = isError && feedback === undefined;
-  // Le résumé porte le nom de l'athlète et l'état lu ; le détail ne les a pas. La liste est déjà en
-  // cache (on en vient), donc c'est gratuit.
-  const { data: summaries } = useCoachFeedbacks();
-  const summary = (summaries ?? []).find((item) => item.scheduledSessionId === sessionId) ?? null;
+  // Le résumé porte le nom de l'athlète et l'état lu ; le détail ne les a pas. Lu par l'id que le
+  // détail donne (#201) : la boîte est paginée, et une notification mène ici sans y passer.
+  const summaryQuery = useCoachFeedback(feedback?.id ?? null);
+  const summary = summaryQuery.data ?? null;
+  // Une relecture ratée, 401 compris (#439), ne doit pas démonter la réponse en cours de saisie :
+  // seule une donnée jamais arrivée est une panne. Sans résumé, ni nom ni marquage lu — la panne se
+  // dit plutôt qu'un débrief anonyme qui resterait « à relire ».
+  const failed =
+    (isError && feedback === undefined) ||
+    (summaryQuery.isError && summaryQuery.data === undefined);
+  const retry = () => {
+    void refetch();
+    void summaryQuery.refetch();
+  };
 
   const markRead = useMarkFeedbackRead();
   const { mutate: mark } = markRead;
@@ -71,7 +79,7 @@ export function CoachFeedbackDetailScreen() {
 
       {isPending || failed ? (
         <View className="flex-1 items-center justify-center p-4">
-          {isPending ? <ActivityIndicator /> : <CmvErrorState onRetry={() => refetch()} />}
+          {isPending ? <ActivityIndicator /> : <CmvErrorState onRetry={retry} />}
         </View>
       ) : (
         <FeedbackBody feedback={feedback ?? null} summary={summary} sessionId={sessionId} />

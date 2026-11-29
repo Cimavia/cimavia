@@ -447,7 +447,7 @@ describe("MessageService.listMessages (#77)", () => {
     const page = await service.listMessages("conv1", { limit: 2 });
 
     expect(page.items.map(({ id }) => id)).toEqual(["m2", "m3"]);
-    expect(decodeCursor(page.nextCursor ?? "")).toEqual({ createdAt: MY_LAST, id: "m2" });
+    expect(decodeCursor(page.nextCursor ?? "")).toEqual({ at: MY_LAST, id: "m2" });
   });
 
   it("dit qu'il ne reste rien de plus ancien quand la base n'a pas rendu de ligne de trop", async () => {
@@ -461,7 +461,7 @@ describe("MessageService.listMessages (#77)", () => {
 
     await service.listMessages("conv1", {
       limit: 50,
-      before: encodeCursor({ createdAt: MY_LAST, id: "m2" }),
+      before: encodeCursor({ at: MY_LAST, id: "m2" }),
     });
 
     expect(findMany.mock.calls[0]?.[0].where).toEqual({
@@ -477,7 +477,7 @@ describe("MessageService.listMessages (#77)", () => {
    * messages aux URLs mortes, effacés compris.
    */
   it("relit depuis la frontière, jusqu'au plafond, et garde la frontière s'il reste plus ancien", async () => {
-    const since = encodeCursor({ createdAt: MY_LAST, id: "m2" });
+    const since = encodeCursor({ at: MY_LAST, id: "m2" });
     const { service, findMany, findFirst } = build({
       rows: [textRow("m3", AFTER), textRow("m2", MY_LAST)],
     });
@@ -506,7 +506,7 @@ describe("MessageService.listMessages (#77)", () => {
   });
 
   it("relit sans curseur une frontière sous laquelle il ne reste rien", async () => {
-    const since = encodeCursor({ createdAt: MY_LAST, id: "m2" });
+    const since = encodeCursor({ at: MY_LAST, id: "m2" });
     const { service } = build({ rows: [textRow("m2", MY_LAST)], latestFromMe: null });
 
     expect((await service.listMessages("conv1", { limit: 50, since })).nextCursor).toBeNull();

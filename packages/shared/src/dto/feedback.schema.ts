@@ -4,6 +4,7 @@ import {
   sessionBlockTrackingInputSchema,
   sessionBlockTrackingSchema,
 } from "./block-tracking.schema";
+import { CURSOR_PAGE_MAX_LIMIT, cursorPageSchema, pageCursorSchema } from "./cursor-page.schema";
 import {
   feedbackImageMimeTypeSchema,
   feedbackVideoMimeTypeSchema,
@@ -286,3 +287,103 @@ export const coachFeedbackSummaryDtoSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type CoachFeedbackSummaryDto = z.infer<typeof coachFeedbackSummaryDtoSchema>;
+
+/**
+ * Les trois segments de la boîte de réception du coach (#121, #202) :
+ * - `TO_PROCESS` (« À traiter ») — non lu **ou** sans réponse : ce qui reste à faire. La file se vide
+ *   d'elle-même à mesure qu'il travaille, sans rangement à sa charge ;
+ * - `UNREAD` (« Non lus ») — ce qu'il n'a pas encore lu, ou que l'athlète a complété depuis ;
+ * - `ALL` (« Tous ») — l'historique.
+ *
+ * « OU », pas « ET » : un débrief répondu puis COMPLÉTÉ par l'athlète repasse non lu, et doit
+ * revenir dans la file — sinon un ajout tardif ne serait jamais retraité. « Répondu » vaut pour
+ * n'importe quel Coach (#610) : si M a répondu et que C l'a lu, il sort de la file de C, qui ne
+ * répondra pas une seconde fois. Sur ses PROPRES débriefs, un Coach qui s'auto-coache ne se répond
+ * pas : « à traiter » s'y réduit à « non lu ».
+ *
+ * Évalué par l'API, jamais sur une page chargée : filtrer côté client dirait « à traiter parmi les
+ * 30 derniers ».
+ */
+export const FeedbackInboxSegment = { TO_PROCESS: "todo", UNREAD: "unread", ALL: "all" } as const;
+export type FeedbackInboxSegment = TypesValuesOf<typeof FeedbackInboxSegment>;
+export const feedbackInboxSegmentSchema = z.enum(FeedbackInboxSegment);
+
+/** Une page de la boîte : assez pour remplir la colonne, assez peu pour ne pas tirer l'historique. */
+export const FEEDBACK_INBOX_PAGE_SIZE = 30;
+
+/**
+ * La recherche porte sur le NOM de l'athlète, et aucun nom n'approche cette longueur : au-delà, la
+ * requête n'a pas de sens, et un 400 le dit mieux qu'une liste vide.
+ */
+export const FEEDBACK_INBOX_SEARCH_MAX_LENGTH = 100;
+
+/**
+ * `GET /feedbacks` (#201) : un segment, une recherche, et le curseur de la page — la boîte est un
+ * FLUX, lu du plus récemment touché vers le passé, avec des écritures concurrentes (#68) : curseur,
+ * pas `?page`.
+ *
+ * Toujours paginée : pas de mode « tout charger », qui laisserait le chemin par défaut sans borne.
+ * Sans `segment`, c'est `ALL` — l'API ne choisit pas le défaut de l'écran, elle sert ce qu'on lui
+ * demande. `q` coupé puis vide = pas de recherche, comme un champ effacé (même règle que
+ * `listExercisesQuerySchema`). Strict, `as` toléré : voir `cursorPageQuerySchema`.
+ */
+export const feedbackInboxQuerySchema = z
+  .object({
+    segment: feedbackInboxSegmentSchema.default(FeedbackInboxSegment.ALL),
+    q: z
+      .string()
+      .trim()
+      .normalize("NFC")
+      .max(FEEDBACK_INBOX_SEARCH_MAX_LENGTH)
+      .optional()
+      .transform((q) => q || undefined),
+    before: pageCursorSchema.optional(),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(CURSOR_PAGE_MAX_LIMIT)
+      .default(FEEDBACK_INBOX_PAGE_SIZE),
+    as: z.string().optional(),
+  })
+  .strict();
+export type FeedbackInboxQuery = z.infer<typeof feedbackInboxQuerySchema>;
+/** Ce que l'écran choisit ; le curseur, lui, appartient à la requête infinie. */
+export type FeedbackInboxFilter = { segment: FeedbackInboxSegment; q: string };
+
+/**
+ * Une page de la boîte, du plus récemment touché au plus ancien — l'inverse d'un fil, qui se lit
+ * de haut en bas. Le curseur porte `(updatedAt, id)` : une ligne que l'athlète complète pendant
+ * qu'on pagine remonte en tête et saute des pages suivantes, et c'est la relecture de la première
+ * page qui la rend. Une ligne vue deux fois se dédoublonne à l'affichage (`inboxOfPages`).
+ */
+export const coachFeedbackPageDtoSchema = cursorPageSchema(coachFeedbackSummaryDtoSchema);
+export type CoachFeedbackPageDto = z.infer<typeof coachFeedbackPageDtoSchema>;
+
+/**
+ * Les chiffres de la boîte, servis par l'API (`GET /feedbacks/counts`, sur le modèle de
+ * `unreadCountDtoSchema`, #111) : ils ne se comptent plus en parcourant une liste, qui n'est plus
+ * entière.
+ *
+ * - `toProcess` — le compteur en tête de la boîte, qui suit son segment par défaut (« À traiter ») ;
+ * - `unread` — la tuile « Débriefs à relire » du tableau de bord ;
+ * - `byAthlete` — le tableau de suivi : par athlète, ses non-lus et le plus ancien d'entre eux, que
+ *   son lien ouvre (#704). Seuls y figurent les athlètes qui en ont : un absent en a zéro. Borné
+ *   par le nombre d'athlètes, pas par l'historique.
+ */
+export const coachFeedbackCountsDtoSchema = z.object({
+  toProcess: z.number().int().min(0),
+  unread: z.number().int().min(0),
+  byAthlete: z.array(
+    z.object({
+      athleteId: z.string(),
+      unread: z.number().int().min(1),
+      /**
+       * `null` = momentanément introuvable : lu ou complété entre les deux lectures de l'API.
+       * Le compte reste juste ; le lien ouvre la boîte plutôt qu'un débrief précis.
+       */
+      oldestUnreadId: z.string().nullable(),
+    }),
+  ),
+});
+export type CoachFeedbackCountsDto = z.infer<typeof coachFeedbackCountsDtoSchema>;

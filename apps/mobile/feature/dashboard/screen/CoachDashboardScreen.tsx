@@ -2,7 +2,6 @@ import {
   buildAthleteRows,
   countOverdueInvoices,
   countPendingInvoices,
-  countUnreadFeedbacks,
   splitFollows,
   todayIsoDate,
 } from "@cmv/shared";
@@ -17,7 +16,7 @@ import { AthleteRowCard } from "@/feature/dashboard/component/AthleteRowCard";
 import { DashboardTile } from "@/feature/dashboard/component/DashboardTile";
 import { EndedAthletesSection } from "@/feature/dashboard/component/EndedAthletesSection";
 import { InvitationSection } from "@/feature/dashboard/component/InvitationSection";
-import { useCoachFeedbacks } from "@/feature/feedback/hook/useCoachFeedbacks";
+import { useCoachFeedbackCounts } from "@/feature/feedback/hook/useCoachFeedbacks";
 import { useInvoices } from "@/feature/invoice/hook/useInvoices";
 import { useConversations } from "@/feature/message/hook/useConversation";
 import { useReminderSummary } from "@/feature/reminder/hook/useReminders";
@@ -50,7 +49,7 @@ export function CoachDashboardScreen() {
   const { data: session } = authClient.useSession();
 
   const athletes = useAthletes();
-  const feedbacks = useCoachFeedbacks();
+  const feedbackCounts = useCoachFeedbackCounts();
   // En titre de coach, quel que soit le sélecteur (#343) : celui-ci vit sur Factures et Messages, et
   // un compte double revenu de ses factures « en tant qu'athlète » y lirait ses factures REÇUES.
   const invoices = useInvoices("coach");
@@ -85,7 +84,7 @@ export function CoachDashboardScreen() {
   const rows = buildAthleteRows({
     athletes: follows?.ongoing,
     plans: undefined,
-    feedbacks: feedbacks.data,
+    feedbackCounts: feedbackCounts.data?.byAthlete,
     conversations: conversations.data,
     invoices: invoices.data,
     today,
@@ -93,7 +92,7 @@ export function CoachDashboardScreen() {
 
   // `reminders` en fait partie bien qu'il n'alimente aucune ligne du tableau : c'est ce qui lui vaut
   // le bandeau d'erreur, le tirer-pour-rafraîchir et la reprise après panne, comme les autres.
-  const sources = [athletes, feedbacks, invoices, conversations, reminders];
+  const sources = [athletes, feedbackCounts, invoices, conversations, reminders];
   const isPending = sources.some((source) => source.isPending);
   const hasFailedSource = sources.some((source) => source.isError);
   const isRefetching = sources.some((source) => source.isRefetching);
@@ -150,7 +149,8 @@ export function CoachDashboardScreen() {
           <View className="flex-row gap-3">
             <DashboardTile
               label={t("dashboard.tiles.feedback")}
-              count={countUnreadFeedbacks(feedbacks.data)}
+              // Les NON-LUS, pas « À traiter » : la tuile dit ce qui attend une lecture (#202).
+              count={feedbackCounts.data?.unread ?? null}
               hint={t("dashboard.tiles.feedbackHint")}
               tone="warning"
               onPress={() => router.push("/feedbacks")}

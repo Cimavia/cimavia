@@ -1,6 +1,6 @@
 import { Role, SESSION_MAX_BLOCKS } from "@cmv/shared";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type Agent, billAndPublish, inviteFor, link, signUp } from "../support/actors";
+import { type Agent, billAndPublish, inviteFor, link, openWith, signUp } from "../support/actors";
 import { blocksOf } from "../support/blocks";
 import { fromTemplate, mondayOfCurrentWeek } from "../support/fixtures";
 import { putAtLatest } from "../support/version";
@@ -293,10 +293,11 @@ describe("Lecture coach des débriefs (P4)", () => {
   it("le coach liste les débriefs de ses athlètes, nommés et non lus", async () => {
     const res = await coachA.get("/feedbacks");
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
+    expect(res.body.items).toHaveLength(1);
+    expect(res.body.nextCursor).toBeNull();
 
-    feedbackId = res.body[0].id;
-    expect(res.body[0]).toMatchObject({
+    feedbackId = res.body.items[0].id;
+    expect(res.body.items[0]).toMatchObject({
       scheduledSessionId: sessionId,
       // Le nom, pas un id opaque : le coach suit N athlètes.
       athleteName: "read-athlete-a1@cmv.test",
@@ -304,6 +305,17 @@ describe("Lecture coach des débriefs (P4)", () => {
       scheduledDate: monday,
       content: "Séance dure mais bien passée.",
       mediaCount: 0,
+      coachReadAt: null,
+    });
+  });
+
+  // #201 : le volet de lecture résout son débrief par l'id, plus dans une liste paginée.
+  it("le coach lit le résumé d'un débrief par son id", async () => {
+    const res = await coachA.get(`/feedbacks/${feedbackId}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id: feedbackId,
+      athleteName: "read-athlete-a1@cmv.test",
       coachReadAt: null,
     });
   });
@@ -331,18 +343,219 @@ describe("Lecture coach des débriefs (P4)", () => {
       .send({ content: "Ajout : douleur au doigt sur la fin." });
 
     const res = await coachA.get("/feedbacks");
-    expect(res.body[0].coachReadAt).toBeNull();
-    expect(res.body[0].content).toBe("Ajout : douleur au doigt sur la fin.");
+    expect(res.body.items[0].coachReadAt).toBeNull();
+    expect(res.body.items[0].content).toBe("Ajout : douleur au doigt sur la fin.");
   });
 
   it("un autre coach ne voit ni ne marque ce débrief", async () => {
-    expect((await coachB.get("/feedbacks")).body).toEqual([]);
+    expect((await coachB.get("/feedbacks")).body).toEqual({ items: [], nextCursor: null });
     expect((await coachB.post(`/feedbacks/${feedbackId}/read`)).status).toBe(404);
+    expect((await coachB.get(`/feedbacks/${feedbackId}`)).status).toBe(404);
     expect((await coachB.get(`/scheduled-sessions/${sessionId}/feedback`)).body).toBeNull();
   });
 
   it("l'athlète n'accède pas aux routes coach", async () => {
     expect((await athleteA1.get("/feedbacks")).status).toBe(403);
     expect((await athleteA1.post(`/feedbacks/${feedbackId}/read`)).status).toBe(403);
+    expect((await athleteA1.get(`/feedbacks/${feedbackId}`)).status).toBe(403);
+  });
+});
+
+/**
+ * La boîte servie par l'API (#201) et son segment « À traiter » (#202) : pages, segments et
+ * recherche se décident sur TOUTE la boîte, jamais sur une page chargée. Comptes `inbox-`.
+ */
+describe("Boîte des débriefs : pages, segments et recherche (#201, #202)", () => {
+  let coach: Agent;
+  let lea: Agent;
+  let tom: Agent;
+  let leaId: string;
+  let tomId: string;
+  const ids: Record<"lea1" | "lea2" | "tom", string> = { lea1: "", lea2: "", tom: "" };
+  const sessions: Record<"lea1" | "tom", string> = { lea1: "", tom: "" };
+
+  const monday = mondayOfCurrentWeek();
+
+  /** Une séance diffusée puis débriefée : elle arrive en tête de la boîte. */
+  async function debriefed(athlete: Agent, athleteId: string, title: string) {
+    const plan = await coach
+      .post("/plans")
+      .send({ athleteId, title, startDate: monday, weeks: [{ type: "TRAINING" }] });
+    const session = await coach
+      .post(`/plan-weeks/${plan.body.weeks[0].id}/sessions`)
+      .send(await fromTemplate(coach, { title, scheduledDate: monday }));
+    await billAndPublish(coach, plan.body.id);
+    const feedback = await athlete
+      .put(`/me/scheduled-sessions/${session.body.id}/feedback`)
+      .send({ content: "Retour" });
+    expect(feedback.status).toBe(200);
+    return { sessionId: session.body.id as string, feedbackId: feedback.body.id as string };
+  }
+
+  const page = async (query: string) => {
+    const res = await coach.get(`/feedbacks${query}`);
+    expect(res.status).toBe(200);
+    return res.body as { items: { id: string }[]; nextCursor: string | null };
+  };
+  const idsOf = async (query: string) => (await page(query)).items.map((item) => item.id);
+
+  beforeAll(async () => {
+    coach = await signUp("inbox-coach@cmv.test", Role.COACH);
+    lea = await signUp("inbox-lea@cmv.test", Role.ATHLETE);
+    tom = await signUp("inbox-tom@cmv.test", Role.ATHLETE);
+    leaId = await link(coach, lea);
+    tomId = await link(coach, tom);
+
+    // Dans cet ordre : lea1 est le plus ancien, tom le plus récemment touché.
+    const lea1 = await debriefed(lea, leaId, "Lea un");
+    ids.lea1 = lea1.feedbackId;
+    sessions.lea1 = lea1.sessionId;
+    ids.lea2 = (await debriefed(lea, leaId, "Lea deux")).feedbackId;
+    const t = await debriefed(tom, tomId, "Tom");
+    ids.tom = t.feedbackId;
+    sessions.tom = t.sessionId;
+  });
+
+  it("sert la boîte par pages, du plus récemment touché au plus ancien", async () => {
+    const first = await page("?limit=2");
+    expect(first.items.map((item) => item.id)).toEqual([ids.tom, ids.lea2]);
+    expect(first.nextCursor).not.toBeNull();
+
+    const second = await page(`?limit=2&before=${first.nextCursor}`);
+    expect(second.items.map((item) => item.id)).toEqual([ids.lea1]);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("refuse un curseur illisible plutôt que de resservir la première page", async () => {
+    expect((await coach.get("/feedbacks?before=pas-un-curseur")).status).toBe(400);
+    expect((await coach.get("/feedbacks?segment=archived")).status).toBe(400);
+  });
+
+  // Le nom de l'athlète, sans casse — l'accent est tenu par `searchMatcher` (test du service).
+  it("cherche sur le nom de l'athlète, sur toute la boîte", async () => {
+    expect(await idsOf("?q=INBOX-LEA")).toEqual([ids.lea2, ids.lea1]);
+    expect(await idsOf("?q=inbox-lea&limit=1")).toEqual([ids.lea2]);
+    expect(await page("?q=personne")).toEqual({ items: [], nextCursor: null });
+  });
+
+  /**
+   * Le prix assumé du curseur sur `updatedAt` : le débrief complété pendant qu'on pagine remonte
+   * en tête. Il ne se perd pas — la première page relue le rend —, et ne revient pas plus bas.
+   */
+  it("un débrief complété pendant qu'on pagine remonte en tête, sans revenir plus bas", async () => {
+    const first = await page("?limit=2");
+    expect(
+      (
+        await lea
+          .put(`/me/scheduled-sessions/${sessions.lea1}/feedback`)
+          .send({ content: "Retour, et un ajout" })
+      ).status,
+    ).toBe(200);
+
+    expect(await idsOf("?limit=2")).toEqual([ids.lea1, ids.tom]);
+    expect(await idsOf(`?limit=2&before=${first.nextCursor}`)).toEqual([]);
+  });
+
+  /**
+   * « À traiter » = non lu OU sans réponse d'un Coach. Lu ne suffit pas, répondu ne suffit pas :
+   * il faut les deux pour sortir de la file — et un ajout de l'athlète l'y ramène.
+   */
+  it("« À traiter » : un débrief lu reste à traiter tant que personne n'y répond", async () => {
+    expect(await idsOf("?segment=todo")).toEqual([ids.lea1, ids.tom, ids.lea2]);
+
+    expect((await coach.post(`/feedbacks/${ids.tom}/read`)).status).toBe(201);
+    expect(await idsOf("?segment=unread")).toEqual([ids.lea1, ids.lea2]);
+    expect(await idsOf("?segment=todo")).toContain(ids.tom);
+  });
+
+  it("« À traiter » : un message de l'athlète, ou un avis, n'est pas une réponse", async () => {
+    const thread = (await openWith(coach, tomId, "athlete")).body.id;
+    const fromTom = await tom
+      .post(`/conversations/${thread}/messages`)
+      .send({ type: "TEXT", content: "Tu as vu ?", sessionFeedbackId: ids.tom });
+    expect(fromTom.status).toBe(201);
+
+    expect(await idsOf("?segment=todo")).toContain(ids.tom);
+  });
+
+  it("« À traiter » : lu ET répondu, il sort de la file — « Tous » le garde", async () => {
+    const thread = (await openWith(coach, tomId, "athlete")).body.id;
+    const reply = await coach
+      .post(`/conversations/${thread}/messages`)
+      .send({ type: "TEXT", content: "Bien reçu", sessionFeedbackId: ids.tom });
+    expect(reply.status).toBe(201);
+
+    expect(await idsOf("?segment=todo")).toEqual([ids.lea1, ids.lea2]);
+    expect(await idsOf("")).toContain(ids.tom);
+  });
+
+  // « OU », pas « ET » : sans quoi un ajout tardif ne serait jamais retraité.
+  it("« À traiter » : complété par l'athlète, le débrief répondu revient dans la file", async () => {
+    expect(
+      (
+        await tom
+          .put(`/me/scheduled-sessions/${sessions.tom}/feedback`)
+          .send({ content: "Retour, et une douleur" })
+      ).status,
+    ).toBe(200);
+
+    expect(await idsOf("?segment=todo")).toEqual([ids.tom, ids.lea1, ids.lea2]);
+  });
+
+  it("« À traiter » se combine à la recherche", async () => {
+    expect(await idsOf("?segment=todo&q=tom")).toEqual([ids.tom]);
+    expect(await idsOf("?segment=unread&q=lea")).toEqual([ids.lea1, ids.lea2]);
+  });
+
+  /**
+   * Les chiffres servis (#201) : « à traiter » pour la boîte, les non-lus pour la tuile, et par
+   * athlète le plus ancien non-lu, que le tableau de suivi ouvre (#704). lea1 a été complété après
+   * lea2 : c'est lea2 qui attend depuis le plus longtemps.
+   */
+  it("compte à traiter, les non-lus, et le plus ancien non-lu de chaque athlète", async () => {
+    const counts = await coach.get("/feedbacks/counts");
+    expect(counts.status).toBe(200);
+    expect(counts.body.toProcess).toBe(3);
+    expect(counts.body.unread).toBe(3);
+    expect(counts.body.byAthlete).toEqual(
+      expect.arrayContaining([
+        { athleteId: expect.any(String), unread: 2, oldestUnreadId: ids.lea2 },
+        { athleteId: tomId, unread: 1, oldestUnreadId: ids.tom },
+      ]),
+    );
+
+    // Lu, lea2 quitte les non-lus — pas « à traiter », personne n'y a répondu.
+    expect((await coach.post(`/feedbacks/${ids.lea2}/read`)).status).toBe(201);
+    const after = (await coach.get("/feedbacks/counts")).body;
+    expect({ toProcess: after.toProcess, unread: after.unread }).toEqual({
+      toProcess: 3,
+      unread: 2,
+    });
+    expect(after.byAthlete).toContainEqual({
+      athleteId: expect.any(String),
+      unread: 1,
+      oldestUnreadId: ids.lea1,
+    });
+  });
+
+  it("les chiffres d'un autre coach ne voient rien de cette boîte ; l'athlète n'y a pas accès", async () => {
+    const other = await signUp("inbox-other-coach@cmv.test", Role.COACH);
+    expect((await other.get("/feedbacks/counts")).body).toEqual({
+      toProcess: 0,
+      unread: 0,
+      byAthlete: [],
+    });
+    expect((await lea.get("/feedbacks/counts")).status).toBe(403);
+  });
+
+  /**
+   * Un suivi terminé (#909) se lit encore mais ne se répond plus : son débrief lu et sans réponse
+   * quitte la file, sans quoi « à traiter » ne reviendrait jamais à zéro. Le non-lu reste à lire.
+   */
+  it("« À traiter » : un suivi terminé n'y garde que ses non-lus", async () => {
+    expect((await coach.post(`/athletes/${leaId}/end`)).status).toBe(200);
+
+    expect(await idsOf("?segment=todo")).toEqual([ids.tom, ids.lea1]);
+    expect((await coach.get("/feedbacks/counts")).body.toProcess).toBe(2);
   });
 });

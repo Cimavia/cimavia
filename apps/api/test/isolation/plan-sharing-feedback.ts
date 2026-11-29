@@ -24,7 +24,8 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
   const debrief = (content: string) =>
     world.ti.put(`/me/scheduled-sessions/${world.planTi.sessionId}/feedback`).send({ content });
 
-  const inbox = async (coach: Agent) => (await coach.get("/feedbacks")).body as Summary[];
+  const inbox = async (coach: Agent, segment = "all") =>
+    (await coach.get(`/feedbacks?segment=${segment}`)).body.items as Summary[];
   const summaryOf = async (coach: Agent, id: string) =>
     (await inbox(coach)).find((summary) => summary.id === id);
 
@@ -72,6 +73,7 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
       expect(await noticesIn(coach, world.ids.ti, feedbackId)).toEqual([]);
       expect(await feedbackTraces(coach)).toBe(0);
       expect(await summaryOf(coach, feedbackId)).toBeUndefined();
+      expect((await coach.get(`/feedbacks/${feedbackId}`)).status).toBe(404);
       expect((await coach.post(`/feedbacks/${feedbackId}/read`)).status).toBe(404);
     }
   });
@@ -91,6 +93,8 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
     const before = (await summaryOf(world.c, feedbackId))?.coachReadAt;
     expect((await world.m.post(`/feedbacks/${feedbackId}/read`)).body.coachReadAt).not.toBeNull();
     expect((await summaryOf(world.c, feedbackId))?.coachReadAt).toBe(before);
+    // Le cycle ouvert en Lecture suffit à lire le débrief par son id (#201).
+    expect((await world.m.get(`/feedbacks/${feedbackId}`)).body.coachReadAt).not.toBeNull();
   });
 
   it("TI complète son débrief : il redevient à relire chez C comme chez M", async () => {
@@ -121,6 +125,31 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
     expect(detail.body.messages).toEqual([]);
   });
 
+  /**
+   * « À traiter » (#202) : la lecture est à chacun, la réponse vaut pour tous. M a répondu : C, en
+   * lisant, vide sa file — il ne répondra pas une seconde fois. M, qui n'a pas relu le complément,
+   * le garde.
+   */
+  it("répondu par M : lu par C, le débrief sort de la file de C, pas de celle de M", async () => {
+    const queued = async (coach: Agent) =>
+      (await inbox(coach, "todo")).some((summary) => summary.id === feedbackId);
+    expect(await queued(world.c)).toBe(true);
+
+    expect((await world.c.post(`/feedbacks/${feedbackId}/read`)).status).toBe(201);
+
+    expect(await queued(world.c)).toBe(false);
+    expect(await queued(world.m)).toBe(true);
+
+    // Les chiffres suivent la même règle, chacun chez soi.
+    const counted = async (coach: Agent) => (await coach.get("/feedbacks/counts")).body;
+    expect((await counted(world.c)).byAthlete).not.toContainEqual(
+      expect.objectContaining({ oldestUnreadId: feedbackId }),
+    );
+    expect((await counted(world.m)).byAthlete).toContainEqual(
+      expect.objectContaining({ athleteId: world.ids.ti, oldestUnreadId: feedbackId }),
+    );
+  });
+
   it("le cycle refermé, M ne le lit plus : ni boîte, ni nouvel avis", async () => {
     // L'avis de M lu : s'il était encore destinataire, le complément suivant en poserait un autre.
     const thread = await threadWith(world.m, world.ids.ti);
@@ -130,6 +159,7 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
     expect((await debrief("Et une douleur au pied.")).status).toBe(200);
 
     expect(await summaryOf(world.m, feedbackId)).toBeUndefined();
+    expect((await world.m.get(`/feedbacks/${feedbackId}`)).status).toBe(404);
     expect(await noticesIn(world.m, world.ids.ti, feedbackId)).toEqual([
       MessageType.FEEDBACK_CREATED,
     ]);

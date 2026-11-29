@@ -180,7 +180,7 @@ describe("Médias de débrief (P4)", () => {
    * ouvre déjà l'état courant. La vidéo est retirée aussitôt : les quotas plus bas en comptent zéro.
    */
   it("un média ajouté seul rend le débrief à relire, sans seconde entrée au centre", async () => {
-    const [listed] = (await coachA.get("/feedbacks")).body;
+    const [listed] = (await coachA.get("/feedbacks")).body.items;
     expect((await coachA.post(`/feedbacks/${listed.id}/read`)).status).toBe(201);
     const traces = async () =>
       (await coachA.get("/me/notifications")).body.filter(
@@ -194,7 +194,7 @@ describe("Médias de débrief (P4)", () => {
       .send({ ...video(), storagePath });
     expect(attached.status).toBe(201);
 
-    expect((await coachA.get("/feedbacks")).body[0].coachReadAt).toBeNull();
+    expect((await coachA.get("/feedbacks")).body.items[0].coachReadAt).toBeNull();
     expect(await traces()).toBe(before);
 
     const removed = await athleteA1.delete(

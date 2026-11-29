@@ -274,9 +274,13 @@ export {
 } from "./dto/exercise-metric.schema";
 export type {
   AttachFeedbackMediaInput,
+  CoachFeedbackCountsDto,
+  CoachFeedbackPageDto,
   CoachFeedbackSummaryDto,
   FeedbackAudioMimeType,
   FeedbackBlockTracking,
+  FeedbackInboxFilter,
+  FeedbackInboxQuery,
   FeedbackMediaDto,
   MediaType as MediaTypeType,
   RequestFeedbackUploadUrlInput,
@@ -286,13 +290,20 @@ export type {
 } from "./dto/feedback.schema";
 export {
   attachFeedbackMediaSchema,
+  coachFeedbackCountsDtoSchema,
+  coachFeedbackPageDtoSchema,
   coachFeedbackSummaryDtoSchema,
   FEEDBACK_AUDIO_MIME_TYPES,
   FEEDBACK_CONTENT_MAX_LENGTH,
+  FEEDBACK_INBOX_PAGE_SIZE,
+  FEEDBACK_INBOX_SEARCH_MAX_LENGTH,
   FEEDBACK_PHOTO_MAX_DIMENSION_PX,
   FEEDBACK_VIDEO_MAX_HEIGHT_PX,
+  FeedbackInboxSegment,
   feedbackAudioMimeTypeSchema,
   feedbackBlockTrackingSchema,
+  feedbackInboxQuerySchema,
+  feedbackInboxSegmentSchema,
   feedbackMediaDtoSchema,
   isAllowedFeedbackAudioMime,
   MAX_FEEDBACK_AUDIO_DURATION_SECONDS,
@@ -787,7 +798,7 @@ export {
 } from "./util/athlete-label.util";
 export type {
   AthleteConversationSource,
-  AthleteFeedbackSource,
+  AthleteFeedbackCount,
   AthleteIdentity,
   AthleteInvoiceSource,
   AthletePlanSource,
@@ -948,13 +959,16 @@ export {
   settingProgressionMeasure,
 } from "./util/dosage-progression.util";
 export type {
+  FeedbackInboxPages,
   FeedbackMediaSlots,
-  FeedbackReadState,
   FeedbackReplyState,
 } from "./util/feedback.util";
 export {
-  countUnreadFeedbacks,
   draftAfterLoad,
+  FEEDBACK_INBOX_EMPTY_KEY,
+  FEEDBACK_INBOX_SEGMENTS,
+  inboxOfPages,
+  openedFeedback,
   remainingMediaSlots,
   replyBadge,
 } from "./util/feedback.util";
@@ -1371,7 +1385,7 @@ export {
   settingValues,
   structureDuration,
 } from "./util/structure-settings.util";
-export type { OlderPageResult } from "./util/thread-pages.util";
+export type { OlderPageResult, PageEnd } from "./util/thread-pages.util";
 export {
   createThreadPages,
   isOlderPageFresh,

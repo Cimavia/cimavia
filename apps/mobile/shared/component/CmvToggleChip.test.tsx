@@ -16,4 +16,15 @@ describe("CmvToggleChip", () => {
     press(within(container).getByRole("radio", { name: "Débriefs" }));
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
+
+  /**
+   * Android arrondit la largeur mesurée d'un texte : « À traiter » (#202) tombait un pixel trop
+   * court et passait à la ligne, la pastille n'en montrait que « À ». Un libellé de pastille tient
+   * sur une ligne — rendu `nowrap` sous `react-native-web`.
+   */
+  it("garde son libellé sur une seule ligne", () => {
+    renderRn(<CmvToggleChip pressed onToggle={vi.fn()} label="À traiter" />);
+
+    expect(getComputedStyle(screen.getByText("À traiter")).whiteSpace).toBe("nowrap");
+  });
 });
