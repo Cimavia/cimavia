@@ -72,6 +72,7 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
       expect(await noticesIn(coach, world.ids.ti, feedbackId)).toEqual([]);
       expect(await feedbackTraces(coach)).toBe(0);
       expect(await summaryOf(coach, feedbackId)).toBeUndefined();
+      expect((await coach.get(`/feedbacks/${feedbackId}`)).status).toBe(404);
       expect((await coach.post(`/feedbacks/${feedbackId}/read`)).status).toBe(404);
     }
   });
@@ -91,6 +92,8 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
     const before = (await summaryOf(world.c, feedbackId))?.coachReadAt;
     expect((await world.m.post(`/feedbacks/${feedbackId}/read`)).body.coachReadAt).not.toBeNull();
     expect((await summaryOf(world.c, feedbackId))?.coachReadAt).toBe(before);
+    // Le cycle ouvert en Lecture suffit à lire le débrief par son id (#201).
+    expect((await world.m.get(`/feedbacks/${feedbackId}`)).body.coachReadAt).not.toBeNull();
   });
 
   it("TI complète son débrief : il redevient à relire chez C comme chez M", async () => {
@@ -130,6 +133,7 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
     expect((await debrief("Et une douleur au pied.")).status).toBe(200);
 
     expect(await summaryOf(world.m, feedbackId)).toBeUndefined();
+    expect((await world.m.get(`/feedbacks/${feedbackId}`)).status).toBe(404);
     expect(await noticesIn(world.m, world.ids.ti, feedbackId)).toEqual([
       MessageType.FEEDBACK_CREATED,
     ]);

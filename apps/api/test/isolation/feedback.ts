@@ -308,6 +308,17 @@ describe("Lecture coach des débriefs (P4)", () => {
     });
   });
 
+  // #201 : le volet de lecture résout son débrief par l'id, plus dans une liste paginée.
+  it("le coach lit le résumé d'un débrief par son id", async () => {
+    const res = await coachA.get(`/feedbacks/${feedbackId}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id: feedbackId,
+      athleteName: "read-athlete-a1@cmv.test",
+      coachReadAt: null,
+    });
+  });
+
   it("le coach lit le détail du débrief d'une séance", async () => {
     const res = await coachA.get(`/scheduled-sessions/${sessionId}/feedback`);
     expect(res.status).toBe(200);
@@ -338,11 +349,13 @@ describe("Lecture coach des débriefs (P4)", () => {
   it("un autre coach ne voit ni ne marque ce débrief", async () => {
     expect((await coachB.get("/feedbacks")).body).toEqual([]);
     expect((await coachB.post(`/feedbacks/${feedbackId}/read`)).status).toBe(404);
+    expect((await coachB.get(`/feedbacks/${feedbackId}`)).status).toBe(404);
     expect((await coachB.get(`/scheduled-sessions/${sessionId}/feedback`)).body).toBeNull();
   });
 
   it("l'athlète n'accède pas aux routes coach", async () => {
     expect((await athleteA1.get("/feedbacks")).status).toBe(403);
     expect((await athleteA1.post(`/feedbacks/${feedbackId}/read`)).status).toBe(403);
+    expect((await athleteA1.get(`/feedbacks/${feedbackId}`)).status).toBe(403);
   });
 });

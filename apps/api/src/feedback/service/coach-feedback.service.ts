@@ -1,12 +1,16 @@
 import type { CoachFeedbackSummaryDto } from "@cmv/shared";
 import { FEEDBACK_EVENT_MESSAGE_TYPES, required } from "@cmv/shared";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Prisma, ScheduledSession } from "@prisma/client";
+import type { Prisma, ScheduledSession, SessionFeedback } from "@prisma/client";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { toIsoDate } from "../../util/date.util";
+
+/** Le compte des médias suffit au résumé : il n'en porte que le nombre. */
+const WITH_MEDIA_COUNT = { _count: { select: { media: true } } } as const;
+type FeedbackWithMediaCount = SessionFeedback & { _count: { media: number } };
 
 /**
  * Lecture coach des débriefs : ceux de SES cycles, et ceux des cycles qu'on lui ouvre (#610). Le
@@ -34,8 +38,31 @@ export class CoachFeedbackService {
     // Sans filtre de propriétaire : le scope ouvre aussi les débriefs des cycles partagés (#610).
     const feedbacks = await this.db.sessionFeedback.findMany({
       orderBy: { updatedAt: "desc" },
-      include: { _count: { select: { media: true } } },
+      include: WITH_MEDIA_COUNT,
     });
+    return this.summariesOf(feedbacks);
+  }
+
+  /**
+   * UN débrief, par son id (#201) : le volet de lecture le résout ici, et non plus dans une liste
+   * qui, paginée, ne le contiendrait plus — un lien vers un débrief de mars ouvrirait un volet vide.
+   * Introuvable sous le scope = 404, qu'il n'existe pas ou qu'il ne soit pas lisible : l'acteur
+   * n'a pas à savoir lequel.
+   */
+  async get(id: string): Promise<CoachFeedbackSummaryDto> {
+    return required(
+      (await this.summariesOf([await this.findReadableOrThrow(id)]))[0],
+      `[feedback] débrief ${id} sans résumé`,
+    );
+  }
+
+  /**
+   * Le résumé de chaque débrief, dans l'ordre reçu : séance, lecture du Coach courant, première
+   * réponse et noms, en un lot par relation — jamais une requête par ligne.
+   */
+  private async summariesOf(
+    feedbacks: readonly FeedbackWithMediaCount[],
+  ): Promise<CoachFeedbackSummaryDto[]> {
     if (feedbacks.length === 0) return [];
     const feedbackIds = feedbacks.map((feedback) => feedback.id);
 
@@ -100,6 +127,18 @@ export class CoachFeedbackService {
     });
   }
 
+  /** Le débrief, s'il est lisible par l'acteur courant ; 404 sinon, sans dire pourquoi. */
+  private async findReadableOrThrow(id: string): Promise<FeedbackWithMediaCount> {
+    const feedback = await this.db.sessionFeedback.findFirst({
+      where: { id },
+      include: WITH_MEDIA_COUNT,
+    });
+    if (feedback == null) {
+      throw new NotFoundException("Débrief introuvable");
+    }
+    return feedback;
+  }
+
   /**
    * « Répondu », DÉRIVÉ : le premier message d'un Coach rattaché à chaque débrief, dans N'IMPORTE
    * QUEL fil (#610) — C doit voir que M a déjà répondu à TI, sans quoi ils répondraient tous deux.
@@ -152,13 +191,7 @@ export class CoachFeedbackService {
    */
   async markRead(id: string): Promise<CoachFeedbackSummaryDto> {
     // Le débrief d'un cycle qu'il ne lit pas est introuvable : 404, pas de lecture posée.
-    const feedback = await this.db.sessionFeedback.findFirst({
-      where: { id },
-      select: { id: true },
-    });
-    if (feedback == null) {
-      throw new NotFoundException("Débrief introuvable");
-    }
+    const feedback = await this.findReadableOrThrow(id);
     // `coachId` injecté par le scope. Le doublon (double clic, deux onglets) est absorbé par
     // `skipDuplicates`, qui garde la première date : l'`upsert` est fermé par le client tenant.
     await this.db.sessionFeedbackRead.createMany({
@@ -166,11 +199,11 @@ export class CoachFeedbackService {
       skipDuplicates: true,
     });
 
-    // Lu juste au-dessus sous le même filtre : la liste le contient forcément.
-    const summaries = await this.list();
+    // Sa seule ligne, relue après la lecture posée : plus la boîte entière, qui ne se reconstruit
+    // pas pour rendre un débrief (#201).
     return required(
-      summaries.find((summary) => summary.id === id),
-      `[feedback] débrief ${id} absent de la liste après lecture`,
+      (await this.summariesOf([feedback]))[0],
+      `[feedback] débrief ${id} sans résumé après lecture`,
     );
   }
 }

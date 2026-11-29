@@ -20,6 +20,12 @@ export class CoachFeedbackController {
     return this.coachFeedback.list();
   }
 
+  // Un débrief par son id (#201) : le volet de lecture ne le cherche plus dans la liste.
+  @Get("feedbacks/:id")
+  get(@Param("id") id: string) {
+    return this.coachFeedback.get(id);
+  }
+
   @Post("feedbacks/:id/read")
   markRead(@Param("id") id: string) {
     return this.coachFeedback.markRead(id);

@@ -35,10 +35,11 @@ function build(messages: readonly Reply[], reads: readonly Read[] = []) {
     .fn()
     .mockResolvedValue(messages.map((message) => ({ ...message, sessionFeedbackId: "f1" })));
   const createReads = vi.fn().mockResolvedValue({ count: 1 });
-  const findFeedback = vi.fn().mockResolvedValue({ id: "f1" });
+  const findFeedback = vi.fn().mockResolvedValue(FEEDBACK);
+  const listFeedbacks = vi.fn().mockResolvedValue([FEEDBACK]);
   const db = {
     sessionFeedback: {
-      findMany: vi.fn().mockResolvedValue([FEEDBACK]),
+      findMany: listFeedbacks,
       findFirst: findFeedback,
     },
     scheduledSession: { findMany: vi.fn().mockResolvedValue([SESSION]) },
@@ -62,6 +63,7 @@ function build(messages: readonly Reply[], reads: readonly Read[] = []) {
     findMessages,
     createReads,
     findFeedback,
+    listFeedbacks,
   };
 }
 
@@ -160,11 +162,51 @@ describe("CoachFeedbackService.markRead", () => {
     });
   });
 
+  // #201 : marquer UN débrief rendait la boîte entière reconstruite, quatre requêtes à chaque
+  // ouverture. Sa ligne suffit, lue après la lecture posée.
+  it("rend la ligne lue sans relister la boîte", async () => {
+    const readAt = new Date("2026-09-02T08:00:00Z");
+    const { service, listFeedbacks } = build([], [{ sessionFeedbackId: "f1", readAt }]);
+
+    const summary = await service.markRead("f1");
+
+    expect(summary).toMatchObject({ id: "f1", coachReadAt: "2026-09-02T08:00:00.000Z" });
+    expect(listFeedbacks).not.toHaveBeenCalled();
+  });
+
   it("refuse un débrief que le coach ne lit pas, sans rien poser", async () => {
     const { service, createReads, findFeedback } = build([]);
     findFeedback.mockResolvedValue(null);
 
     await expect(service.markRead("f-autre")).rejects.toBeInstanceOf(NotFoundException);
     expect(createReads).not.toHaveBeenCalled();
+  });
+});
+
+describe("CoachFeedbackService.get (#201)", () => {
+  // Le volet de lecture résout son débrief par l'id, sans passer par une liste paginée.
+  it("rend le résumé du débrief demandé, sans lister la boîte", async () => {
+    const { service, findFeedback, listFeedbacks } = build([]);
+
+    const summary = await service.get("f1");
+
+    expect(summary).toMatchObject({
+      id: "f1",
+      athleteName: "Léa",
+      sessionTitle: "Séance",
+      scheduledDate: "2026-09-01",
+      coachReadAt: null,
+      firstReply: null,
+    });
+    expect(findFeedback).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "f1" } }));
+    expect(listFeedbacks).not.toHaveBeenCalled();
+  });
+
+  // Inexistant ou hors scope : la même réponse, l'acteur n'a pas à savoir lequel.
+  it("répond 404 pour un débrief que le coach ne lit pas", async () => {
+    const { service, findFeedback } = build([]);
+    findFeedback.mockResolvedValue(null);
+
+    await expect(service.get("f-autre")).rejects.toBeInstanceOf(NotFoundException);
   });
 });
