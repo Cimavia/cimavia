@@ -993,7 +993,7 @@ liste des domaines vivent dans l'index.
 > de cet ordre. Le curseur `(updatedAt, id)` n'est donc pas monotone : un débrief complété pendant
 > qu'on descend remonte en tête, et les pages suivantes ne le rendent plus. Assumé : la relecture de
 > la première page le rend, et le client garde chaque débrief **une fois**, sa première occurrence
-> (`inboxOfPages`).
+> (`boxOfPages`, que l'historique des rappels partage depuis #106).
 
 > **Tranché en #201** (la recherche reste insensible aux accents, sans migration) : elle porte sur
 > le nom de l'athlète, qui n'a pas de forme comparable en base (#141 ne l'a posée que pour les

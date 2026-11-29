@@ -4,7 +4,7 @@ import {
   sessionBlockTrackingInputSchema,
   sessionBlockTrackingSchema,
 } from "./block-tracking.schema";
-import { CURSOR_PAGE_MAX_LIMIT, cursorPageSchema, pageCursorSchema } from "./cursor-page.schema";
+import { boxPageQueryShape, cursorPageSchema } from "./cursor-page.schema";
 import {
   feedbackImageMimeTypeSchema,
   feedbackVideoMimeTypeSchema,
@@ -337,14 +337,7 @@ export const feedbackInboxQuerySchema = z
       .max(FEEDBACK_INBOX_SEARCH_MAX_LENGTH)
       .optional()
       .transform((q) => q || undefined),
-    before: pageCursorSchema.optional(),
-    limit: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(CURSOR_PAGE_MAX_LIMIT)
-      .default(FEEDBACK_INBOX_PAGE_SIZE),
-    as: z.string().optional(),
+    ...boxPageQueryShape(FEEDBACK_INBOX_PAGE_SIZE),
   })
   .strict();
 export type FeedbackInboxQuery = z.infer<typeof feedbackInboxQuerySchema>;
@@ -355,7 +348,7 @@ export type FeedbackInboxFilter = { segment: FeedbackInboxSegment; q: string };
  * Une page de la boîte, du plus récemment touché au plus ancien — l'inverse d'un fil, qui se lit
  * de haut en bas. Le curseur porte `(updatedAt, id)` : une ligne que l'athlète complète pendant
  * qu'on pagine remonte en tête et saute des pages suivantes, et c'est la relecture de la première
- * page qui la rend. Une ligne vue deux fois se dédoublonne à l'affichage (`inboxOfPages`).
+ * page qui la rend. Une ligne vue deux fois se dédoublonne à l'affichage (`boxOfPages`).
  */
 export const coachFeedbackPageDtoSchema = cursorPageSchema(coachFeedbackSummaryDtoSchema);
 export type CoachFeedbackPageDto = z.infer<typeof coachFeedbackPageDtoSchema>;

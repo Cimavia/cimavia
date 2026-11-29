@@ -67,6 +67,14 @@ async function follow(coach: Agent, athlete: Agent): Promise<void> {
     .post("/reminders")
     .send({ entityType: "PLAN", entityId: plan.body.id, dueAt: inPast(1), note: "Relancer" });
   expect(reminder.status).toBe(201);
+
+  // Un rappel traité aussi : l'historique a sa route, par pages (#106).
+  const handled = await coach
+    .post("/reminders")
+    .send({ entityType: "PLAN", entityId: plan.body.id, dueAt: inPast(1), note: "Relancé" });
+  expect(handled.status).toBe(201);
+  const done = await coach.patch(`/reminders/${handled.body.id}/status`).send({ status: "DONE" });
+  expect(done.status).toBe(200);
 }
 
 type Reading = { queries: number; body: unknown };
@@ -152,8 +160,11 @@ describe("Requêtes SQL des listes du Coach : 1 athlète puis 4 (#629)", () => {
       // +1 (#611) : les participants de toutes les conversations, en un lot. +1 (#909) : la fin du
       // lien de chaque fil direct, en un lot aussi.
       "/conversations": 8,
-      "/reminders": 5,
-      "/reminders/summary": 4,
+      // Un segment par route (#106) : une lecture de moins que la liste qui servait les deux.
+      "/reminders/pending": 4,
+      "/reminders/handled": 4,
+      // +1 (#106) : les rappels traités, le total du segment « Traités ».
+      "/reminders/summary": 5,
       "/me/notifications": 4,
       "/me/notifications/unread-count": 5,
       "/invitations": 3,

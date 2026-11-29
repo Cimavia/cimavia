@@ -247,11 +247,10 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| R-2 | **Pas de pagination** sur `GET /reminders` : deux segments bornés à 100 (à traiter / traités). | 🟢 | [#106](https://github.com/Cimavia/cimavia/issues/106) |
 | R-4 | **`entityId` sans clé étrangère**, comme N-4. La purge couvre la suppression d'un cycle **et de sa facture**, l'effacement d'un compte purge les siens (#256), et la rupture d'un lien ne supprime rien (Tranché en [#213](https://github.com/Cimavia/cimavia/issues/213)) : aucun chemin connu ne laisse de rappel orphelin. | 🟢 | — *(déclencheur : un nouveau chemin qui supprime un cycle ou une facture ; il purge alors ses rappels dans sa transaction, comme `PlanService.delete`)* |
 | R-6 | **Les rappels traités d'un ancien coach ne sont plus purgés** (#107) : la purge passe par le client scopé, dans le contexte de chaque coach balayé, et le tick ne balaie que les comptes `isCoach`. Un compte qui a rendu sa capacité coach garde donc ses rappels traités — sans croissance, puisqu'il n'en crée plus. | 🟢 | — *(déclencheur : aucun en vue ; la sortie serait de balayer aussi les comptes qui ont des rappels sans être coach)* |
 
-*Résolues, à l'[archive](archive.md) : R-1, R-3, R-5.*
+*Résolues, à l'[archive](archive.md) : R-1, R-2, R-3, R-5.*
 
 > **Tranché en #44** (le modèle) : un rappel est l'**outil privé du coach** — la seule entité métier
 > scopée `coachId` **seul**, qu'aucun athlète ne voit sous aucune forme. Quatre conséquences
@@ -398,6 +397,32 @@ liste des domaines vivent dans l'index.
 >   tient au délai de rétention, et elle est assumée.
 > - **Contrepartie assumée** : un tick en panne plus de 30 jours perd les rappels de cette période.
 >   Sa panne est bruyante — le job rouge à chaque passage horaire — bien avant.
+
+> **Tranché en [#106](https://github.com/Cimavia/cimavia/issues/106)** (l'historique des rappels
+> servi par pages) : `GET /reminders` disparaît au profit de **deux routes, une par segment**.
+>
+> - **`GET /reminders/pending`** reste un tableau borné à 100, sans page suivante : c'est l'ordre de
+>   travail, le plus en retard en tête, et un coach qui a cent rappels en retard a un problème que la
+>   pagination ne résout pas. Son total, lui, est le vrai : au-delà de 100, « À traiter (130) »
+>   coiffe les 100 plus en retard, et le chiffre dit qu'il en reste.
+> - **`GET /reminders/handled`** sert l'historique — faits et abandonnés — par pages de 50, sur un
+>   curseur `(updatedAt, id)`. `updatedAt` n'est pas monotone : un rappel rouvert puis retraité
+>   pendant qu'on descend remonte en tête, et les pages suivantes ne le rendent plus. Assumé comme
+>   pour la boîte des débriefs (#201) : la relecture de la première page le rend, et le client garde
+>   chaque rappel une fois (`boxOfPages`, partagé avec elle).
+> - **Les totaux des segments viennent de l'API** : `handledCount` rejoint `pendingCount` dans
+>   `GET /reminders/summary`. Une liste qui n'est plus entière ne peut plus se compter côté client ;
+>   le résumé indisponible, les segments s'affichent sans total plutôt qu'avec un « 0 » faux.
+> - **L'historique ne se lit qu'à son ouverture** : l'écran ouvre sur les rappels à traiter, et la
+>   requête de l'historique attend que le coach bascule.
+> - **Pas d'index `(coachId, status, updatedAt)`**, ni de migration : la purge de #107 borne
+>   l'historique à six mois, quelques centaines de lignes par coach au plus, que l'index
+>   `(coachId, status, dueAt)` borne déjà au coach courant.
+> - **Un APK installé avant ne suit pas** : son écran « Mes rappels » lit `GET /reminders`, qui
+>   répond 404, et tombe sur l'écran d'erreur ; la tuile du tableau de bord, qui lit le résumé,
+>   continue de marcher. Écarté comme en #201 : garder l'ancienne route à côté des nouvelles — elle
+>   est précisément le chemin non borné que l'issue retire, et la promotion porte l'API et le build
+>   mobile ensemble.
 
 > **Appris en construisant #44/#51** (le coût réel d'un scope à un seul rôle) : un modèle absent de
 > `TENANT_SCOPES` **pour un rôle** est refusé par une *erreur*, pas par un 403 ni par une liste vide.

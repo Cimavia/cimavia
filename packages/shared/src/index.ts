@@ -80,7 +80,7 @@ export {
   toJsonPointer,
 } from "./api/problem";
 export type { ReminderApi } from "./api/reminder.api";
-export { createReminderApi, reminderKeys } from "./api/reminder.api";
+export { createReminderApi, reminderKeys, reminderQueries } from "./api/reminder.api";
 export {
   EMAIL_VERIFICATION_TOKEN_TTL_HOURS,
   EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
@@ -582,6 +582,8 @@ export type {
   CreateReminderInput,
   ReminderDto,
   ReminderEntityType as ReminderEntityTypeType,
+  ReminderHistoryPageDto,
+  ReminderHistoryQuery,
   ReminderReason as ReminderReasonType,
   ReminderStatus as ReminderStatusType,
   ReminderSummaryDto,
@@ -591,6 +593,7 @@ export type {
 } from "./dto/reminder.schema";
 export {
   createReminderSchema,
+  REMINDER_HISTORY_PAGE_SIZE,
   REMINDER_NOTE_MAX_LENGTH,
   REMINDER_PAGE_SIZE,
   ReminderEntityType,
@@ -598,6 +601,8 @@ export {
   ReminderStatus,
   reminderDtoSchema,
   reminderEntityTypeSchema,
+  reminderHistoryPageDtoSchema,
+  reminderHistoryQuerySchema,
   reminderReasonSchema,
   reminderStatusSchema,
   reminderSummaryDtoSchema,
@@ -875,6 +880,8 @@ export {
   trackingFitsBlock,
   trackingNote,
 } from "./util/block-tracking.util";
+export type { BoxPages } from "./util/box-pages.util";
+export { boxOfPages, boxPagesOptions } from "./util/box-pages.util";
 export { CHAR_COUNT_THRESHOLD, shouldShowCharCount } from "./util/char-count.util";
 export type { CoachPresence } from "./util/coach-presence.util";
 export { coachPresence } from "./util/coach-presence.util";
@@ -959,7 +966,6 @@ export {
   settingProgressionMeasure,
 } from "./util/dosage-progression.util";
 export type {
-  FeedbackInboxPages,
   FeedbackMediaSlots,
   FeedbackReplyState,
 } from "./util/feedback.util";
@@ -967,7 +973,6 @@ export {
   draftAfterLoad,
   FEEDBACK_INBOX_EMPTY_KEY,
   FEEDBACK_INBOX_SEGMENTS,
-  inboxOfPages,
   openedFeedback,
   remainingMediaSlots,
   replyBadge,

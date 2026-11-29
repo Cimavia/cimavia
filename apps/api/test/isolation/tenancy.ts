@@ -581,8 +581,8 @@ describe("Parité multi-plateforme : les surfaces restent fermées à l'autre r�
    * ouvert à l'athlète (#27) aurait fait un 500 par son bouton « Programmer un rappel ».
    */
   it("refuse les rappels à l'athlète par un 403, jamais par une erreur", async () => {
-    const list = await athlete.get("/reminders");
-    expect(list.status).toBe(403);
+    expect((await athlete.get("/reminders/pending")).status).toBe(403);
+    expect((await athlete.get("/reminders/handled")).status).toBe(403);
     expect((await athlete.get("/reminders/summary")).status).toBe(403);
     expect((await athlete.post("/reminders").send({})).status).toBe(403);
   });

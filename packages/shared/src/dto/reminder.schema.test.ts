@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { CURSOR_PAGE_MAX_LIMIT } from "./cursor-page.schema";
 import {
   createReminderSchema,
+  REMINDER_HISTORY_PAGE_SIZE,
   REMINDER_NOTE_MAX_LENGTH,
   ReminderEntityType,
   ReminderReason,
   ReminderStatus,
   reminderDtoSchema,
+  reminderHistoryQuerySchema,
   reminderSummaryDtoSchema,
   updateReminderSchema,
   updateReminderStatusSchema,
@@ -226,7 +229,9 @@ describe("reminderDtoSchema", () => {
 
 describe("reminderSummaryDtoSchema", () => {
   it("accepte un coach sans aucun rappel", () => {
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 0, pendingCount: 0 }).success).toBe(true);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 0, pendingCount: 0, handledCount: 0 }).success,
+    ).toBe(true);
   });
 
   /**
@@ -236,24 +241,64 @@ describe("reminderSummaryDtoSchema", () => {
    * deux ensembles disjoints est une erreur.
    */
   it("accepte des rappels dus qui sont un sous-ensemble des rappels à traiter", () => {
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 2, pendingCount: 5 }).success).toBe(true);
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 5, pendingCount: 5 }).success).toBe(true);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 2, pendingCount: 5, handledCount: 0 }).success,
+    ).toBe(true);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 5, pendingCount: 5, handledCount: 3 }).success,
+    ).toBe(true);
   });
 
   // Un compteur ne descend pas sous zéro et ne se fractionne pas : une valeur négative ou décimale
   // trahit un bug de comptage, on la refuse au lieu de l'afficher.
   it("refuse un compteur négatif ou décimal", () => {
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: -1, pendingCount: 0 }).success).toBe(
-      false,
-    );
-    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 1.5, pendingCount: 2 }).success).toBe(
-      false,
-    );
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: -1, pendingCount: 0, handledCount: 0 })
+        .success,
+    ).toBe(false);
+    expect(
+      reminderSummaryDtoSchema.safeParse({ dueCount: 1.5, pendingCount: 2, handledCount: 0 })
+        .success,
+    ).toBe(false);
   });
 
-  // Les deux champs sont requis : une tuile qui reçoit `undefined` afficherait « — » alors que
+  // Les trois champs sont requis : une tuile qui reçoit `undefined` afficherait « — » alors que
   // l'API a bien répondu — un silence pris pour une absence de données.
   it("refuse un résumé partiel", () => {
     expect(reminderSummaryDtoSchema.safeParse({ dueCount: 3 }).success).toBe(false);
+    // Sans `handledCount`, le segment « Traités » afficherait le compte des lignes chargées (#106).
+    expect(reminderSummaryDtoSchema.safeParse({ dueCount: 0, pendingCount: 0 }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("reminderHistoryQuerySchema (#106)", () => {
+  it("sert la page la plus récente quand rien n'est demandé", () => {
+    expect(reminderHistoryQuerySchema.parse({})).toEqual({ limit: REMINDER_HISTORY_PAGE_SIZE });
+  });
+
+  it("lit le curseur et la taille de page", () => {
+    expect(reminderHistoryQuerySchema.parse({ before: "abc_-1", limit: "5" })).toEqual({
+      before: "abc_-1",
+      limit: 5,
+    });
+  });
+
+  it.each([
+    ["une page vide", { limit: "0" }],
+    ["une page au-delà du plafond", { limit: String(CURSOR_PAGE_MAX_LIMIT + 1) }],
+    ["un curseur hors alphabet", { before: "a/b" }],
+    // Un `?cursor=` mal nommé serait sinon ignoré : la même page reviendrait en boucle.
+    ["une clé inconnue", { cursor: "abc" }],
+    // `?since=` relit la tête d'un fil ; l'historique se relit page par page, il n'en a pas.
+    ["une relecture depuis une frontière", { since: "abc" }],
+  ])("refuse %s", (_, query) => {
+    expect(reminderHistoryQuerySchema.safeParse(query).success).toBe(false);
+  });
+
+  // L'intercepteur de tenancy lit `?as=` dans la même requête : toléré ici, pas refusé.
+  it("tolère le paramètre de capacité", () => {
+    expect(reminderHistoryQuerySchema.parse({ as: "coach" }).as).toBe("coach");
   });
 });

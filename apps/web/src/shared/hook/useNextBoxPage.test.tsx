@@ -1,8 +1,7 @@
-import type { CoachFeedbackSummaryDto } from "@cmv/shared";
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CmvPageLoad } from "@/shared/component";
-import { useNextInboxPage } from "./useNextInboxPage";
+import { useNextBoxPage } from "./useNextBoxPage";
 
 /**
  * jsdom n'a pas d'`IntersectionObserver` : celui-ci retient le rappel du DERNIER observateur — un
@@ -22,13 +21,13 @@ class FakeIntersectionObserver {
   }
 }
 
-type Query = Parameters<typeof useNextInboxPage>[0];
+type Query = Parameters<typeof useNextBoxPage>[0];
 
-const feedback = (id: string) => ({ id }) as CoachFeedbackSummaryDto;
+const row = (id: string) => ({ id });
 
 function query(overrides: Partial<Query> = {}): Query {
   return {
-    data: [feedback("f1")],
+    data: [row("f1")],
     fetchNextPage: vi.fn().mockResolvedValue({ isFetchNextPageError: false }),
     hasNextPage: true,
     isFetching: false,
@@ -40,7 +39,7 @@ function query(overrides: Partial<Query> = {}): Query {
 let pages: CmvPageLoad;
 
 function Harness({ inbox, box }: Readonly<{ inbox: Query; box: string }>) {
-  pages = useNextInboxPage(inbox, box);
+  pages = useNextBoxPage(inbox, box);
   return <div ref={pages.sentinelRef} />;
 }
 
@@ -58,7 +57,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("useNextInboxPage (#201)", () => {
+describe("useNextBoxPage (#201)", () => {
   it("ne charge rien tant que le coach n'est pas arrivé au pied de la liste", () => {
     const inbox = query();
     setup(inbox);
@@ -87,7 +86,7 @@ describe("useNextInboxPage (#201)", () => {
     const rerender = setup(query());
     intersect(true);
 
-    const next = query({ data: [feedback("f1"), feedback("f2")] });
+    const next = query({ data: [row("f1"), row("f2")] });
     rerender(next);
 
     expect(observers).toBe(2);

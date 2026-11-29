@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common";
+import { type ReminderHistoryQuery, reminderHistoryQuerySchema } from "@cmv/shared";
+import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { RequireCapability } from "../../auth/decorator/require-capability.decorator";
+import { ZodSchemaPipe } from "../../zod/zod-schema.pipe";
 import { CreateReminderDto } from "../dto/create-reminder.dto";
 import { UpdateReminderDto } from "../dto/update-reminder.dto";
 import { UpdateReminderStatusDto } from "../dto/update-reminder-status.dto";
@@ -22,16 +24,27 @@ import { ReminderService } from "../service/reminder.service";
 export class ReminderController {
   constructor(private readonly reminders: ReminderService) {}
 
-  // À traiter d'abord (le plus en retard en tête), puis les traités : le client segmente sans
-  // retrier (cf. `ReminderService.list`).
-  @Get()
-  list() {
-    return this.reminders.list();
+  /**
+   * Les rappels à traiter, le plus en retard en tête (#106) : bornés, sans page suivante.
+   *
+   * `pending` et `handled` sont des segments LITTÉRAUX, comme `summary` : ils doivent rester
+   * déclarés avant toute route `GET` paramétrée.
+   */
+  @Get("pending")
+  listPending() {
+    return this.reminders.listPending();
+  }
+
+  // L'historique, par pages (#106) : le seul segment qui s'accumule.
+  @Get("handled")
+  listHandled(@Query(new ZodSchemaPipe(reminderHistoryQuerySchema)) query: ReminderHistoryQuery) {
+    return this.reminders.listHandled(query);
   }
 
   /**
    * Les compteurs, servis À PART de la liste — même raison que `unread-count` côté notifications :
-   * une tuile de tableau de bord veut un chiffre, pas les 200 lignes de `GET /reminders`.
+   * une tuile de tableau de bord veut un chiffre, pas des lignes. Et depuis #106, ils donnent aussi
+   * le total de chaque segment de « Mes rappels », que ni l'un ni l'autre ne charge en entier.
    *
    * `summary` est un segment LITTÉRAL : il doit rester déclaré avant toute route paramétrée. Nest
    * résout dans l'ordre de déclaration — un futur `@Get(":id")` placé au-dessus l'avalerait et

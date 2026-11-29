@@ -1,91 +1,119 @@
 import { type ReminderDto, ReminderStatus } from "@cmv/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { reminderKeys } from "@/feature/reminder/api";
 import { ReminderCard } from "@/feature/reminder/component/ReminderCard";
-import { useReminders, useUpdateReminderStatus } from "@/feature/reminder/hook/useReminders";
+import {
+  usePendingReminders,
+  useReminderHistory,
+  useReminderSummary,
+  useUpdateReminderStatus,
+} from "@/feature/reminder/hook/useReminders";
 import { AppShell } from "@/feature/shell";
 import {
   CmvEmptyState,
   CmvErrorState,
+  CmvPageLoadRow,
   CmvSegmented,
   type CmvSegmentedOption,
 } from "@/shared/component";
+import { useNextBoxPage } from "@/shared/hook/useNextBoxPage";
 
 // Valeurs attendues derrière les clés i18n assemblées de ce fichier — lues par
 // `pnpm check:i18n`, qui vérifie qu'elles existent toutes au catalogue.
 // i18n-values reminder.segment: SEGMENTS
+// i18n-values reminder.segmentName: SEGMENTS
 // i18n-values reminder.empty: SEGMENTS
 
-// Deux vues d'une même liste, servie en un appel : à traiter (l'ordre de travail, imposé par l'API)
-// et traités (l'historique). Un rappel abandonné n'est pas supprimé — il reste une information.
+// Deux vues, deux lectures (#106) : à traiter (l'ordre de travail, imposé par l'API, borné) et
+// traités (l'historique, par pages). Un rappel abandonné n'est pas supprimé — il reste une
+// information.
 const SEGMENTS = ["PENDING", "HANDLED"] as const;
 type Segment = (typeof SEGMENTS)[number];
 
 /**
  * « Mes rappels » (#45) — outil PRIVÉ du coach : aucun athlète n'a de rappel, et l'API refuse la
  * route en 403. D'où la garde de rôle, comme sur les autres écrans coach.
+ *
+ * Chaque segment est sa propre lecture depuis #106, et l'historique ne part qu'à son ouverture.
+ * Les totaux des segments viennent donc du résumé, compté par l'API : tirés des lignes chargées,
+ * ils diraient « Traités (50) » quand il y en a 130.
  */
 export function RemindersScreen() {
   const { t } = useTranslation();
-  const { data: reminders, isPending, isError, refetch } = useReminders();
-  const updateStatus = useUpdateReminderStatus();
   const [segment, setSegment] = useState<Segment>("PENDING");
+  const pending = usePendingReminders();
+  const history = useReminderHistory(segment === "HANDLED");
+  const summary = useReminderSummary();
+  const nextPage = useNextBoxPage(history);
+  const updateStatus = useUpdateReminderStatus();
+  const queryClient = useQueryClient();
 
-  const shown = (reminders ?? []).filter((reminder) =>
-    segment === "PENDING"
-      ? reminder.status === ReminderStatus.PENDING
-      : reminder.status !== ReminderStatus.PENDING,
-  );
-
+  const shown = segment === "PENDING" ? pending : history;
+  const totals = summary.data;
   const options: CmvSegmentedOption<Segment>[] = SEGMENTS.map((value) => ({
     value,
-    label: t(`reminder.segment.${value}`, {
-      count: (reminders ?? []).filter((reminder) =>
-        value === "PENDING"
-          ? reminder.status === ReminderStatus.PENDING
-          : reminder.status !== ReminderStatus.PENDING,
-      ).length,
-    }),
+    // Inconnu, le total ne s'écrit pas : « Traités (0) » sur une panne serait un mensonge.
+    label:
+      totals == null
+        ? t(`reminder.segmentName.${value}`)
+        : t(`reminder.segment.${value}`, {
+            count: value === "PENDING" ? totals.pendingCount : totals.handledCount,
+          }),
   }));
 
   return (
     <AppShell title={t("reminder.title")} subtitle={t("reminder.subtitle")}>
-      {isPending ? <p className="text-cmv-text-mid">{t("common.loading")}</p> : null}
-
-      {/* Erreur, vide et chargement sont trois états distincts : « aucun rappel » sur une panne
-          réseau serait un mensonge. */}
-      {isError ? (
-        <CmvErrorState
-          title={t("common.errorTitle")}
-          description={t("common.errorDescription")}
-          retryLabel={t("common.retry")}
-          onRetry={() => refetch()}
+      <div className="flex flex-col gap-cmv-lg">
+        <CmvSegmented
+          ariaLabel={t("reminder.segmentLabel")}
+          options={options}
+          value={segment}
+          onChange={setSegment}
         />
-      ) : null}
 
-      {!isPending && !isError && reminders != null ? (
-        <div className="flex flex-col gap-cmv-lg">
-          <CmvSegmented
-            ariaLabel={t("reminder.segmentLabel")}
-            options={options}
-            value={segment}
-            onChange={setSegment}
+        {shown.isPending ? <p className="text-cmv-text-mid">{t("common.loading")}</p> : null}
+
+        {/* Erreur, vide et chargement sont trois états distincts : « aucun rappel » sur une panne
+            réseau serait un mensonge. La panne d'un segment n'éteint pas l'autre : chacun a sa
+            lecture. */}
+        {shown.isError && shown.data == null ? (
+          <CmvErrorState
+            title={t("common.errorTitle")}
+            description={t("common.errorDescription")}
+            retryLabel={t("common.retry")}
+            // La racine, comme au mobile, et non le seul segment : la panne qui a fait tomber la
+            // liste a souvent fait tomber le résumé, et les segments resteraient sans total. Elle
+            // ne relit que les lectures actives — l'historique fermé n'est pas demandé.
+            onRetry={() => void queryClient.invalidateQueries({ queryKey: reminderKeys.all })}
           />
+        ) : null}
 
-          {shown.length === 0 ? (
-            <CmvEmptyState
-              title={t(`reminder.empty.${segment}.title`)}
-              description={t(`reminder.empty.${segment}.description`)}
-            />
-          ) : (
-            <ReminderList
-              reminders={shown}
-              busy={updateStatus.isPending}
-              onSetStatus={(id, status) => updateStatus.mutate({ id, status })}
-            />
-          )}
-        </div>
-      ) : null}
+        {shown.data?.length === 0 ? (
+          <CmvEmptyState
+            title={t(`reminder.empty.${segment}.title`)}
+            description={t(`reminder.empty.${segment}.description`)}
+          />
+        ) : null}
+
+        {shown.data != null && shown.data.length > 0 ? (
+          <ReminderList
+            reminders={shown.data}
+            busy={updateStatus.isPending}
+            onSetStatus={(id, status) => updateStatus.mutate({ id, status })}
+          />
+        ) : null}
+
+        {/* La page suivante s'ajoute EN DESSOUS de ce que le coach lit : rien ne se décale. */}
+        {segment === "HANDLED" && history.hasNextPage ? (
+          <CmvPageLoadRow
+            pages={nextPage}
+            loadingLabel={t("reminder.history.next.loading")}
+            errorLabel={t("reminder.history.next.error")}
+          />
+        ) : null}
+      </div>
     </AppShell>
   );
 }
