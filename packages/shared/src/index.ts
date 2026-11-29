@@ -875,6 +875,8 @@ export {
   trackingFitsBlock,
   trackingNote,
 } from "./util/block-tracking.util";
+export type { BoxPages } from "./util/box-pages.util";
+export { boxOfPages, boxPagesOptions } from "./util/box-pages.util";
 export { CHAR_COUNT_THRESHOLD, shouldShowCharCount } from "./util/char-count.util";
 export type { CoachPresence } from "./util/coach-presence.util";
 export { coachPresence } from "./util/coach-presence.util";
@@ -959,7 +961,6 @@ export {
   settingProgressionMeasure,
 } from "./util/dosage-progression.util";
 export type {
-  FeedbackInboxPages,
   FeedbackMediaSlots,
   FeedbackReplyState,
 } from "./util/feedback.util";
@@ -967,7 +968,6 @@ export {
   draftAfterLoad,
   FEEDBACK_INBOX_EMPTY_KEY,
   FEEDBACK_INBOX_SEGMENTS,
-  inboxOfPages,
   openedFeedback,
   remainingMediaSlots,
   replyBadge,

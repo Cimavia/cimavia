@@ -1,8 +1,8 @@
 import {
+  boxPagesOptions,
   type CoachFeedbackCountsDto,
   type CoachFeedbackSummaryDto,
   type FeedbackInboxFilter,
-  inboxOfPages,
   type SessionFeedbackDto,
 } from "@cmv/shared";
 import {
@@ -21,7 +21,7 @@ const FEEDBACKS_POLL_MS = 30_000;
 /**
  * La boîte des débriefs, par pages (#201) : la plus récemment touchée d'abord, les suivantes à la
  * demande (`fetchNextPage`, quand le coach descend). `data` est la boîte à plat, chaque débrief une
- * fois (`inboxOfPages`).
+ * fois (`boxOfPages`).
  *
  * Le segment et la recherche font partie de la clé : chacun est sa propre boîte, servie par l'API.
  * `keepPreviousData` garde la liste affichée pendant que la suivante arrive — passer de « À
@@ -33,10 +33,7 @@ const FEEDBACKS_POLL_MS = 30_000;
 export function useFeedbackInbox(filter: FeedbackInboxFilter) {
   return useInfiniteQuery({
     queryKey: coachFeedbackKeys.inbox(filter),
-    queryFn: ({ pageParam }) => coachFeedbackApi.page(filter, pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
-    select: inboxOfPages,
+    ...boxPagesOptions((before) => coachFeedbackApi.page(filter, before)),
     placeholderData: keepPreviousData,
     refetchInterval: FEEDBACKS_POLL_MS,
   });

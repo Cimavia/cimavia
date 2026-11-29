@@ -46,16 +46,25 @@ export const pageCursorSchema = z
  */
 export function cursorPageQuerySchema(defaultLimit: number) {
   return z
-    .object({
-      before: pageCursorSchema.optional(),
-      since: pageCursorSchema.optional(),
-      limit: z.coerce.number().int().min(1).max(CURSOR_PAGE_MAX_LIMIT).default(defaultLimit),
-      as: z.string().optional(),
-    })
+    .object({ ...boxPageQueryShape(defaultLimit), since: pageCursorSchema.optional() })
     .strict()
     .refine((query) => query.before == null || query.since == null, {
       message: "before et since s'excluent",
     });
+}
+
+/**
+ * `?before=<curseur>&limit=<n>&as=` seuls : la requête d'une BOÎTE, lue page par page depuis la
+ * première (débriefs #201, historique des rappels #106) — sans `?since=`, qui ne sert qu'à relire
+ * la page la plus récente d'un fil. Une forme et non un schéma : chaque boîte y ajoute ses filtres,
+ * puis le `.strict()` qui refuse un paramètre mal nommé (cf. `cursorPageQuerySchema`).
+ */
+export function boxPageQueryShape(defaultLimit: number) {
+  return {
+    before: pageCursorSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(CURSOR_PAGE_MAX_LIMIT).default(defaultLimit),
+    as: z.string().optional(),
+  };
 }
 
 /**
