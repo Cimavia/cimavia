@@ -212,22 +212,6 @@ export const reminderHistoryPageDtoSchema = cursorPageSchema(reminderDtoSchema);
 export type ReminderHistoryPageDto = z.infer<typeof reminderHistoryPageDtoSchema>;
 
 /**
- * Résumé chiffré des rappels du coach : ce qu'affiche une tuile de tableau de bord, et le total de
- * chaque segment de « Mes rappels », sans charger la liste. Depuis #106, la liste n'est plus
- * entière : un compteur tiré des lignes chargées dirait « Traités (50) » quand il y en a 130.
- *
- * **`dueCount` ne regarde PAS `readAt`**, contrairement au badge du centre de notifications
- * (`NotificationFeedService.unreadCount`, qui additionne les rappels dus **non lus**). Un rappel
- * aperçu dans la cloche n'est pas un rappel traité : c'est la distinction `readAt` (« vu ») /
- * `status` (« traité ») tranchée en #44. Les confondre viderait une tuile « à traiter » d'un simple
- * coup d'œil.
- *
- * Les deux nombres **s'emboîtent, ils ne partitionnent pas** : un rappel dû est un rappel à traiter
- * dont l'échéance est passée, donc `dueCount <= pendingCount`. Un client qui les afficherait côte à
- * côte présenterait deux fois les mêmes rappels — c'est pourquoi le dashboard n'expose que
- * `dueCount`. `handledCount`, lui, partitionne avec `pendingCount` : à traiter, ou traité.
- */
-/**
  * Ce que rend un tick du déclencheur (#47). Aucun client ne le lit : il est là pour que le cron
  * externe et les logs disent quelque chose de vérifiable — un job qui répond 200 sans rien annoncer
  * ne distingue pas « rien à faire » de « n'a rien fait ».
@@ -251,6 +235,22 @@ export const reminderTickResultDtoSchema = z.object({
 });
 export type ReminderTickResultDto = z.infer<typeof reminderTickResultDtoSchema>;
 
+/**
+ * Résumé chiffré des rappels du coach : ce qu'affiche une tuile de tableau de bord, et le total de
+ * chaque segment de « Mes rappels », sans charger la liste. Depuis #106, la liste n'est plus
+ * entière : un compteur tiré des lignes chargées dirait « Traités (50) » quand il y en a 130.
+ *
+ * **`dueCount` ne regarde PAS `readAt`**, contrairement au badge du centre de notifications
+ * (`NotificationFeedService.unreadCount`, qui additionne les rappels dus **non lus**). Un rappel
+ * aperçu dans la cloche n'est pas un rappel traité : c'est la distinction `readAt` (« vu ») /
+ * `status` (« traité ») tranchée en #44. Les confondre viderait une tuile « à traiter » d'un simple
+ * coup d'œil.
+ *
+ * Les deux nombres **s'emboîtent, ils ne partitionnent pas** : un rappel dû est un rappel à traiter
+ * dont l'échéance est passée, donc `dueCount <= pendingCount`. Un client qui les afficherait côte à
+ * côte présenterait deux fois les mêmes rappels — c'est pourquoi le dashboard n'expose que
+ * `dueCount`. `handledCount`, lui, partitionne avec `pendingCount` : à traiter, ou traité.
+ */
 export const reminderSummaryDtoSchema = z.object({
   dueCount: z.number().int().min(0),
   pendingCount: z.number().int().min(0),
