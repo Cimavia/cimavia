@@ -81,7 +81,7 @@ Repriorisation du 2026-11-04 (skill `prioriser`), état des issues au **2026-11-
 | #140 | Pagination du tableau de suivi | ⚪ | |
 | #79 | Exercices et séances : `?page` / `?limit` | ⚪ | |
 | #78 | Notifications : pagination par curseur | ⚪ | |
-| #106 | Rappels : pagination de l'historique | ⚪ | |
+| #106 | Rappels : pagination de l'historique | ⚪ | ✅ |
 | #80 | Pipeline de transcodage serveur | ⚪ | |
 | #86 | Alléger l'image API | ⚪ | |
 
