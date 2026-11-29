@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { createConnection, createServer, type Socket } from "node:net";
 import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import {
   ANDROID_DIR,
@@ -45,16 +46,104 @@ export async function adb(...args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-/** Une commande longue, sa sortie dans celle de la suite : le build se suit en direct. */
-function run(command: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv }) {
+/** Le temps laissé aux process arrêtés par SIGTERM pour finir, avant SIGKILL. */
+const KILL_GRACE_MS = 30_000;
+
+/** Les descendants d'un process, petits-enfants compris. */
+async function descendantsOf(pid: number): Promise<number[]> {
+  const children = await execFileAsync("pgrep", ["-P", String(pid)], { encoding: "utf8" })
+    .then(({ stdout }) =>
+      stdout
+        .split("\n")
+        .filter((line) => line !== "")
+        .map(Number),
+    )
+    // `pgrep` sort en 1 quand il ne trouve personne.
+    .catch(() => []);
+  const nested = await Promise.all(children.map(descendantsOf));
+  return [...children, ...nested.flat()];
+}
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function signal(pids: number[], name: NodeJS.Signals): void {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, name);
+    } catch {
+      // Déjà parti entre-temps : il n'y a plus rien à arrêter.
+    }
+  }
+}
+
+/**
+ * Arrête un process ET ses descendants, et ne rend la main qu'une fois tous partis. Arrêter le
+ * client `gradlew` seul ne suffit pas : le daemon qu'il a lancé (à usage unique, mais un process à
+ * part) lui survivrait, et un daemon à court de mémoire n'obéit plus à l'annulation de son client.
+ * Il écrirait encore dans `android/` pendant que `buildApk` le retire.
+ */
+async function stopTree(pid: number): Promise<void> {
+  const pids = [pid, ...(await descendantsOf(pid))];
+  signal(pids, "SIGTERM");
+  await untilGone(pids, Date.now() + KILL_GRACE_MS);
+  signal(pids.filter(isAlive), "SIGKILL");
+}
+
+/** Attend que tous soient partis, ou l'échéance. */
+async function untilGone(pids: number[], deadline: number): Promise<void> {
+  if (!pids.some(isAlive) || Date.now() >= deadline) return;
+  await delay(500);
+  return untilGone(pids, deadline);
+}
+
+type RunOptions = {
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  /** Au-delà, le process est arrêté et l'étape échoue. Sans valeur, il a tout son temps. */
+  timeoutMinutes?: number;
+};
+
+/**
+ * Une commande longue, sa sortie dans celle de la suite : le build se suit en direct.
+ *
+ * Une étape qui ne rend plus la main échoue au bout de `timeoutMinutes`, l'étape nommée dans
+ * l'erreur (#904). Sans ça, un daemon Gradle à court de mémoire laissait son client attendre sans
+ * fin : le job tournait jusqu'à son timeout, puis finissait annulé, et non en échec.
+ */
+function run(command: string, args: string[], { timeoutMinutes, ...options }: RunOptions) {
+  const step = `${command} ${args.join(" ")}`;
   return new Promise<void>((resolvePromise, reject) => {
     const child = spawn(command, args, { ...options, stdio: "inherit" });
-    child.once("error", reject);
-    child.once("exit", (code) =>
-      code === 0
-        ? resolvePromise()
-        : reject(new Error(`${command} ${args.join(" ")} : sortie ${code ?? "sur signal"}`)),
-    );
+    let timedOut = false;
+    const timer =
+      timeoutMinutes == null
+        ? undefined
+        : setTimeout(() => {
+            // Sorti, mais sa sortie pas encore rapportée : c'est elle qui compte, pas le délai.
+            if (child.pid == null || child.exitCode != null || child.signalCode != null) return;
+            timedOut = true;
+            void stopTree(child.pid).then(() =>
+              reject(new Error(`${step} : arrêté après ${timeoutMinutes} min sans rendre la main`)),
+            );
+          }, timeoutMinutes * 60_000);
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      // Le délai dépassé rejette lui-même, une fois tout l'arbre arrêté.
+      if (timedOut) return;
+      if (code === 0) resolvePromise();
+      else reject(new Error(`${step} : sortie ${code ?? "sur signal"}`));
+    });
   });
 }
 
@@ -222,6 +311,13 @@ const GRADLE_E2E_ARGS = [
   "--no-daemon",
 ];
 
+/**
+ * La durée maximale de la build Gradle. Celles qui ont réussi en CI, à froid et émulateur démarré,
+ * ont mis de 8 min 37 s à 10 min 24 s ; la plus longue, en échec, 14 min 42 s. Au-delà de 20 min,
+ * la build ne finira pas, et il reste au job de 45 min le temps de le dire.
+ */
+const GRADLE_TIMEOUT_MINUTES = 20;
+
 async function buildE2eAndroid(): Promise<void> {
   const env = {
     ...process.env,
@@ -244,7 +340,7 @@ async function buildE2eAndroid(): Promise<void> {
   await run(
     "./gradlew",
     ["assembleRelease", "-PreactNativeArchitectures=x86_64", "--console=plain", ...GRADLE_E2E_ARGS],
-    { cwd: ANDROID_DIR, env },
+    { cwd: ANDROID_DIR, env, timeoutMinutes: GRADLE_TIMEOUT_MINUTES },
   );
   copyFileSync(join(ANDROID_DIR, "app/build/outputs/apk/release/app-release.apk"), APK);
   writeFileSync(BUILD_STAMP, DEVICE_API_URL);
