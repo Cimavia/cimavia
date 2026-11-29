@@ -1510,6 +1510,10 @@
       "subtitle": "Les retours de tes athlètes, du plus récent au plus ancien.",
       "toProcessCount": "{{count}} à traiter",
       "pick": "Sélectionne un débrief pour le lire.",
+      "gone": {
+        "title": "Ce débrief n'est plus disponible",
+        "description": "Il a été supprimé, ou tu n'y as plus accès."
+      },
       "filter": {
         "todo": "À traiter",
         "unread": "Non lus",

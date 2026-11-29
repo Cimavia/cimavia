@@ -21,6 +21,7 @@ import { useNextInboxPage } from "@/feature/feedback/hook/useNextInboxPage";
 import { AppShell } from "@/feature/shell";
 import { CmvEmptyState, CmvErrorState } from "@/shared/component";
 import { useDebouncedValue } from "@/shared/hook/useDebouncedValue";
+import { ApiError } from "@/shared/lib/api";
 
 // `getRouteApi` plutôt qu'un import de `Route` : l'écran est importé PAR la route, l'inverse
 // fermerait le cycle. Le typage des search params est conservé.
@@ -68,7 +69,6 @@ export function FeedbacksScreen() {
  * parce que le volet se résout par son id, et non dans la page chargée.
  */
 function FeedbackInbox() {
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const markRead = useMarkFeedbackRead();
   const [segment, setSegment] = useState<FeedbackInboxSegment>(FeedbackInboxSegment.TO_PROCESS);
@@ -93,6 +93,9 @@ function FeedbackInbox() {
   const bySession = useSessionFeedback(openedId == null ? (openedSessionId ?? null) : null);
   const resolvedId = openedId ?? bySession.data?.id ?? null;
   const detail = useFeedback(resolvedId);
+  // La lecture qui résout le lien, et donc celle dont la panne se dit : la séance tant que l'id du
+  // débrief manque, le débrief ensuite. Sans lien, la séance est inactive et ne tombe jamais.
+  const resolving = resolvedId == null ? bySession : detail;
   // La ligne de la boîte, sondée, l'emporte quand l'athlète a écrit depuis — et remplace la lecture
   // par l'id tant qu'elle manque, en route ou en panne (`openedFeedback`).
   const opened = openedFeedback(
@@ -141,18 +144,7 @@ function FeedbackInbox() {
 
         {opened == null ? (
           <div className="flex flex-1 items-center justify-center p-cmv-lg">
-            {/* Un lien vers un débrief que rien ne remplace : la panne se dit, et se rejoue — « choisis
-                un débrief » laisserait croire que le lien ne menait nulle part. */}
-            {resolvedId != null && detail.isError ? (
-              <CmvErrorState
-                title={t("common.errorTitle")}
-                description={t("common.errorDescription")}
-                retryLabel={t("common.retry")}
-                onRetry={() => detail.refetch()}
-              />
-            ) : (
-              <CmvEmptyState title={t("feedback.inbox.pick")} />
-            )}
+            <LinkState resolving={resolving} />
           </div>
         ) : (
           // `key` sur le débrief : changer de ligne remonte un volet neuf plutôt que de recycler
@@ -169,5 +161,34 @@ function FeedbackInbox() {
         <AthleteSheetPanel athlete={sheet} onClose={() => setSheetAthleteId(null)} />
       )}
     </>
+  );
+}
+
+/**
+ * Le volet sans débrief à montrer. Un lien que rien ne remplace dit sa panne, et se rejoue —
+ * « choisis un débrief » laisserait croire que le lien ne menait nulle part. Un 404 n'est pas une
+ * panne : le débrief a disparu, ou n'est plus lisible (lien rompu, #909), et réessayer redonnerait
+ * le même 404.
+ */
+function LinkState({
+  resolving,
+}: Readonly<{ resolving: { isError: boolean; error: unknown; refetch: () => unknown } }>) {
+  const { t } = useTranslation();
+  if (!resolving.isError) return <CmvEmptyState title={t("feedback.inbox.pick")} />;
+  if (resolving.error instanceof ApiError && resolving.error.status === 404) {
+    return (
+      <CmvEmptyState
+        title={t("feedback.inbox.gone.title")}
+        description={t("feedback.inbox.gone.description")}
+      />
+    );
+  }
+  return (
+    <CmvErrorState
+      title={t("common.errorTitle")}
+      description={t("common.errorDescription")}
+      retryLabel={t("common.retry")}
+      onRetry={() => resolving.refetch()}
+    />
   );
 }

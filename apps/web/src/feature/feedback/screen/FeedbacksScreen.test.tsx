@@ -10,6 +10,7 @@ import {
   useSessionFeedback,
 } from "@/feature/feedback/hook/useFeedbacks";
 import { FeedbacksScreen } from "@/feature/feedback/screen/FeedbacksScreen";
+import { ApiError } from "@/shared/lib/api";
 import { playToTheEnd, stubPlayback } from "../../../../test/media";
 import { renderInRoute } from "../../../../test/render";
 
@@ -118,7 +119,7 @@ function mockList(state: Record<string, unknown>): void {
  */
 const byId: Record<string, CoachFeedbackSummaryDto> = {};
 const detailRefetch = vi.fn();
-const detailState = { fails: false };
+const detailState: { fails: boolean; error?: unknown } = { fails: false };
 
 // Le détail d'une séance : rien ne part pour `null`, comme le vrai hook.
 const SESSION_DETAIL = {
@@ -144,11 +145,13 @@ beforeEach(() => {
   >);
   for (const id of Object.keys(byId)) delete byId[id];
   detailState.fails = false;
+  detailState.error = undefined;
   vi.mocked(useFeedback).mockImplementation(
     (id) =>
       ({
         data: id == null || detailState.fails ? undefined : byId[id],
         isError: id != null && detailState.fails,
+        error: id != null && detailState.fails ? (detailState.error ?? new Error("boom")) : null,
         refetch: detailRefetch,
       }) as unknown as ReturnType<typeof useFeedback>,
   );
@@ -286,6 +289,45 @@ describe("FeedbacksScreen", () => {
     expect(queryByText("feedback.inbox.pick")).toBeNull();
     fireEvent.click(getByRole("button", { name: "common.retry" }));
     expect(detailRefetch).toHaveBeenCalled();
+  });
+
+  // Supprimé, ou plus lisible (lien rompu) : réessayer redonnerait le même 404.
+  it("dit qu'un débrief introuvable n'est plus disponible, sans offrir de réessayer", async () => {
+    detailState.fails = true;
+    detailState.error = new ApiError(404, "absent", null);
+    const { getByText, queryByRole, queryByText } = await open("f-9");
+
+    expect(getByText("feedback.inbox.gone.title")).toBeTruthy();
+    expect(queryByText("feedback.inbox.pick")).toBeNull();
+    expect(queryByRole("button", { name: "common.retry" })).toBeNull();
+  });
+
+  /**
+   * Par la séance, l'id du débrief vient de son détail : si CETTE lecture tombe, le lien ne mène
+   * pas à « choisis un débrief » — la panne se dit, et relit la séance.
+   */
+  it("dit la panne d'un lien de séance, et relit la séance au réessai", async () => {
+    const sessionRefetch = vi.fn();
+    vi.mocked(useSessionFeedback).mockImplementation(
+      (sessionId) =>
+        (sessionId == null
+          ? { data: undefined }
+          : {
+              data: undefined,
+              isError: true,
+              error: new ApiError(500, "boom", null),
+              refetch: sessionRefetch,
+            }) as unknown as ReturnType<typeof useSessionFeedback>,
+    );
+    const { getByRole, queryByText } = await renderInRoute(<FeedbacksScreen />, {
+      path: "/feedbacks",
+      links: ["/", "/messages", "/library", "/plans", "/invoices", "/reminders", "/account"],
+      search: { session: "s-1" },
+    });
+
+    expect(queryByText("feedback.inbox.pick")).toBeNull();
+    fireEvent.click(getByRole("button", { name: "common.retry" }));
+    expect(sessionRefetch).toHaveBeenCalled();
   });
 
   // La puce « à propos de… » désigne la séance : son détail donne l'id du débrief.
