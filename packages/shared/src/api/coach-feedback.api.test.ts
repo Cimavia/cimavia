@@ -33,11 +33,11 @@ describe("createCoachFeedbackApi", () => {
     const { api, calls } = spyClient();
     const feedbacks = createCoachFeedbackApi(api);
 
-    await feedbacks.list();
+    await feedbacks.counts();
     await feedbacks.getBySession("ss_1");
 
     expect(calls).toEqual([
-      { method: "GET", path: "/feedbacks", body: undefined },
+      { method: "GET", path: "/feedbacks/counts", body: undefined },
       { method: "GET", path: "/scheduled-sessions/ss_1/feedback", body: undefined },
     ]);
   });
@@ -105,7 +105,6 @@ describe("coachFeedbackKeys", () => {
   });
 
   it("préfixe ses entrées par sa propre racine", () => {
-    expect(coachFeedbackKeys.list()[0]).toBe(coachFeedbackKeys.all[0]);
     expect(coachFeedbackKeys.bySession("ss_1")[0]).toBe(coachFeedbackKeys.all[0]);
     expect(coachFeedbackKeys.bySession("ss_1")).not.toEqual(coachFeedbackKeys.bySession("ss_2"));
   });

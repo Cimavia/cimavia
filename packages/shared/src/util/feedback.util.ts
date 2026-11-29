@@ -6,30 +6,6 @@ import {
 } from "../dto/feedback.schema";
 
 /**
- * Ce dont dépend « ce débrief est-il à relire ? », et rien de plus — même forme structurelle
- * qu'`InvoiceTiming` et `ReminderTiming` : la fonction accepte donc aussi bien un
- * `CoachFeedbackSummaryDto` complet qu'une ligne réduite.
- */
-export type FeedbackReadState = { coachReadAt: string | null };
-
-/**
- * Les débriefs que le Coach courant n'a pas encore ouverts — et ceux que l'athlète a COMPLÉTÉS
- * depuis : l'API repasse alors `coachReadAt` à `null`, ce qui les remet dans la pile. Sur un cycle
- * partagé, la lecture d'un autre Coach n'y change rien (#610). « Non lu » veut donc
- * dire « quelque chose reste à lire », pas « jamais ouvert ».
- *
- * `null` en entrée → `null` en sortie : tant que la liste n'est pas là (chargement, panne), le
- * rendu affiche « — » et non un `0` qui laisserait croire qu'il n'y a rien à relire (règle
- * nullable).
- */
-export function countUnreadFeedbacks(
-  feedbacks: readonly FeedbackReadState[] | null | undefined,
-): number | null {
-  if (feedbacks == null) return null;
-  return feedbacks.filter((feedback) => feedback.coachReadAt == null).length;
-}
-
-/**
  * La boîte telle que le cache client la tient depuis #201 : les pages chargées, la plus RÉCENTE
  * d'abord, puis chaque page plus ancienne à mesure qu'on descend. Forme des requêtes infinies de
  * TanStack, redite ici comme `MessagePages` : `@cmv/shared` n'en dépend pas.

@@ -94,22 +94,30 @@ export type OlderPageResult = {
 };
 
 /**
- * Ce qu'est devenue la page d'avant demandée quand le fil avait `firstIdBefore` en tête :
+ * Le bout de la liste où la page demandée s'ajoute : en TÊTE pour la remontée du fil (les messages
+ * d'avant), en QUEUE pour la descente de la boîte des débriefs (#201).
+ */
+export type PageEnd = "first" | "last";
+
+/**
+ * Ce qu'est devenue la page demandée quand la liste avait `edgeIdBefore` au bout où elle
+ * s'ajoute (`end`, la tête par défaut — le fil) :
  * - `failed` : elle a échoué ;
- * - `loaded` : la tête a changé, ou le fil est entier ;
+ * - `loaded` : ce bout a changé, ou la liste est entière ;
  * - `interrupted` : ni l'un ni l'autre. Une relecture lancée pendant qu'elle était en route
  *   (l'invalidation d'un envoi, `refetchQueries`) l'a annulée sans erreur, et rien d'autre ne la
  *   relancera — le repère est resté à l'écran, la liste a déjà dit qu'elle était au bout.
  *
  * `isFetchNextPageError` et non `isError` : un sondage raté plus tôt laisse la requête en erreur,
- * ce qui ne dit rien de la page d'avant.
+ * ce qui ne dit rien de la page demandée.
  */
 export function olderPageOutcome(
-  firstIdBefore: string | null,
+  edgeIdBefore: string | null,
   result: OlderPageResult,
+  end: PageEnd = "first",
 ): "loaded" | "failed" | "interrupted" {
   if (result.isFetchNextPageError) return "failed";
-  const firstId = result.data?.[0]?.id ?? null;
-  if (!result.hasNextPage || firstId !== firstIdBefore) return "loaded";
+  const edge = end === "first" ? result.data?.[0] : result.data?.at(-1);
+  if (!result.hasNextPage || (edge?.id ?? null) !== edgeIdBefore) return "loaded";
   return "interrupted";
 }

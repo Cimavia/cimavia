@@ -1,16 +1,19 @@
-import type { CoachFeedbackSummaryDto } from "@cmv/shared";
+import { type CoachFeedbackSummaryDto, coachFeedbackKeys, FeedbackInboxSegment } from "@cmv/shared";
 import { waitFor } from "@testing-library/react";
 import { router } from "expo-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { coachFeedbackApi } from "@/feature/feedback/api";
 import { CoachFeedbacksScreen } from "@/feature/feedback/screen/CoachFeedbacksScreen";
 import { ApiError } from "@/shared/lib/api";
 import { press, pressButton, renderRn } from "@/test/render";
 
-// Seul l'appel est remplacé : le hook de liste et sa clé de cache restent les VRAIS.
+// Seuls les appels sont remplacés : les hooks de la boîte et leurs clés de cache restent les VRAIS.
 vi.mock("@/feature/feedback/api", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/feature/feedback/api")>();
-  return { ...original, coachFeedbackApi: { ...original.coachFeedbackApi, list: vi.fn() } };
+  return {
+    ...original,
+    coachFeedbackApi: { ...original.coachFeedbackApi, page: vi.fn(), counts: vi.fn() },
+  };
 });
 vi.mock("@/shared/lib/auth", () => ({
   authClient: { useSession: () => ({ data: { user: { id: "coach-1" } } }) },
@@ -18,7 +21,11 @@ vi.mock("@/shared/lib/auth", () => ({
 // Le bandeau hors-ligne écoute l'état réseau : hors sujet ici.
 vi.mock("@/shared/component/OfflineBanner", () => ({ OfflineBanner: () => null }));
 
-const list = vi.mocked(coachFeedbackApi.list);
+const page = vi.mocked(coachFeedbackApi.page);
+const counts = vi.mocked(coachFeedbackApi.counts);
+
+/** Une boîte d'une seule page : `nextCursor` nul, rien à descendre. */
+const served = (...items: CoachFeedbackSummaryDto[]) => ({ items, nextCursor: null });
 
 const summary = (over: Partial<CoachFeedbackSummaryDto>): CoachFeedbackSummaryDto =>
   ({
@@ -37,83 +44,139 @@ const summary = (over: Partial<CoachFeedbackSummaryDto>): CoachFeedbackSummaryDt
     ...over,
   }) as CoachFeedbackSummaryDto;
 
+/** La pastille d'un segment, par sa clé — `CmvToggleChip` est un bouton radio. */
+function chip(container: HTMLElement, labelKey: string): HTMLElement {
+  const found = [...container.querySelectorAll('[role="radio"]')].find(
+    (element) => element.textContent === labelKey,
+  );
+  if (found == null) throw new Error(`pastille absente : ${labelKey}`);
+  return found as HTMLElement;
+}
+
+beforeEach(() => {
+  page.mockReset();
+  counts.mockReset();
+  counts.mockResolvedValue({ toProcess: 1, unread: 1, byAthlete: [] });
+});
+
 describe("CoachFeedbacksScreen — les états", () => {
   it("n'annonce aucune absence pendant le chargement", () => {
-    list.mockReturnValue(new Promise(() => undefined));
+    page.mockReturnValue(new Promise(() => undefined));
     const { container, queryByText } = renderRn(<CoachFeedbacksScreen />);
 
     expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
-    expect(queryByText("feedback.coach.empty.title")).toBeNull();
+    expect(queryByText("feedback.coach.allDone.title")).toBeNull();
   });
 
   /** Écran testé en panne 500, jamais en 401 : la session expirée a son propre chemin (#439). */
   it("offre de réessayer après une panne, sans se dire vide", async () => {
-    list.mockRejectedValueOnce(new ApiError(500, "boom", null));
+    page.mockRejectedValueOnce(new ApiError(500, "boom", null));
     const { container, findByText, queryByText } = renderRn(<CoachFeedbacksScreen />);
 
     await findByText("common.retry");
-    expect(queryByText("feedback.coach.empty.title")).toBeNull();
+    expect(queryByText("feedback.coach.allDone.title")).toBeNull();
 
-    list.mockResolvedValue([summary({})]);
+    page.mockResolvedValue(served(summary({})));
     pressButton(container, "common.retry");
     expect(await findByText("Léa Moreau")).toBeTruthy();
   });
 
-  it("dit qu'aucun débrief n'est encore arrivé", async () => {
-    list.mockResolvedValue([]);
-    const { findByText } = renderRn(<CoachFeedbacksScreen />);
+  /**
+   * Chaque segment vide dit ce qu'il trie. « Aucun débrief » sur « À traiter » ferait croire au
+   * coach qu'il n'a rien reçu, quand il a seulement tout traité (#202).
+   */
+  it.each([
+    ["feedback.coach.filter.todo", "feedback.coach.allDone.title"],
+    ["feedback.coach.filter.unread", "feedback.coach.allRead.title"],
+    ["feedback.coach.filter.all", "feedback.coach.empty.title"],
+  ])("sous %s, dit son vide par sa propre phrase", async (labelKey, title) => {
+    page.mockResolvedValue(served());
+    const { container, findByText, queryAllByText } = renderRn(<CoachFeedbacksScreen />);
+    await findByText("feedback.coach.allDone.title");
 
-    expect(await findByText("feedback.coach.empty.title")).toBeTruthy();
+    press(chip(container, labelKey));
+
+    expect(await findByText(title)).toBeTruthy();
+    expect(queryAllByText(/\.(allDone|allRead|empty)\.title$/)).toHaveLength(1);
   });
 
-  it("se rafraîchit quand on tire la liste", async () => {
-    list.mockResolvedValue([]);
+  it("se rafraîchit quand on tire la liste, comptes compris", async () => {
+    page.mockResolvedValue(served());
     const { container, findByText } = renderRn(<CoachFeedbacksScreen />);
-    await findByText("feedback.coach.empty.title");
+    await findByText("feedback.coach.allDone.title");
 
     press(container.querySelector("[data-refresh]") as HTMLElement);
 
-    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(page).toHaveBeenCalledTimes(2));
+    expect(counts).toHaveBeenCalledTimes(2);
   });
 });
 
-describe("CoachFeedbacksScreen — les deux groupes", () => {
-  /** Ce qui reste à faire se voit sans geste ; l'ancien reste consultable, sous son intertitre. */
-  it("met les débriefs à relire avant ceux déjà lus", async () => {
-    list.mockResolvedValue([
-      summary({ id: "f-lu", athleteName: "Déjà lu", coachReadAt: "2026-10-16T21:00:00.000Z" }),
-      summary({ id: "f-neuf", athleteName: "À relire" }),
-    ]);
-    const { findByText, container } = renderRn(<CoachFeedbacksScreen />);
-    await findByText("À relire");
+describe("CoachFeedbacksScreen — les segments (#202)", () => {
+  // La file que le coach vient vider : non lu, ou sans réponse d'aucun Coach.
+  it("ouvre sur « À traiter », demandé à l'API sans recherche", async () => {
+    page.mockResolvedValue(served(summary({})));
+    const { container, findByText } = renderRn(<CoachFeedbacksScreen />);
+    await findByText("Léa Moreau");
 
-    const text = container.textContent ?? "";
-    expect(text.indexOf("À relire")).toBeLessThan(text.indexOf("feedback.coach.alreadyRead"));
-    expect(text.indexOf("feedback.coach.alreadyRead")).toBeLessThan(text.indexOf("Déjà lu"));
+    expect(page).toHaveBeenCalledWith({ segment: FeedbackInboxSegment.TODO, q: "" }, null);
+    expect(chip(container, "feedback.coach.filter.todo").getAttribute("aria-checked")).toBe("true");
   });
 
-  it("ne pose pas l'intertitre « déjà lus » quand tout reste à relire", async () => {
-    list.mockResolvedValue([summary({})]);
+  // Le tri est fait par l'API : la ligne lue, mais sans réponse, reste dans la page servie.
+  it("demande la boîte du segment choisi, et la rend telle quelle", async () => {
+    page.mockResolvedValue(served(summary({})));
+    const { container, findByText } = renderRn(<CoachFeedbacksScreen />);
+    await findByText("Léa Moreau");
+    page.mockResolvedValue(
+      served(summary({ id: "f-lu", athleteName: "Déjà lu", coachReadAt: "2026-10-16T21:00:00Z" })),
+    );
+
+    press(chip(container, "feedback.coach.filter.all"));
+
+    expect(await findByText("Déjà lu")).toBeTruthy();
+    expect(page).toHaveBeenLastCalledWith({ segment: FeedbackInboxSegment.ALL, q: "" }, null);
+    expect(chip(container, "feedback.coach.filter.all").getAttribute("aria-checked")).toBe("true");
+  });
+
+  // Compté par l'API sur toute la boîte : la page chargée n'en est qu'une partie.
+  it("dit ce qui reste à traiter", async () => {
+    page.mockResolvedValue(served(summary({})));
+    const { findByText } = renderRn(<CoachFeedbacksScreen />);
+
+    expect(await findByText("feedback.coach.toProcessCount")).toBeTruthy();
+  });
+
+  // « 0 à traiter » sur une panne des comptes serait un mensonge.
+  it("ne dit rien du reste à traiter tant que le compte est inconnu", async () => {
+    counts.mockRejectedValue(new ApiError(500, "boom", null));
+    page.mockResolvedValue(served(summary({})));
     const { findByText, queryByText } = renderRn(<CoachFeedbacksScreen />);
     await findByText("Léa Moreau");
 
-    expect(queryByText("feedback.coach.alreadyRead")).toBeNull();
+    await waitFor(() => expect(counts).toHaveBeenCalled());
+    expect(queryByText("feedback.coach.toProcessCount")).toBeNull();
   });
 });
 
 describe("CoachFeedbacksScreen — une ligne", () => {
-  it("mène au détail de la séance débriefée", async () => {
-    list.mockResolvedValue([summary({})]);
-    const { findByText } = renderRn(<CoachFeedbacksScreen />);
+  // Le détail lit son résumé par l'id (#201) : la ligne le lui pose d'avance, il s'ouvre nommé.
+  it("mène au détail de la séance débriefée, son résumé d'avance", async () => {
+    const row = summary({});
+    page.mockResolvedValue(served(row));
+    const { findByText, queryClient } = renderRn(<CoachFeedbacksScreen />);
+    // `gcTime: 0` jetterait aussitôt une donnée que personne n'observe : on lit l'écriture.
+    const write = vi.spyOn(queryClient, "setQueryData");
 
     press(await findByText("Léa Moreau"));
 
+    expect(write).toHaveBeenCalledWith(coachFeedbackKeys.detail("f-1"), row);
     expect(router.push).toHaveBeenCalledWith("/feedbacks/s-1");
   });
 
   /** Un débrief peut n'être que des médias : on le dit, plutôt qu'une ligne vide. */
   it("dit qu'un débrief sans texte n'a que des médias, et combien", async () => {
-    list.mockResolvedValue([summary({ content: null, mediaCount: 2 })]);
+    page.mockResolvedValue(served(summary({ content: null, mediaCount: 2 })));
     const { findByText, getByText } = renderRn(<CoachFeedbacksScreen />);
 
     expect(await findByText("feedback.coach.mediaOnly")).toBeTruthy();
@@ -121,7 +184,7 @@ describe("CoachFeedbacksScreen — une ligne", () => {
   });
 
   it("tait le compte des médias quand il n'y en a pas", async () => {
-    list.mockResolvedValue([summary({})]);
+    page.mockResolvedValue(served(summary({})));
     const { findByText, queryByText } = renderRn(<CoachFeedbacksScreen />);
     await findByText("Bien tenu");
 
@@ -129,7 +192,7 @@ describe("CoachFeedbacksScreen — une ligne", () => {
   });
 
   it("ne pose aucun badge « répondu » tant que personne n'a répondu", async () => {
-    list.mockResolvedValue([summary({})]);
+    page.mockResolvedValue(served(summary({})));
     const { findByText, queryByText } = renderRn(<CoachFeedbacksScreen />);
     await findByText("Léa Moreau");
 
@@ -140,7 +203,7 @@ describe("CoachFeedbacksScreen — une ligne", () => {
   // Sa propre réponse dit « Répondu », sans nom : on ne nomme que ce qui n'est pas à soi.
   it("marque « répondu » le débrief auquel il a répondu", async () => {
     const mine = { at: "2026-10-17T08:00:00Z", coachId: "coach-1", coachName: "Moi" };
-    list.mockResolvedValue([summary({ firstReply: mine })]);
+    page.mockResolvedValue(served(summary({ firstReply: mine })));
     const { findByText } = renderRn(<CoachFeedbacksScreen />);
 
     expect(await findByText("feedback.coach.replied")).toBeTruthy();
@@ -149,7 +212,7 @@ describe("CoachFeedbacksScreen — une ligne", () => {
   // C et M suivent le même athlète (#610) : la réponse de l'autre Coach se nomme.
   it("nomme l'autre Coach quand c'est lui qui a répondu", async () => {
     const byM = { at: "2026-10-17T08:00:00Z", coachId: "coach-m", coachName: "Marc" };
-    list.mockResolvedValue([summary({ firstReply: byM })]);
+    page.mockResolvedValue(served(summary({ firstReply: byM })));
     const { findByText } = renderRn(<CoachFeedbacksScreen />);
 
     expect(await findByText("feedback.coach.repliedBy")).toBeTruthy();
@@ -157,7 +220,7 @@ describe("CoachFeedbacksScreen — une ligne", () => {
 
   /** Le coach qui s'entraîne lui-même se reconnaît dans la liste (#14). */
   it("signale son propre débrief", async () => {
-    list.mockResolvedValue([summary({ athleteId: "coach-1" })]);
+    page.mockResolvedValue(served(summary({ athleteId: "coach-1" })));
     const { findByText } = renderRn(<CoachFeedbacksScreen />);
 
     expect(await findByText("athlete.self")).toBeTruthy();

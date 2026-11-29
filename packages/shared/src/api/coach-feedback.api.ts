@@ -27,7 +27,6 @@ import type { ApiClient } from "./client";
  */
 export const coachFeedbackKeys = {
   all: ["feedbacks"] as const,
-  list: () => ["feedbacks", "list"] as const,
   /**
    * La boîte paginée (#201), une requête infinie par segment et par recherche : changer de segment
    * ne mélange pas ses pages à celles de l'autre. Le terme est coupé comme l'API le coupe — « léa »
@@ -43,8 +42,6 @@ export const coachFeedbackKeys = {
 };
 
 export type CoachFeedbackApi = {
-  /** Tous les débriefs reçus, du plus récemment touché au plus ancien (ordre imposé par l'API). */
-  list: () => Promise<CoachFeedbackSummaryDto[]>;
   /**
    * Une page de la boîte (#201) : la plus récente sans `before`, sinon celle qui suit ce curseur,
    * filtrée par l'API — jamais sur la page chargée.
@@ -62,7 +59,6 @@ export type CoachFeedbackApi = {
 
 export function createCoachFeedbackApi(api: ApiClient): CoachFeedbackApi {
   return {
-    list: () => api.get<CoachFeedbackSummaryDto[]>("/feedbacks"),
     page: (filter, before) =>
       api.get<CoachFeedbackPageDto>(`/feedbacks${inboxQuery(filter, before)}`),
     get: (feedbackId) => api.get<CoachFeedbackSummaryDto>(`/feedbacks/${feedbackId}`),

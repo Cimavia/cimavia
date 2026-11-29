@@ -211,6 +211,19 @@ describe("olderPageOutcome", () => {
     ).toBe("loaded");
   });
 
+  /**
+   * La boîte des débriefs descend (#201) : la page s'ajoute en QUEUE. Lue en tête, chaque page
+   * arrivée passerait pour interrompue — et se redemanderait.
+   */
+  it("lit le bout où la page s'ajoute, en queue pour la boîte", () => {
+    const loaded = { data: thread("f3", "f1"), hasNextPage: true, isFetchNextPageError: false };
+    expect(olderPageOutcome("f2", { ...loaded, data: thread("f3", "f2") }, "last")).toBe(
+      "interrupted",
+    );
+    expect(olderPageOutcome("f2", loaded, "last")).toBe("loaded");
+    expect(olderPageOutcome("f3", loaded, "last")).toBe("loaded");
+  });
+
   // Une relecture lancée pendant qu'elle était en route l'a annulée, sans erreur.
   it("dit la page interrompue quand rien n'a changé", () => {
     expect(

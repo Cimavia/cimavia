@@ -1,27 +1,59 @@
-import type {
-  CoachFeedbackCountsDto,
-  CoachFeedbackSummaryDto,
-  SessionFeedbackDto,
+import {
+  type CoachFeedbackCountsDto,
+  type CoachFeedbackSummaryDto,
+  type FeedbackInboxSegment,
+  inboxOfPages,
+  type SessionFeedbackDto,
 } from "@cmv/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { coachFeedbackApi, coachFeedbackKeys } from "@/feature/feedback/api";
 import { keepFeedbackUrls } from "@/shared/lib/signed-url";
 
 /**
- * Les débriefs reçus par le coach. Le tableau de bord n'en tire qu'un COMPTEUR — d'où l'absence de
- * sondage : sur mobile, le rafraîchissement vient du retour au premier plan (`focusManager`, p4-6)
- * et du tirer-pour-rafraîchir, pas d'un intervalle qui viderait la batterie.
+ * La boîte des débriefs du coach, par pages (#201) : la plus récemment touchée d'abord, les
+ * suivantes à la demande (`onEndReached`). `data` est la boîte à plat, chaque débrief une fois
+ * (`inboxOfPages`). Le segment fait partie de la clé : chacun est sa propre boîte, servie par l'API,
+ * et `keepPreviousData` garde la liste à l'écran le temps que la suivante arrive.
+ *
+ * Pas de recherche sur mobile : le coach y vide sa file, il ne cherche pas quelqu'un — c'est le
+ * geste du poste de travail. Pas de sondage non plus : le rafraîchissement vient du retour au
+ * premier plan (`focusManager`) et du tirer-pour-rafraîchir, pas d'un intervalle qui viderait la
+ * batterie.
  */
-export function useCoachFeedbacks() {
-  return useQuery<CoachFeedbackSummaryDto[]>({
-    queryKey: coachFeedbackKeys.list(),
-    queryFn: coachFeedbackApi.list,
+export function useCoachFeedbackInbox(segment: FeedbackInboxSegment) {
+  const filter = { segment, q: "" };
+  return useInfiniteQuery({
+    queryKey: coachFeedbackKeys.inbox(filter),
+    queryFn: ({ pageParam }) => coachFeedbackApi.page(filter, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    select: inboxOfPages,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * UN débrief par son id (#201) : le résumé que le détail affiche — nom de l'athlète, état lu. La
+ * boîte est paginée, celui qu'une notification désigne n'y est pas forcément chargé. `null` →
+ * rien ne part, le temps que le détail donne l'id.
+ */
+export function useCoachFeedback(feedbackId: string | null) {
+  return useQuery<CoachFeedbackSummaryDto>({
+    queryKey: coachFeedbackKeys.detail(feedbackId ?? ""),
+    queryFn: () => coachFeedbackApi.get(feedbackId as string),
+    enabled: feedbackId != null,
   });
 }
 
 /**
  * Les comptes de la boîte (#201), pour la tuile et les lignes du tableau de bord : la boîte est
- * paginée, la liste chargée ne les donne plus. Pas de sondage, pour la raison de `useCoachFeedbacks`.
+ * paginée, la page chargée ne les donne plus. Pas de sondage, pour la raison de la boîte.
  */
 export function useCoachFeedbackCounts() {
   return useQuery<CoachFeedbackCountsDto>({
@@ -46,8 +78,8 @@ export function useCoachFeedbackDetail(sessionId: string) {
 /**
  * Pose `coachReadAt`. Idempotent côté API — rouvrir ne redate pas la lecture.
  *
- * Invalide la racine entière : la liste des débriefs ET la tuile « Débriefs à relire » du tableau
- * de bord en dépendent, et elles doivent tomber ensemble.
+ * Invalide la racine entière : la boîte, ses comptes, le résumé du détail ET la tuile « Débriefs à
+ * relire » du tableau de bord en dépendent, et ils doivent tomber ensemble.
  */
 export function useMarkFeedbackRead() {
   const queryClient = useQueryClient();

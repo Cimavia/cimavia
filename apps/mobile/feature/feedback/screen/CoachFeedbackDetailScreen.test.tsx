@@ -10,8 +10,8 @@ import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAthletes } from "@/feature/athlete/hook/useAthletes";
 import {
+  useCoachFeedback,
   useCoachFeedbackDetail,
-  useCoachFeedbacks,
   useMarkFeedbackRead,
 } from "@/feature/feedback/hook/useCoachFeedbacks";
 import { useFeedbackReply } from "@/feature/feedback/hook/useFeedbackReply";
@@ -27,8 +27,8 @@ import { press, pressButton, renderRn } from "@/test/render";
  */
 vi.mock("expo-router", () => ({ useLocalSearchParams: () => ({ sessionId: "s-1" }) }));
 vi.mock("@/feature/feedback/hook/useCoachFeedbacks", () => ({
+  useCoachFeedback: vi.fn(),
   useCoachFeedbackDetail: vi.fn(),
-  useCoachFeedbacks: vi.fn(),
   useMarkFeedbackRead: vi.fn(),
 }));
 vi.mock("@/feature/feedback/hook/useFeedbackReply", () => ({ useFeedbackReply: vi.fn() }));
@@ -93,6 +93,7 @@ vi.mock("@/shared/component", async (importOriginal) => {
 });
 
 const markRead = vi.fn();
+const summaryRefetch = vi.fn();
 const clearAudioError = vi.fn();
 const sendText = vi.fn().mockResolvedValue(undefined);
 
@@ -153,6 +154,15 @@ function mockDetail(state: Record<string, unknown>): void {
   } as unknown as ReturnType<typeof useCoachFeedbackDetail>);
 }
 
+/** Le résumé lu par l'id du débrief (#201) ; `undefined` tant qu'il n'est pas arrivé. */
+function mockSummary(data: CoachFeedbackSummaryDto | undefined, isError = false): void {
+  vi.mocked(useCoachFeedback).mockReturnValue({
+    data,
+    isError,
+    refetch: summaryRefetch,
+  } as unknown as ReturnType<typeof useCoachFeedback>);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   session.current = { user: { id: "coach-1" } };
@@ -162,9 +172,7 @@ beforeEach(() => {
     data: { id: "c-1" },
     isError: false,
   } as unknown as ReturnType<typeof useConversationWith>);
-  vi.mocked(useCoachFeedbacks).mockReturnValue({ data: [SUMMARY] } as unknown as ReturnType<
-    typeof useCoachFeedbacks
-  >);
+  mockSummary(SUMMARY);
   vi.mocked(useMarkFeedbackRead).mockReturnValue({ mutate: markRead } as unknown as ReturnType<
     typeof useMarkFeedbackRead
   >);
@@ -198,9 +206,7 @@ describe("CoachFeedbackDetailScreen", () => {
   });
 
   it("ne le remarque pas lu s'il l'est déjà", () => {
-    vi.mocked(useCoachFeedbacks).mockReturnValue({
-      data: [{ ...SUMMARY, coachReadAt: "2026-10-16T20:00:00.000Z" }],
-    } as unknown as ReturnType<typeof useCoachFeedbacks>);
+    mockSummary({ ...SUMMARY, coachReadAt: "2026-10-16T20:00:00.000Z" });
 
     renderRn(<CoachFeedbackDetailScreen />);
     expect(markRead).not.toHaveBeenCalled();
@@ -398,25 +404,47 @@ describe("CoachFeedbackDetailScreen — ce qui manque", () => {
     expect(queryByText("common.retry")).toBeNull();
   });
 
-  /** Arrivé par une notification, la liste n'est pas en cache : « — », et rien à marquer lu. */
+  /** Le résumé n'est pas encore arrivé : « — », et rien à marquer lu. */
   it("marque l'absence de l'athlète et de la séance tant que le résumé manque", () => {
-    vi.mocked(useCoachFeedbacks).mockReturnValue({ data: undefined } as unknown as ReturnType<
-      typeof useCoachFeedbacks
-    >);
+    mockSummary(undefined);
     const { getAllByText } = renderRn(<CoachFeedbackDetailScreen />);
 
     expect(getAllByText("—")).toHaveLength(2);
     expect(markRead).not.toHaveBeenCalled();
   });
 
-  it("ne marque rien lu quand le résumé ne porte pas cette séance", () => {
-    vi.mocked(useCoachFeedbacks).mockReturnValue({
-      data: [{ ...SUMMARY, scheduledSessionId: "autre" }],
-    } as unknown as ReturnType<typeof useCoachFeedbacks>);
+  /**
+   * Sans résumé, le débrief n'a ni nom ni marquage lu : il resterait « à relire » sous un « — ».
+   * La panne se dit, et « Réessayer » relit les deux.
+   */
+  it("dit la panne quand le résumé n'a pas pu être lu, et relit les deux au réessai", () => {
+    const detailRefetch = vi.fn();
+    mockDetail({ refetch: detailRefetch });
+    mockSummary(undefined, true);
+    const { container, queryByText } = renderRn(<CoachFeedbackDetailScreen />);
 
+    expect(queryByText("Bien tenu sur les deux premières voies")).toBeNull();
+    pressButton(container, "common.retry");
+    expect(detailRefetch).toHaveBeenCalled();
+    expect(summaryRefetch).toHaveBeenCalled();
+  });
+
+  // Une relecture ratée garde le résumé déjà là : rien à démonter sous la réponse en cours.
+  it("garde le débrief quand seule une relecture du résumé échoue", () => {
+    mockSummary(SUMMARY, true);
+    const { queryByText } = renderRn(<CoachFeedbackDetailScreen />);
+
+    expect(queryByText("Léa Moreau")).not.toBeNull();
+  });
+
+  // La boîte est paginée : le résumé se lit par l'id que le détail donne, pas dans une liste.
+  it("lit le résumé par l'id du débrief, et rien sans débrief", () => {
     renderRn(<CoachFeedbackDetailScreen />);
+    expect(useCoachFeedback).toHaveBeenLastCalledWith("f-1");
 
-    expect(markRead).not.toHaveBeenCalled();
+    mockDetail({ data: null });
+    renderRn(<CoachFeedbackDetailScreen />);
+    expect(useCoachFeedback).toHaveBeenLastCalledWith(null);
   });
 
   it("dit qu'il n'y a que des médias quand le débrief n'est pas servi", () => {
@@ -443,9 +471,7 @@ describe("CoachFeedbackDetailScreen — ce qui manque", () => {
  */
 describe("CoachFeedbackDetailScreen — son propre débrief", () => {
   beforeEach(() => {
-    vi.mocked(useCoachFeedbacks).mockReturnValue({
-      data: [{ ...SUMMARY, athleteId: "coach-1" }],
-    } as unknown as ReturnType<typeof useCoachFeedbacks>);
+    mockSummary({ ...SUMMARY, athleteId: "coach-1" });
   });
 
   it("garde le titre de la réponse, dit pourquoi il n'y en a pas, et retire la barre", () => {
@@ -519,9 +545,7 @@ describe("CoachFeedbackDetailScreen — suivi terminé (#911)", () => {
 
   // Sans résumé, on ignore QUEL athlète : la barre offerte puis retirée emporterait la frappe.
   it("ne pose pas la barre tant que le résumé ne dit pas l'athlète", () => {
-    vi.mocked(useCoachFeedbacks).mockReturnValue({ data: undefined } as unknown as ReturnType<
-      typeof useCoachFeedbacks
-    >);
+    mockSummary(undefined);
     const { container } = renderRn(<CoachFeedbackDetailScreen />);
 
     expect(composer(container)).toBeNull();

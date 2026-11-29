@@ -10,10 +10,9 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, View } from "react-native";
 import type { OlderMessages } from "@/feature/message/hook/useOlderMessages";
-import { CmvText } from "@/shared/component";
+import { CmvPageLoadRow, CmvText } from "@/shared/component";
 import { useVoiceNoteChain } from "@/shared/hook/useVoiceNoteChain";
 import { MessageBubble, type ResolveMediaUrl } from "./MessageBubble";
-import { OlderMessagesRow } from "./OlderMessagesRow";
 
 type MessageListProps = {
   /** De quoi nommer l'auteur des bulles reçues, à plusieurs (#612). */
@@ -57,7 +56,13 @@ export function MessageList({
       // Inversée, la FIN de la liste est la tête du fil : y arriver charge la page d'avant, qui
       // s'ajoute au bout de `data` — loin du bas où la liste est ancrée, donc sans rien décaler.
       onEndReached={older.loadMore}
-      ListFooterComponent={<OlderMessagesRow older={older} />}
+      ListFooterComponent={
+        <CmvPageLoadRow
+          pages={older}
+          loadingLabel={t("messages.older.loading")}
+          errorLabel={t("messages.older.error")}
+        />
+      }
       renderItem={({ item }) => (
         <View className="gap-1">
           <MessageBubble

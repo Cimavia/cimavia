@@ -29,7 +29,11 @@ export function CmvToggleChip({ pressed, onToggle, label }: Readonly<CmvToggleCh
         pressed ? "border-cmv-border-hi bg-cmv-surface-hi" : "border-cmv-border bg-cmv-surface"
       }`}
     >
-      <CmvText className={`text-xs ${pressed ? "text-cmv-text-hi" : "text-cmv-text-mid"}`}>
+      {/* Une ligne : Android arrondit la largeur mesurée, « À traiter » passait à la ligne (#202). */}
+      <CmvText
+        numberOfLines={1}
+        className={`text-xs ${pressed ? "text-cmv-text-hi" : "text-cmv-text-mid"}`}
+      >
         {label}
       </CmvText>
     </Pressable>

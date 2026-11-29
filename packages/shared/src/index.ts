@@ -961,11 +961,9 @@ export {
 export type {
   FeedbackInboxPages,
   FeedbackMediaSlots,
-  FeedbackReadState,
   FeedbackReplyState,
 } from "./util/feedback.util";
 export {
-  countUnreadFeedbacks,
   draftAfterLoad,
   inboxOfPages,
   openedFeedback,
@@ -1385,7 +1383,7 @@ export {
   settingValues,
   structureDuration,
 } from "./util/structure-settings.util";
-export type { OlderPageResult } from "./util/thread-pages.util";
+export type { OlderPageResult, PageEnd } from "./util/thread-pages.util";
 export {
   createThreadPages,
   isOlderPageFresh,

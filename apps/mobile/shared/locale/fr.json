@@ -297,17 +297,34 @@
       "storageRejected": "Le serveur a refusé ce fichier. Réessaie ; si ça persiste, préviens ton coach."
     },
     "coach": {
-      "title": "Débriefs à relire",
-      "unreadCount": "{{count}} débrief(s) non lu(s)",
-      "alreadyRead": "Déjà lus",
+      "title": "Débriefs",
+      "toProcessCount": "{{count}} à traiter",
+      "filterLabel": "Débriefs affichés",
+      "filter": {
+        "todo": "À traiter",
+        "unread": "Non lus",
+        "all": "Tous"
+      },
       "replied": "Répondu",
       "repliedBy": "Répondu par {{name}}",
       "mediaOnly": "Débrief sans texte.",
       "mediaCount": "{{count}} média(s)",
       "media": "Médias joints",
-      "empty": {
+      "allDone": {
+        "title": "Tout est traité !",
+        "description": "Rien n'attend ta lecture ni ta réponse. Les nouveaux débriefs de tes athlètes arriveront ici."
+      },
+      "allRead": {
         "title": "Tout est lu !",
-        "description": "Les nouveaux débriefs de tes athlètes apparaîtront ici."
+        "description": "Aucun débrief en attente. Les nouveaux débriefs de tes athlètes apparaîtront ici."
+      },
+      "empty": {
+        "title": "Aucun débrief",
+        "description": "Dès qu'un athlète débriefera une séance, son retour s'affichera ici."
+      },
+      "next": {
+        "loading": "Chargement des débriefs suivants…",
+        "error": "Les débriefs suivants n'ont pas pu être chargés."
       }
     },
     "tracking": {
