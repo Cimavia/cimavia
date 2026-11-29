@@ -144,6 +144,8 @@ describe("Requêtes SQL des listes du Coach : 1 athlète puis 4 (#629)", () => {
       "/feedbacks?segment=todo": 8,
       // +2 (#201) : les mêmes athlètes, puis leurs noms — la recherche ne descend pas en SQL.
       "/feedbacks?q=qb": 9,
+      // Ses athlètes, puis « à traiter » et les non-lus par athlète, puis le plus ancien de chacun.
+      "/feedbacks/counts": 6,
       // +5 (#607) : le même droit, lu sur le cycle de chaque facture — et son propriétaire.
       // +1 (#608) : le Coach de chaque ligne.
       "/invoices": 11,

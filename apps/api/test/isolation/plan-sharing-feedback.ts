@@ -139,6 +139,15 @@ describe("Débriefs d'un cycle partagé : notifiés à chaque Coach, lus par cha
 
     expect(await queued(world.c)).toBe(false);
     expect(await queued(world.m)).toBe(true);
+
+    // Les chiffres suivent la même règle, chacun chez soi.
+    const counted = async (coach: Agent) => (await coach.get("/feedbacks/counts")).body;
+    expect((await counted(world.c)).byAthlete).not.toContainEqual(
+      expect.objectContaining({ oldestUnreadId: feedbackId }),
+    );
+    expect((await counted(world.m)).byAthlete).toContainEqual(
+      expect.objectContaining({ athleteId: world.ids.ti, oldestUnreadId: feedbackId }),
+    );
   });
 
   it("le cycle refermé, M ne le lit plus : ni boîte, ni nouvel avis", async () => {

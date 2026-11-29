@@ -505,4 +505,45 @@ describe("Boîte des débriefs : pages, segments et recherche (#201, #202)", () 
     expect(await idsOf("?segment=todo&q=tom")).toEqual([ids.tom]);
     expect(await idsOf("?segment=unread&q=lea")).toEqual([ids.lea1, ids.lea2]);
   });
+
+  /**
+   * Les chiffres servis (#201) : « à traiter » pour la boîte, les non-lus pour la tuile, et par
+   * athlète le plus ancien non-lu, que le tableau de suivi ouvre (#704). lea1 a été complété après
+   * lea2 : c'est lea2 qui attend depuis le plus longtemps.
+   */
+  it("compte à traiter, les non-lus, et le plus ancien non-lu de chaque athlète", async () => {
+    const counts = await coach.get("/feedbacks/counts");
+    expect(counts.status).toBe(200);
+    expect(counts.body.toProcess).toBe(3);
+    expect(counts.body.unread).toBe(3);
+    expect(counts.body.byAthlete).toEqual(
+      expect.arrayContaining([
+        { athleteId: expect.any(String), unread: 2, oldestUnreadId: ids.lea2 },
+        { athleteId: tomId, unread: 1, oldestUnreadId: ids.tom },
+      ]),
+    );
+
+    // Lu, lea2 quitte les non-lus — pas « à traiter », personne n'y a répondu.
+    expect((await coach.post(`/feedbacks/${ids.lea2}/read`)).status).toBe(201);
+    const after = (await coach.get("/feedbacks/counts")).body;
+    expect({ toProcess: after.toProcess, unread: after.unread }).toEqual({
+      toProcess: 3,
+      unread: 2,
+    });
+    expect(after.byAthlete).toContainEqual({
+      athleteId: expect.any(String),
+      unread: 1,
+      oldestUnreadId: ids.lea1,
+    });
+  });
+
+  it("les chiffres d'un autre coach ne voient rien de cette boîte ; l'athlète n'y a pas accès", async () => {
+    const other = await signUp("inbox-other-coach@cmv.test", Role.COACH);
+    expect((await other.get("/feedbacks/counts")).body).toEqual({
+      toProcess: 0,
+      unread: 0,
+      byAthlete: [],
+    });
+    expect((await lea.get("/feedbacks/counts")).status).toBe(403);
+  });
 });

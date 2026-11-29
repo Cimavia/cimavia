@@ -24,6 +24,13 @@ export class CoachFeedbackController {
     return this.coachFeedback.list(query);
   }
 
+  // Les chiffres de la boîte et du tableau de bord (#201). AVANT `feedbacks/:id`, qui sinon
+  // prendrait « counts » pour un id.
+  @Get("feedbacks/counts")
+  counts() {
+    return this.coachFeedback.counts();
+  }
+
   // Un débrief par son id (#201) : le volet de lecture ne le cherche plus dans la liste.
   @Get("feedbacks/:id")
   get(@Param("id") id: string) {

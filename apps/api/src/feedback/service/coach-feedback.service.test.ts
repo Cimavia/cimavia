@@ -44,11 +44,13 @@ function build(messages: readonly Reply[], reads: readonly Read[] = []) {
   const listFeedbacks = vi.fn().mockResolvedValue([FEEDBACK]);
   // Les athlètes de la boîte : Léa, et le Coach courant qui s'auto-coache.
   const athletesOfInbox = vi.fn().mockResolvedValue([{ athleteId: "a1" }, { athleteId: "c1" }]);
+  const countFeedbacks = vi.fn().mockResolvedValue(0);
   const db = {
     sessionFeedback: {
       findMany: listFeedbacks,
       findFirst: findFeedback,
       groupBy: athletesOfInbox,
+      count: countFeedbacks,
     },
     scheduledSession: { findMany: vi.fn().mockResolvedValue([SESSION]) },
     sessionFeedbackRead: {
@@ -72,6 +74,7 @@ function build(messages: readonly Reply[], reads: readonly Read[] = []) {
   return {
     service: new CoachFeedbackService(db, users, prisma, cls),
     athletesOfInbox,
+    countFeedbacks,
     findMessages,
     createReads,
     findFeedback,
@@ -362,5 +365,87 @@ describe("CoachFeedbackService.list — la boîte paginée (#201)", () => {
     listFeedbacks.mockResolvedValue([]);
 
     expect(await service.list(ALL)).toEqual({ items: [], nextCursor: null });
+  });
+});
+
+describe("CoachFeedbackService.counts (#201)", () => {
+  // Aucun débrief : rien à compter, et pas une requête de plus.
+  it("rend trois zéros sans rien lire quand la boîte est vide", async () => {
+    const { service, athletesOfInbox, countFeedbacks } = build([]);
+    athletesOfInbox.mockResolvedValue([]);
+
+    expect(await service.counts()).toEqual({ toProcess: 0, unread: 0, byAthlete: [] });
+    expect(countFeedbacks).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Les non-lus par athlète, et le plus ancien de chacun — départagé par l'id à date égale. Le
+   * total des non-lus est leur somme ; « à traiter » est compté à part, par la même règle que le
+   * segment.
+   */
+  it("compte à traiter, les non-lus, et le plus ancien non-lu de chaque athlète", async () => {
+    const { service, athletesOfInbox, countFeedbacks, listFeedbacks } = build([]);
+    const oldest = new Date("2026-09-01T08:00:00Z");
+    athletesOfInbox
+      .mockResolvedValueOnce([{ athleteId: "a1" }, { athleteId: "b1" }])
+      .mockResolvedValueOnce([
+        { athleteId: "a1", _count: { _all: 2 }, _min: { updatedAt: oldest } },
+        { athleteId: "b1", _count: { _all: 1 }, _min: { updatedAt: oldest } },
+      ]);
+    countFeedbacks.mockResolvedValue(4);
+    listFeedbacks.mockResolvedValue([
+      { id: "f-a", athleteId: "a1" },
+      { id: "f-b", athleteId: "a1" },
+      { id: "f-c", athleteId: "b1" },
+    ]);
+
+    expect(await service.counts()).toEqual({
+      toProcess: 4,
+      unread: 3,
+      byAthlete: [
+        { athleteId: "a1", unread: 2, oldestUnreadId: "f-a" },
+        { athleteId: "b1", unread: 1, oldestUnreadId: "f-c" },
+      ],
+    });
+    expect(listFeedbacks).toHaveBeenCalledWith({
+      where: {
+        AND: [
+          { reads: { none: { coachId: "c1" } } },
+          {
+            OR: [
+              { athleteId: "a1", updatedAt: oldest },
+              { athleteId: "b1", updatedAt: oldest },
+            ],
+          },
+        ],
+      },
+      orderBy: { id: "asc" },
+      select: { id: true, athleteId: true },
+    });
+  });
+
+  // Lu ou complété entre les deux lectures : le compte reste, le lien se perd un instant — pas un 500.
+  it("rend null pour un plus ancien non-lu disparu entre les deux lectures", async () => {
+    const { service, athletesOfInbox, listFeedbacks } = build([]);
+    const oldest = new Date("2026-09-01T08:00:00Z");
+    athletesOfInbox
+      .mockResolvedValueOnce([{ athleteId: "a1" }])
+      .mockResolvedValueOnce([
+        { athleteId: "a1", _count: { _all: 1 }, _min: { updatedAt: oldest } },
+      ]);
+    listFeedbacks.mockResolvedValue([]);
+
+    expect((await service.counts()).byAthlete).toEqual([
+      { athleteId: "a1", unread: 1, oldestUnreadId: null },
+    ]);
+  });
+
+  it("ne cherche aucun plus ancien quand tout est lu", async () => {
+    const { service, athletesOfInbox, countFeedbacks, listFeedbacks } = build([]);
+    athletesOfInbox.mockResolvedValueOnce([{ athleteId: "a1" }]).mockResolvedValueOnce([]);
+    countFeedbacks.mockResolvedValue(1);
+
+    expect(await service.counts()).toEqual({ toProcess: 1, unread: 0, byAthlete: [] });
+    expect(listFeedbacks).not.toHaveBeenCalled();
   });
 });

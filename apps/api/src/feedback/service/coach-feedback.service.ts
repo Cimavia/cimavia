@@ -1,4 +1,5 @@
 import type {
+  CoachFeedbackCountsDto,
   CoachFeedbackPageDto,
   CoachFeedbackSummaryDto,
   FeedbackInboxQuery,
@@ -159,6 +160,68 @@ export class CoachFeedbackService {
         },
       }));
     return { OR: [this.unreadWhere(), ...unanswered] };
+  }
+
+  /**
+   * Les chiffres de la boîte et du tableau de bord (#201), servis plutôt que comptés sur une liste
+   * qui n'est plus entière — le modèle de `GET /me/notifications/unread-count` (#111).
+   *
+   * Trois temps, dont le RÉSULTAT est borné par les athlètes et non par l'historique — les lectures,
+   * elles, parcourent la boîte entière (dette P4-6) : ses athlètes, puis « à traiter » et les
+   * non-lus par athlète en parallèle, puis le plus ancien non-lu de chacun — que le lien du tableau
+   * de suivi ouvre (#704).
+   */
+  async counts(): Promise<CoachFeedbackCountsDto> {
+    const athleteIds = await this.athleteIds();
+    if (athleteIds.length === 0) return { toProcess: 0, unread: 0, byAthlete: [] };
+    const [toProcess, unreadGroups] = await Promise.all([
+      this.db.sessionFeedback.count({ where: this.toProcessWhere(athleteIds) }),
+      this.db.sessionFeedback.groupBy({
+        by: ["athleteId"],
+        where: this.unreadWhere(),
+        _count: { _all: true },
+        _min: { updatedAt: true },
+      }),
+    ]);
+    const oldestUnread = await this.oldestUnreadByAthlete(
+      unreadGroups.flatMap((group) =>
+        group._min.updatedAt == null
+          ? []
+          : [{ athleteId: group.athleteId, updatedAt: group._min.updatedAt }],
+      ),
+    );
+    return {
+      toProcess,
+      unread: unreadGroups.reduce((sum, group) => sum + group._count._all, 0),
+      byAthlete: unreadGroups.map((group) => ({
+        athleteId: group.athleteId,
+        unread: group._count._all,
+        // Lu ou complété entre les deux lectures : il n'est plus à cette date. `null` plutôt
+        // qu'un 500 — le compte reste juste, le lien ouvre la boîte, le prochain appel le retrouve.
+        oldestUnreadId: oldestUnread.get(group.athleteId) ?? null,
+      })),
+    };
+  }
+
+  /**
+   * L'id du plus ancien non-lu de chaque athlète, à partir de la date que `groupBy` a trouvée : une
+   * requête pour tous, pas une par athlète. Deux non-lus à la même date se départagent par l'id,
+   * comme le curseur.
+   */
+  private async oldestUnreadByAthlete(
+    oldest: readonly { athleteId: string; updatedAt: Date }[],
+  ): Promise<Map<string, string>> {
+    if (oldest.length === 0) return new Map();
+    const rows = await this.db.sessionFeedback.findMany({
+      where: { AND: [this.unreadWhere(), { OR: [...oldest] }] },
+      orderBy: { id: "asc" },
+      select: { id: true, athleteId: true },
+    });
+    const byAthlete = new Map<string, string>();
+    for (const row of rows) {
+      if (!byAthlete.has(row.athleteId)) byAthlete.set(row.athleteId, row.id);
+    }
+    return byAthlete;
   }
 
   /**
