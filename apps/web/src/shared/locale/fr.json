@@ -1171,6 +1171,10 @@
       "PENDING": "À traiter ({{count}})",
       "HANDLED": "Traités ({{count}})"
     },
+    "segmentName": {
+      "PENDING": "À traiter",
+      "HANDLED": "Traités"
+    },
     "segmentLabel": "Rappels affichés",
     "markDone": "Marquer fait",
     "dismiss": "Abandonner",
@@ -1211,6 +1215,12 @@
     "reason": {
       "planEnding": "Le cycle se termine — proposer le renouvellement",
       "invoiceOverdue": "Facture en retard — relancer"
+    },
+    "history": {
+      "next": {
+        "loading": "Chargement des rappels suivants…",
+        "error": "Les rappels suivants n'ont pas pu être chargés."
+      }
     }
   },
   "messages": {
