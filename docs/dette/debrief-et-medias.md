@@ -11,6 +11,7 @@ liste des domaines vivent dans l'index.
 |---|---|---|---|
 | P4-1 | **Vidéo non transcodée** : le fichier d'origine est servi tel quel, et un original de caméra pèse **60 à 69 Mbit/s** (mesuré en #809) — plus que ce que tient une 5G réelle : hors wifi, la lecture charge sans fin. Le plafond 720p n'est ni appliqué ni vérifié ; seules la durée (180 s) et la taille (1000 Mo) sont bornées, si bien que presque rien n'est refusé. **Rectifié en #809** : la ligne disait « une vidéo hors plafonds est refusée », vrai à 50 Mo, plus depuis l'envoi découpé — et taisait le coût réel, payé à la lecture. | 🟡 | [#80](https://github.com/Cimavia/cimavia/issues/80) |
 | P4-2 | **Durée vidéo déclarative** : `durationSeconds` vient du client, le serveur ne décode pas le fichier. | 🟢 | [#81](https://github.com/Cimavia/cimavia/issues/81) |
+| P4-6 | **La boîte des débriefs est bornée en réponse, pas en lecture** : depuis [#201](https://github.com/Cimavia/cimavia/issues/201), `GET /feedbacks` sert une page de 30 et `GET /feedbacks/counts` des chiffres, mais leurs lectures parcourent toute la boîte du Coach — ses athlètes (`groupBy`), les deux comptes, le filtre « à traiter » —, et le tri du curseur (`updatedAt`, `id`) n'a pas d'index. La recherche lit les noms des athlètes de la boîte et les compare en mémoire (`searchMatcher`) ; « à traiter » pose une branche `NOT EXISTS` par athlète. Le coût se compte en athlètes (des dizaines) et en débriefs (une centaine par athlète et par an). **Rectifié en #201** : le registre n'avait aucune ligne sur `GET /feedbacks`, qui chargeait tout en quatre requêtes et que `markRead` rappelait en entier. | 🟢 | — *(déclencheur : `GET /feedbacks` ou `GET /feedbacks/counts` au-delà de 300 ms au p95 dans Axiom, ou un Coach au-delà de 5 000 débriefs — un index `(updatedAt, id)` d'abord, la forme comparable des noms ensuite)* |
 
 *Résolues, à l'[archive](archive.md) : P4-3, P4-4, P4-5, P2-1 / P3-2.*
 
@@ -982,3 +983,55 @@ liste des domaines vivent dans l'index.
 > débrief — recoupés un à un par la requête SQL de la procédure de restauration
 > (`deploy/preview/README.md`), sans écart dans un sens ni dans l'autre. Supprimés, puis un second
 > passage n'en trouvait plus aucun.
+
+## v1.0 — La boîte des débriefs servie par l'API ([#201](https://github.com/Cimavia/cimavia/issues/201), [#202](https://github.com/Cimavia/cimavia/issues/202))
+
+> **Tranché en [#201](https://github.com/Cimavia/cimavia/issues/201)** (le curseur trie sur
+> `updatedAt`, pas sur `createdAt`) : la boîte montre d'abord ce qui vient d'être **touché** — un
+> débrief complété remonte, et repasse non lu. `createdAt` aurait donné un curseur stable, au prix
+> de cet ordre. Le curseur `(updatedAt, id)` n'est donc pas monotone : un débrief complété pendant
+> qu'on descend remonte en tête, et les pages suivantes ne le rendent plus. Assumé : la relecture de
+> la première page le rend, et le client garde chaque débrief **une fois**, sa première occurrence
+> (`inboxOfPages`).
+
+> **Tranché en #201** (la recherche reste insensible aux accents, sans migration) : elle porte sur
+> le nom de l'athlète, qui n'a pas de forme comparable en base (#141 ne l'a posée que pour les
+> exercices). Un `ILIKE` ferait cesser « lea » de trouver « Léa » ; garder la recherche côté client
+> ne chercherait que dans la page chargée. L'API lit donc les noms des athlètes de la boîte, les
+> compare par `searchMatcher` — la règle unique du dépôt —, et ne garde que les débriefs de ceux qui
+> répondent (coût : **P4-6**).
+
+> **Tranché en [#202](https://github.com/Cimavia/cimavia/issues/202)** (« Répondu » reste un badge,
+> à côté du segment « À traiter ») : #191 avait écarté un troisième segment, « Répondu » étant une
+> information sur la ligne. La question a changé : il s'agit de ne plus voir ce qui est fini, et un
+> badge ne filtre pas. « À traiter » = non lu par le Coach courant **OU** sans réponse d'aucun
+> Coach — le « ou » remet dans la file un débrief répondu puis complété par l'athlète. Le badge
+> reste, et dit QUI a répondu (#610). Zéro colonne : la réponse se dérive comme
+> `firstCoachReplyByFeedback`, avis exclus.
+
+> **Tranché en #202** (« À traiter » par défaut, et ce que disent ses chiffres) : c'est la file que
+> le Coach vient vider ; « Tous » reste à un geste. Vide, elle dit « Tout est traité », jamais
+> « Aucun débrief », qui ferait croire qu'il n'a rien reçu — chaque segment a sa phrase de vide. Le
+> compteur de la boîte suit « À traiter », le travail qui reste. La tuile du tableau de bord et la
+> colonne du tableau de suivi restent sur les **non-lus** : elles disent ce qui est arrivé, et le lien
+> du tableau mène au plus ancien non-lu (#704). `GET /feedbacks/counts` sert donc les deux chiffres.
+
+> **Tranché en #202** (plusieurs Coachs, et le Coach qui s'auto-coache) : « sans réponse » se lit
+> dans tous les fils, comme le badge (#610) — la réponse de M sort le débrief de la file de C, sauf
+> si C ne l'a pas lu, la lecture restant à chacun. Sur ses propres débriefs, un Coach ne se répond
+> pas : « à traiter » s'y réduit à « non lu ». Prisma ne comparant pas `message.senderId` à
+> `athleteId` sans SQL brut (règle dure n°1), le filtre pose une branche par athlète de la boîte.
+
+> **Tranché en #202** (le mobile passe en segments, sans recherche) : ses deux groupes, non lus puis
+> déjà lus, ne tenaient plus — paginé, « déjà lus » au pied d'une page n'est pas le bout de la boîte.
+> Il prend les trois segments du web, en ruban, et la même file par défaut. La recherche reste au
+> web : sur le téléphone, le Coach vide sa file, il ne cherche pas quelqu'un. Le détail lit son
+> résumé par l'id du débrief (`GET /feedbacks/:id`), et non plus dans la liste : une notification y
+> mène sans passer par la boîte.
+
+> **Tranché en #201** (un APK installé avant ne suit pas) : `GET /feedbacks` rend désormais une page
+> et non un tableau. Le tableau de bord Coach d'un mobile d'avant #201 le parcourt comme une liste,
+> et tombe sur l'écran d'erreur ; sa boîte des débriefs aussi. Le web, déployé avec l'API, n'est pas
+> concerné. Écarté comme pour **MC-21** : garder l'ancienne réponse à côté de la nouvelle —
+> l'issue refuse tout chemin non borné, et la bêta compte une poignée d'appareils, mis à jour par la
+> promotion qui porte l'API et le build mobile ensemble.
