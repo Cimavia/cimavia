@@ -965,6 +965,8 @@ export type {
 } from "./util/feedback.util";
 export {
   draftAfterLoad,
+  FEEDBACK_INBOX_EMPTY_KEY,
+  FEEDBACK_INBOX_SEGMENTS,
   inboxOfPages,
   openedFeedback,
   remainingMediaSlots,

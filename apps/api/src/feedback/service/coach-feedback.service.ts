@@ -94,7 +94,7 @@ export class CoachFeedbackService {
     segment,
     q,
   }: FeedbackInboxQuery): Promise<Prisma.SessionFeedbackWhereInput | null> {
-    if (segment !== FeedbackInboxSegment.TODO && q == null) {
+    if (segment !== FeedbackInboxSegment.TO_PROCESS && q == null) {
       return segment === FeedbackInboxSegment.UNREAD ? this.unreadWhere() : {};
     }
     if (q == null) return this.toProcessWhere(await this.athleteIds());
@@ -102,7 +102,8 @@ export class CoachFeedbackService {
     if (athleteIds.length === 0) return null;
     const conditions: Prisma.SessionFeedbackWhereInput[] = [{ athleteId: { in: athleteIds } }];
     if (segment === FeedbackInboxSegment.UNREAD) conditions.push(this.unreadWhere());
-    if (segment === FeedbackInboxSegment.TODO) conditions.push(this.toProcessWhere(athleteIds));
+    if (segment === FeedbackInboxSegment.TO_PROCESS)
+      conditions.push(this.toProcessWhere(athleteIds));
     return { AND: conditions };
   }
 

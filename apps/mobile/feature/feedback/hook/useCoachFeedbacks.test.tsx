@@ -53,8 +53,8 @@ describe("useCoachFeedbackInbox (#201)", () => {
     vi.mocked(coachFeedbackApi.page)
       .mockResolvedValueOnce({ items: [summary("f-3"), summary("f-2")], nextCursor: "c1" })
       .mockResolvedValueOnce({ items: [summary("f-2"), summary("f-1")], nextCursor: null });
-    const todo = { segment: FeedbackInboxSegment.TODO, q: "" };
-    const { result } = renderHook(() => useCoachFeedbackInbox(FeedbackInboxSegment.TODO), {
+    const todo = { segment: FeedbackInboxSegment.TO_PROCESS, q: "" };
+    const { result } = renderHook(() => useCoachFeedbackInbox(FeedbackInboxSegment.TO_PROCESS), {
       wrapper,
     });
     await waitFor(() => expect(result.current.hasNextPage).toBe(true));
@@ -79,7 +79,7 @@ describe("useCoachFeedbackInbox (#201)", () => {
     });
     const { result, rerender } = renderHook(({ segment }) => useCoachFeedbackInbox(segment), {
       wrapper,
-      initialProps: { segment: FeedbackInboxSegment.TODO as FeedbackInboxSegment },
+      initialProps: { segment: FeedbackInboxSegment.TO_PROCESS as FeedbackInboxSegment },
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     vi.mocked(coachFeedbackApi.page).mockReturnValue(new Promise(() => undefined));

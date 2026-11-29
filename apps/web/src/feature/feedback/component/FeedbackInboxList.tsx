@@ -1,7 +1,9 @@
 import {
   type CoachFeedbackSummaryDto,
   comparableText,
-  FeedbackInboxSegment,
+  FEEDBACK_INBOX_EMPTY_KEY,
+  FEEDBACK_INBOX_SEGMENTS,
+  type FeedbackInboxSegment,
   replyBadge,
 } from "@cmv/shared";
 import { useTranslation } from "react-i18next";
@@ -20,29 +22,6 @@ import { useAthleteLabel } from "@/shared/hook/useAthleteLabel";
 import { authClient } from "@/shared/lib/auth";
 import { cn } from "@/shared/util/cn.util";
 import { formatDate } from "@/shared/util/date.util";
-
-/** « À traiter » d'abord, la file que le coach vient vider (#202) ; « Tous » au bout. */
-const INBOX_SEGMENTS = [
-  { value: FeedbackInboxSegment.TODO, labelKey: "feedback.inbox.filter.todo" },
-  { value: FeedbackInboxSegment.UNREAD, labelKey: "feedback.inbox.filter.unread" },
-  { value: FeedbackInboxSegment.ALL, labelKey: "feedback.inbox.filter.all" },
-] as const;
-
-/** Le vide d'un segment sans recherche : chacun dit ce qu'il trie, aucun ne dit « rien reçu ». */
-const EMPTY_SEGMENT = {
-  [FeedbackInboxSegment.TODO]: {
-    title: "feedback.inbox.allDone.title",
-    description: "feedback.inbox.allDone.description",
-  },
-  [FeedbackInboxSegment.UNREAD]: {
-    title: "feedback.inbox.allRead.title",
-    description: "feedback.inbox.allRead.description",
-  },
-  [FeedbackInboxSegment.ALL]: {
-    title: "feedback.empty.title",
-    description: "feedback.empty.description",
-  },
-} as const;
 
 type InboxQuery = Pick<
   ReturnType<typeof useFeedbackInbox>,
@@ -107,7 +86,7 @@ export function FeedbackInboxList({
         )}
         <CmvSegmented
           ariaLabel={t("feedback.inbox.filterLabel")}
-          options={INBOX_SEGMENTS.map((option) => ({
+          options={FEEDBACK_INBOX_SEGMENTS.map((option) => ({
             value: option.value,
             label: t(option.labelKey),
           }))}
@@ -187,7 +166,7 @@ function InboxState({
     return <p className="p-cmv-lg text-cmv-text-mid">{t("common.loading")}</p>;
   }
 
-  const empty = EMPTY_SEGMENT[segment];
+  const empty = FEEDBACK_INBOX_EMPTY_KEY[segment];
   return (
     <div className="p-cmv-lg">
       {comparableText(searched) === "" ? (

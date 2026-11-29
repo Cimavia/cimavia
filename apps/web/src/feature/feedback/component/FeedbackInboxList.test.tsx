@@ -74,7 +74,7 @@ function renderList(feedbacks: CoachFeedbackSummaryDto[] | undefined, options: L
       nextPage={nextPage}
       toProcess={options.toProcess === undefined ? 1 : options.toProcess}
       openedId={null}
-      segment={options.segment ?? FeedbackInboxSegment.TODO}
+      segment={options.segment ?? FeedbackInboxSegment.TO_PROCESS}
       onSegment={onSegment}
       search={options.search ?? ""}
       searched={options.searched ?? options.search ?? ""}
@@ -116,9 +116,9 @@ describe("FeedbackInboxList", () => {
    * coach qu'il n'a rien reçu, quand il a seulement tout traité.
    */
   it.each([
-    [FeedbackInboxSegment.TODO, "feedback.inbox.allDone.title"],
+    [FeedbackInboxSegment.TO_PROCESS, "feedback.inbox.allDone.title"],
     [FeedbackInboxSegment.UNREAD, "feedback.inbox.allRead.title"],
-    [FeedbackInboxSegment.ALL, "feedback.empty.title"],
+    [FeedbackInboxSegment.ALL, "feedback.inbox.empty.title"],
   ])("dit le vide du segment %s par sa propre phrase", (segment, title) => {
     const { queryByText, queryAllByText } = renderList([], { segment });
 

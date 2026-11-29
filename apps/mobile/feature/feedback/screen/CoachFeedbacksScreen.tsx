@@ -1,4 +1,10 @@
-import { type CoachFeedbackSummaryDto, FeedbackInboxSegment, replyBadge } from "@cmv/shared";
+import {
+  type CoachFeedbackSummaryDto,
+  FEEDBACK_INBOX_EMPTY_KEY,
+  FEEDBACK_INBOX_SEGMENTS,
+  FeedbackInboxSegment,
+  replyBadge,
+} from "@cmv/shared";
 import { cmvColors } from "@cmv/tokens";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -31,29 +37,6 @@ import { useNextPage } from "@/shared/hook/useNextPage";
 import { authClient } from "@/shared/lib/auth";
 import { formatRelativeTime } from "@/shared/util/date.util";
 
-/** « À traiter » d'abord, la file que le coach vient vider (#202) ; « Tous » au bout. */
-const INBOX_SEGMENTS = [
-  { value: FeedbackInboxSegment.TODO, labelKey: "feedback.coach.filter.todo" },
-  { value: FeedbackInboxSegment.UNREAD, labelKey: "feedback.coach.filter.unread" },
-  { value: FeedbackInboxSegment.ALL, labelKey: "feedback.coach.filter.all" },
-] as const;
-
-/** Le vide d'un segment : chacun dit ce qu'il trie, aucun ne dit « rien reçu » à tort. */
-const EMPTY_SEGMENT = {
-  [FeedbackInboxSegment.TODO]: {
-    title: "feedback.coach.allDone.title",
-    description: "feedback.coach.allDone.description",
-  },
-  [FeedbackInboxSegment.UNREAD]: {
-    title: "feedback.coach.allRead.title",
-    description: "feedback.coach.allRead.description",
-  },
-  [FeedbackInboxSegment.ALL]: {
-    title: "feedback.coach.empty.title",
-    description: "feedback.coach.empty.description",
-  },
-} as const;
-
 type InboxQuery = Pick<
   ReturnType<typeof useCoachFeedbackInbox>,
   "data" | "isPending" | "isError" | "refetch"
@@ -76,7 +59,7 @@ type InboxQuery = Pick<
  */
 export function CoachFeedbacksScreen() {
   const { t } = useTranslation();
-  const [segment, setSegment] = useState<FeedbackInboxSegment>(FeedbackInboxSegment.TODO);
+  const [segment, setSegment] = useState<FeedbackInboxSegment>(FeedbackInboxSegment.TO_PROCESS);
   const inbox = useCoachFeedbackInbox(segment);
   const counts = useCoachFeedbackCounts();
   const nextPage = useNextPage(inbox, "last", segment);
@@ -108,7 +91,7 @@ export function CoachFeedbacksScreen() {
           accessibilityLabel={t("feedback.coach.filterLabel")}
           contentContainerClassName="gap-2 px-4"
         >
-          {INBOX_SEGMENTS.map((option) => (
+          {FEEDBACK_INBOX_SEGMENTS.map((option) => (
             <CmvToggleChip
               key={option.value}
               pressed={option.value === segment}
@@ -169,7 +152,7 @@ function InboxState({
   if (inbox.data == null && inbox.isError) return <CmvErrorState onRetry={() => inbox.refetch()} />;
   if (inbox.isPending) return <ActivityIndicator />;
 
-  const empty = EMPTY_SEGMENT[segment];
+  const empty = FEEDBACK_INBOX_EMPTY_KEY[segment];
   return (
     <View className="gap-2 rounded-lg border border-cmv-border border-dashed p-6">
       <CmvText className="text-cmv-text-hi">{t(empty.title)}</CmvText>

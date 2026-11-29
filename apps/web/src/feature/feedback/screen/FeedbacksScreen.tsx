@@ -71,7 +71,7 @@ function FeedbackInbox() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const markRead = useMarkFeedbackRead();
-  const [segment, setSegment] = useState<FeedbackInboxSegment>(FeedbackInboxSegment.TODO);
+  const [segment, setSegment] = useState<FeedbackInboxSegment>(FeedbackInboxSegment.TO_PROCESS);
   const [search, setSearch] = useState("");
   const filter: FeedbackInboxFilter = {
     segment,

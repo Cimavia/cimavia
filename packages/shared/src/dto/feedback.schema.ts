@@ -290,7 +290,7 @@ export type CoachFeedbackSummaryDto = z.infer<typeof coachFeedbackSummaryDtoSche
 
 /**
  * Les trois segments de la boîte de réception du coach (#121, #202) :
- * - `TODO` (« À traiter ») — non lu **ou** sans réponse : ce qui reste à faire. La file se vide
+ * - `TO_PROCESS` (« À traiter ») — non lu **ou** sans réponse : ce qui reste à faire. La file se vide
  *   d'elle-même à mesure qu'il travaille, sans rangement à sa charge ;
  * - `UNREAD` (« Non lus ») — ce qu'il n'a pas encore lu, ou que l'athlète a complété depuis ;
  * - `ALL` (« Tous ») — l'historique.
@@ -304,7 +304,7 @@ export type CoachFeedbackSummaryDto = z.infer<typeof coachFeedbackSummaryDtoSche
  * Évalué par l'API, jamais sur une page chargée : filtrer côté client dirait « à traiter parmi les
  * 30 derniers ».
  */
-export const FeedbackInboxSegment = { TODO: "todo", UNREAD: "unread", ALL: "all" } as const;
+export const FeedbackInboxSegment = { TO_PROCESS: "todo", UNREAD: "unread", ALL: "all" } as const;
 export type FeedbackInboxSegment = TypesValuesOf<typeof FeedbackInboxSegment>;
 export const feedbackInboxSegmentSchema = z.enum(FeedbackInboxSegment);
 

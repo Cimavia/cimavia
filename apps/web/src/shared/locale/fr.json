@@ -1445,10 +1445,6 @@
     "open": "Débriefer la séance",
     "unread": "À relire",
     "mediaCount": "{{count}} média(s)",
-    "empty": {
-      "title": "Aucun débrief",
-      "description": "Dès qu'un athlète débriefera une séance, son retour s'affichera ici."
-    },
     "detail": {
       "content": "Retour de l'athlète",
       "media": "Médias ({{count}})",
@@ -1537,6 +1533,10 @@
       "next": {
         "loading": "Chargement des débriefs suivants…",
         "error": "Les débriefs suivants n'ont pas pu être chargés."
+      },
+      "empty": {
+        "title": "Aucun débrief",
+        "description": "Dès qu'un athlète débriefera une séance, son retour s'affichera ici."
       }
     },
     "replied": "Répondu",

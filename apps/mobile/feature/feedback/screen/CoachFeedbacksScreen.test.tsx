@@ -65,7 +65,7 @@ describe("CoachFeedbacksScreen — les états", () => {
     const { container, queryByText } = renderRn(<CoachFeedbacksScreen />);
 
     expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
-    expect(queryByText("feedback.coach.allDone.title")).toBeNull();
+    expect(queryByText("feedback.inbox.allDone.title")).toBeNull();
   });
 
   /** Écran testé en panne 500, jamais en 401 : la session expirée a son propre chemin (#439). */
@@ -74,7 +74,7 @@ describe("CoachFeedbacksScreen — les états", () => {
     const { container, findByText, queryByText } = renderRn(<CoachFeedbacksScreen />);
 
     await findByText("common.retry");
-    expect(queryByText("feedback.coach.allDone.title")).toBeNull();
+    expect(queryByText("feedback.inbox.allDone.title")).toBeNull();
 
     page.mockResolvedValue(served(summary({})));
     pressButton(container, "common.retry");
@@ -86,13 +86,13 @@ describe("CoachFeedbacksScreen — les états", () => {
    * coach qu'il n'a rien reçu, quand il a seulement tout traité (#202).
    */
   it.each([
-    ["feedback.coach.filter.todo", "feedback.coach.allDone.title"],
-    ["feedback.coach.filter.unread", "feedback.coach.allRead.title"],
-    ["feedback.coach.filter.all", "feedback.coach.empty.title"],
+    ["feedback.inbox.filter.todo", "feedback.inbox.allDone.title"],
+    ["feedback.inbox.filter.unread", "feedback.inbox.allRead.title"],
+    ["feedback.inbox.filter.all", "feedback.inbox.empty.title"],
   ])("sous %s, dit son vide par sa propre phrase", async (labelKey, title) => {
     page.mockResolvedValue(served());
     const { container, findByText, queryAllByText } = renderRn(<CoachFeedbacksScreen />);
-    await findByText("feedback.coach.allDone.title");
+    await findByText("feedback.inbox.allDone.title");
 
     press(chip(container, labelKey));
 
@@ -103,7 +103,7 @@ describe("CoachFeedbacksScreen — les états", () => {
   it("se rafraîchit quand on tire la liste, comptes compris", async () => {
     page.mockResolvedValue(served());
     const { container, findByText } = renderRn(<CoachFeedbacksScreen />);
-    await findByText("feedback.coach.allDone.title");
+    await findByText("feedback.inbox.allDone.title");
 
     press(container.querySelector("[data-refresh]") as HTMLElement);
 
@@ -119,8 +119,8 @@ describe("CoachFeedbacksScreen — les segments (#202)", () => {
     const { container, findByText } = renderRn(<CoachFeedbacksScreen />);
     await findByText("Léa Moreau");
 
-    expect(page).toHaveBeenCalledWith({ segment: FeedbackInboxSegment.TODO, q: "" }, null);
-    expect(chip(container, "feedback.coach.filter.todo").getAttribute("aria-checked")).toBe("true");
+    expect(page).toHaveBeenCalledWith({ segment: FeedbackInboxSegment.TO_PROCESS, q: "" }, null);
+    expect(chip(container, "feedback.inbox.filter.todo").getAttribute("aria-checked")).toBe("true");
   });
 
   // Le tri est fait par l'API : la ligne lue, mais sans réponse, reste dans la page servie.
@@ -132,11 +132,11 @@ describe("CoachFeedbacksScreen — les segments (#202)", () => {
       served(summary({ id: "f-lu", athleteName: "Déjà lu", coachReadAt: "2026-10-16T21:00:00Z" })),
     );
 
-    press(chip(container, "feedback.coach.filter.all"));
+    press(chip(container, "feedback.inbox.filter.all"));
 
     expect(await findByText("Déjà lu")).toBeTruthy();
     expect(page).toHaveBeenLastCalledWith({ segment: FeedbackInboxSegment.ALL, q: "" }, null);
-    expect(chip(container, "feedback.coach.filter.all").getAttribute("aria-checked")).toBe("true");
+    expect(chip(container, "feedback.inbox.filter.all").getAttribute("aria-checked")).toBe("true");
   });
 
   // Compté par l'API sur toute la boîte : la page chargée n'en est qu'une partie.

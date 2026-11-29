@@ -190,7 +190,7 @@ describe("FeedbacksScreen", () => {
 
     expect(useFeedbackInbox).toHaveBeenLastCalledWith({ segment: "todo", q: "" });
     expect(queryByText("feedback.inbox.allDone.title")).not.toBeNull();
-    expect(queryByText("feedback.empty.title")).toBeNull();
+    expect(queryByText("feedback.inbox.empty.title")).toBeNull();
   });
 
   it("demande à l'API le segment choisi", async () => {

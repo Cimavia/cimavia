@@ -1,9 +1,40 @@
 import type { CursorPage } from "../dto/cursor-page.schema";
 import {
   type CoachFeedbackSummaryDto,
+  FeedbackInboxSegment,
   type MediaType,
   maxFeedbackMediaCount,
 } from "../dto/feedback.schema";
+
+/**
+ * Les segments de la boîte, dans l'ordre où le web et le mobile les montrent (#202) : « À traiter »
+ * d'abord, la file que le Coach vient vider ; « Tous » au bout. Une table et non deux recopies :
+ * l'ordre et les libellés sont une seule décision, comme `MESSAGE_ATTACHMENT_LABEL_KEY`.
+ */
+export const FEEDBACK_INBOX_SEGMENTS = [
+  { value: FeedbackInboxSegment.TO_PROCESS, labelKey: "feedback.inbox.filter.todo" },
+  { value: FeedbackInboxSegment.UNREAD, labelKey: "feedback.inbox.filter.unread" },
+  { value: FeedbackInboxSegment.ALL, labelKey: "feedback.inbox.filter.all" },
+] as const satisfies readonly { value: FeedbackInboxSegment; labelKey: string }[];
+
+/**
+ * Le vide d'un segment, sans recherche : chacun dit ce qu'il trie, aucun ne dit « rien reçu » à
+ * tort — « À traiter » vide veut dire « tout est traité », pas « aucun débrief ».
+ */
+export const FEEDBACK_INBOX_EMPTY_KEY = {
+  [FeedbackInboxSegment.TO_PROCESS]: {
+    title: "feedback.inbox.allDone.title",
+    description: "feedback.inbox.allDone.description",
+  },
+  [FeedbackInboxSegment.UNREAD]: {
+    title: "feedback.inbox.allRead.title",
+    description: "feedback.inbox.allRead.description",
+  },
+  [FeedbackInboxSegment.ALL]: {
+    title: "feedback.inbox.empty.title",
+    description: "feedback.inbox.empty.description",
+  },
+} as const satisfies Record<FeedbackInboxSegment, { title: string; description: string }>;
 
 /**
  * La boîte telle que le cache client la tient depuis #201 : les pages chargées, la plus RÉCENTE
