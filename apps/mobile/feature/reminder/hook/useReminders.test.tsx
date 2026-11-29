@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reminderApi, reminderKeys } from "@/feature/reminder/api";
 import {
   useCreateReminder,
+  useReminderHistory,
   useReminderSummary,
   useUpdateReminder,
   useUpdateReminderStatus,
@@ -20,6 +21,7 @@ vi.mock("@/feature/reminder/api", async (importOriginal) => {
     reminderApi: {
       ...original.reminderApi,
       summary: vi.fn(),
+      history: vi.fn(),
       create: vi.fn(),
       updateStatus: vi.fn(),
       update: vi.fn(),
@@ -40,6 +42,38 @@ beforeEach(() => {
   vi.mocked(reminderApi.create).mockResolvedValue(REMINDER);
   vi.mocked(reminderApi.updateStatus).mockResolvedValue(REMINDER);
   vi.mocked(reminderApi.update).mockResolvedValue(REMINDER);
+});
+
+describe("useReminderHistory (#106)", () => {
+  const row = (id: string) => ({ id }) as ReminderDto;
+
+  it("ne lit rien tant que le segment est fermé", () => {
+    renderHook(() => useReminderHistory(false), { wrapper });
+
+    expect(reminderApi.history).not.toHaveBeenCalled();
+  });
+
+  /**
+   * La page suivante part du curseur de la précédente, et l'historique se lit à plat, chaque rappel
+   * une fois : celui qu'on rouvre puis retraite entre deux pages remonte en tête (`boxOfPages`).
+   */
+  it("descend par le curseur de la page précédente, et rend l'historique sans doublon", async () => {
+    vi.mocked(reminderApi.history)
+      .mockResolvedValueOnce({ items: [row("r-3"), row("r-2")], nextCursor: "c1" })
+      .mockResolvedValueOnce({ items: [row("r-2"), row("r-1")], nextCursor: null });
+
+    const { result } = renderHook(() => useReminderHistory(true), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+    expect(reminderApi.history).toHaveBeenLastCalledWith(null);
+
+    await act(() => result.current.fetchNextPage());
+
+    expect(reminderApi.history).toHaveBeenLastCalledWith("c1");
+    await waitFor(() =>
+      expect(result.current.data?.map(({ id }) => id)).toEqual(["r-3", "r-2", "r-1"]),
+    );
+    expect(result.current.hasNextPage).toBe(false);
+  });
 });
 
 describe("useReminderSummary", () => {

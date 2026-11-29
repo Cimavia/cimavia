@@ -5,20 +5,37 @@ import type {
   ReminderSummaryDto,
   UpdateReminderInput,
 } from "@cmv/shared";
-import { notificationKeys } from "@cmv/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { boxPagesOptions, notificationKeys } from "@cmv/shared";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reminderApi, reminderKeys } from "@/feature/reminder/api";
 
-export function useReminders() {
+/** Les rappels à traiter, le plus en retard en tête (#106) : une lecture bornée, sans page suivante. */
+export function usePendingReminders() {
   return useQuery<ReminderDto[]>({
-    queryKey: reminderKeys.list(),
-    queryFn: reminderApi.list,
+    queryKey: reminderKeys.pending(),
+    queryFn: reminderApi.pending,
   });
 }
 
 /**
- * Les deux compteurs seuls, pour la tuile du tableau de bord : deux entiers plutôt que les 200
- * lignes de `useReminders`. Même racine de cache que la liste, donc toute mutation le périme déjà.
+ * L'historique — faits et abandonnés —, par pages (#106) : le plus récemment touché d'abord, les
+ * suivantes à la demande (`onEndReached`). `data` est l'historique à plat, chaque rappel une fois
+ * (`boxOfPages`). Même requête qu'au web.
+ *
+ * `enabled` : l'historique ne se lit qu'au segment qui le montre — les totaux viennent du résumé.
+ */
+export function useReminderHistory(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: reminderKeys.history(),
+    ...boxPagesOptions(reminderApi.history),
+    enabled,
+  });
+}
+
+/**
+ * Les compteurs seuls, sans les lignes : la tuile du tableau de bord, et le total de chaque segment
+ * de « Mes rappels » (#106). Même racine de cache que les deux segments, donc toute mutation le
+ * périme déjà.
  */
 export function useReminderSummary() {
   return useQuery<ReminderSummaryDto>({
