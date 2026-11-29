@@ -145,7 +145,9 @@ export class CoachFeedbackService {
    * fait que trier des débriefs que le scope ouvre déjà.
    *
    * Sur ses PROPRES débriefs, un Coach qui s'auto-coache ne se répond pas : pas de branche pour
-   * lui, « à traiter » s'y réduit à « non lu ».
+   * lui, « à traiter » s'y réduit à « non lu ». Même réduction sur un cycle dont le suivi est
+   * TERMINÉ (#909) : il reste lisible, mais plus personne n'y répond — sans quoi un débrief lu et
+   * resté sans réponse ne quitterait jamais la file.
    */
   private toProcessWhere(athleteIds: readonly string[]): Prisma.SessionFeedbackWhereInput {
     const self = currentActor(this.cls).userId;
@@ -153,6 +155,7 @@ export class CoachFeedbackService {
       .filter((athleteId) => athleteId !== self)
       .map((athleteId) => ({
         athleteId,
+        scheduledSession: { plan: { followEndedAt: null } },
         messages: {
           none: {
             type: { notIn: [...FEEDBACK_EVENT_MESSAGE_TYPES] },

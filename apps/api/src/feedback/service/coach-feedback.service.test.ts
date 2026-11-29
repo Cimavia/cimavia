@@ -301,7 +301,8 @@ describe("CoachFeedbackService.list — la boîte paginée (#201)", () => {
 
   /**
    * « Non lu OU sans réponse » (#202), une branche par athlète — et aucune pour le Coach courant,
-   * qui ne se répond pas sur ses propres débriefs : « à traiter » s'y réduit à « non lu ».
+   * qui ne se répond pas sur ses propres débriefs : « à traiter » s'y réduit à « non lu ». Le sans
+   * réponse ne vaut que sur un cycle encore suivi : un suivi terminé ne se répond plus.
    */
   it("garde sur « À traiter » le non-lu, ou le sans réponse d'un autre que l'athlète", async () => {
     const { service, listFeedbacks } = build([]);
@@ -313,6 +314,7 @@ describe("CoachFeedbackService.list — la boîte paginée (#201)", () => {
         { reads: { none: { coachId: "c1" } } },
         {
           athleteId: "a1",
+          scheduledSession: { plan: { followEndedAt: null } },
           messages: {
             none: {
               type: { notIn: [...FEEDBACK_EVENT_MESSAGE_TYPES] },

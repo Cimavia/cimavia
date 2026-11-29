@@ -369,6 +369,7 @@ describe("Boîte des débriefs : pages, segments et recherche (#201, #202)", () 
   let coach: Agent;
   let lea: Agent;
   let tom: Agent;
+  let leaId: string;
   let tomId: string;
   const ids: Record<"lea1" | "lea2" | "tom", string> = { lea1: "", lea2: "", tom: "" };
   const sessions: Record<"lea1" | "tom", string> = { lea1: "", tom: "" };
@@ -402,7 +403,7 @@ describe("Boîte des débriefs : pages, segments et recherche (#201, #202)", () 
     coach = await signUp("inbox-coach@cmv.test", Role.COACH);
     lea = await signUp("inbox-lea@cmv.test", Role.ATHLETE);
     tom = await signUp("inbox-tom@cmv.test", Role.ATHLETE);
-    const leaId = await link(coach, lea);
+    leaId = await link(coach, lea);
     tomId = await link(coach, tom);
 
     // Dans cet ordre : lea1 est le plus ancien, tom le plus récemment touché.
@@ -545,5 +546,16 @@ describe("Boîte des débriefs : pages, segments et recherche (#201, #202)", () 
       byAthlete: [],
     });
     expect((await lea.get("/feedbacks/counts")).status).toBe(403);
+  });
+
+  /**
+   * Un suivi terminé (#909) se lit encore mais ne se répond plus : son débrief lu et sans réponse
+   * quitte la file, sans quoi « à traiter » ne reviendrait jamais à zéro. Le non-lu reste à lire.
+   */
+  it("« À traiter » : un suivi terminé n'y garde que ses non-lus", async () => {
+    expect((await coach.post(`/athletes/${leaId}/end`)).status).toBe(200);
+
+    expect(await idsOf("?segment=todo")).toEqual([ids.tom, ids.lea1]);
+    expect((await coach.get("/feedbacks/counts")).body.toProcess).toBe(2);
   });
 });
