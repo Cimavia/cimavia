@@ -181,8 +181,10 @@ function FeedbackRow({
     <Pressable
       onPress={() => {
         // Le détail lit son résumé par l'id (#201) : la ligne le lui donne d'avance, il s'affiche
-        // nommé sans attendre sa relecture.
-        queryClient.setQueryData(coachFeedbackKeys.detail(feedback.id), feedback);
+        // nommé sans attendre sa relecture. Posé PÉRIMÉ (`updatedAt: 0`) : la boîte mobile n'est
+        // pas sondée, la ligne peut dater — l'athlète a pu compléter le débrief, ce qui efface les
+        // lectures. Frais, ce résumé ne serait pas relu, et le détail ne le marquerait jamais lu.
+        queryClient.setQueryData(coachFeedbackKeys.detail(feedback.id), feedback, { updatedAt: 0 });
         router.push(`/feedbacks/${feedback.scheduledSessionId}`);
       }}
       className={`gap-1 rounded-lg border border-cmv-border p-4 ${isRead ? "bg-cmv-bg-1" : "bg-cmv-surface"}`}

@@ -178,8 +178,12 @@ describe("CoachFeedbacksScreen — les segments (#202)", () => {
 });
 
 describe("CoachFeedbacksScreen — une ligne", () => {
-  // Le détail lit son résumé par l'id (#201) : la ligne le lui pose d'avance, il s'ouvre nommé.
-  it("mène au détail de la séance débriefée, son résumé d'avance", async () => {
+  /**
+   * Le détail lit son résumé par l'id (#201) : la ligne le lui pose d'avance, il s'ouvre nommé.
+   * Posé PÉRIMÉ : la ligne peut dater, et un résumé frais ne serait pas relu — le détail croirait
+   * lu un débrief que l'athlète a complété depuis, et ne le marquerait pas.
+   */
+  it("mène au détail de la séance débriefée, son résumé d'avance mais à relire", async () => {
     const row = summary({});
     page.mockResolvedValue(served(row));
     const { findByText, queryClient } = renderRn(<CoachFeedbacksScreen />);
@@ -188,7 +192,7 @@ describe("CoachFeedbacksScreen — une ligne", () => {
 
     press(await findByText("Léa Moreau"));
 
-    expect(write).toHaveBeenCalledWith(coachFeedbackKeys.detail("f-1"), row);
+    expect(write).toHaveBeenCalledWith(coachFeedbackKeys.detail("f-1"), row, { updatedAt: 0 });
     expect(router.push).toHaveBeenCalledWith("/feedbacks/s-1");
   });
 
