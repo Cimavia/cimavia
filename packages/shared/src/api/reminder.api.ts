@@ -1,6 +1,7 @@
 import type {
   CreateReminderInput,
   ReminderDto,
+  ReminderHistoryPageDto,
   ReminderSummaryDto,
   UpdateReminderInput,
   UpdateReminderStatusInput,
@@ -24,6 +25,10 @@ import type { ApiClient } from "./client";
 export const reminderKeys = {
   all: ["reminders"] as const,
   list: () => ["reminders", "list"] as const,
+  /** Les rappels à traiter (#106) : une seule lecture, bornée, sans page suivante. */
+  pending: () => ["reminders", "pending"] as const,
+  /** L'historique, par pages (#106) : la clé d'une requête infinie. */
+  history: () => ["reminders", "history"] as const,
   // Sous la MÊME racine que la liste : toute mutation de rappel doit périmer le résumé aussi, et
   // `useReminderMutation` invalide déjà `all` d'un seul geste — le compteur suit sans une ligne de
   // plus. Une racine à part aurait laissé une tuile figée après un « marquer fait ».
@@ -36,6 +41,16 @@ export type ReminderApi = {
    * touchés en tête). L'ordre est imposé par l'API : le client segmente, il ne retrie pas.
    */
   list: () => Promise<ReminderDto[]>;
+  /**
+   * Les rappels à traiter, le plus en retard en tête (#106) — `REMINDER_PAGE_SIZE` au plus, sans
+   * page suivante : l'ordre de travail, imposé par l'API.
+   */
+  pending: () => Promise<ReminderDto[]>;
+  /**
+   * Une page de l'historique — faits et abandonnés —, du plus récemment touché au plus ancien
+   * (#106). `before` est le `nextCursor` de la page précédente, `null` pour la première.
+   */
+  history: (before: string | null) => Promise<ReminderHistoryPageDto>;
   /**
    * Les deux compteurs, sans les lignes : de quoi alimenter une tuile de tableau de bord. Le comptage
    * est fait en SQL — charger la liste pour la mesurer renoncerait à l'index.
@@ -59,6 +74,13 @@ export type ReminderApi = {
 export function createReminderApi(api: ApiClient): ReminderApi {
   return {
     list: () => api.get<ReminderDto[]>("/reminders"),
+    pending: () => api.get<ReminderDto[]>("/reminders/pending"),
+    history: (before) =>
+      api.get<ReminderHistoryPageDto>(
+        before == null
+          ? "/reminders/handled"
+          : `/reminders/handled?before=${encodeURIComponent(before)}`,
+      ),
     summary: () => api.get<ReminderSummaryDto>("/reminders/summary"),
     create: (input) => api.post<ReminderDto>("/reminders", input),
     updateStatus: (id, input) => api.patch<ReminderDto>(`/reminders/${id}/status`, input),

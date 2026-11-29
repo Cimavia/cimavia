@@ -31,6 +31,26 @@ describe("createReminderApi", () => {
     expect(calls).toEqual([{ method: "GET", path: "/reminders", body: undefined }]);
   });
 
+  // Deux routes depuis #106 : seul l'historique est paginé.
+  it("lit les rappels à traiter sur leur propre route", async () => {
+    const { api, calls } = spyClient();
+    await createReminderApi(api).pending();
+
+    expect(calls).toEqual([{ method: "GET", path: "/reminders/pending", body: undefined }]);
+  });
+
+  it("lit la première page de l'historique sans curseur, la suivante avec", async () => {
+    const { api, calls } = spyClient();
+    const reminders = createReminderApi(api);
+    await reminders.history(null);
+    await reminders.history("abc_-1");
+
+    expect(calls.map((call) => call.path)).toEqual([
+      "/reminders/handled",
+      "/reminders/handled?before=abc_-1",
+    ]);
+  });
+
   // Route SÉPARÉE de la liste, pour la même raison que `unread-count` côté notifications : une
   // tuile veut un chiffre, pas 200 lignes.
   it("lit le résumé sur sa propre route", async () => {
@@ -107,6 +127,14 @@ describe("reminderKeys", () => {
   // qui fait tomber la liste d'un seul geste.
   it("préfixe la liste par la racine", () => {
     expect(reminderKeys.list()[0]).toBe(reminderKeys.all[0]);
+  });
+
+  // Les deux segments sous la racine (#106) : marquer un rappel fait le sort de l'un et le pose en
+  // tête de l'autre, une seule invalidation de `all` doit périmer les deux.
+  it("range les deux segments sous la racine, chacun sous sa clé", () => {
+    expect(reminderKeys.pending()[0]).toBe(reminderKeys.all[0]);
+    expect(reminderKeys.history()[0]).toBe(reminderKeys.all[0]);
+    expect(reminderKeys.pending()).not.toEqual(reminderKeys.history());
   });
 
   /**

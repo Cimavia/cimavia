@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TypesValuesOf } from "../type/generics.type";
+import { boxPageQueryShape, cursorPageSchema } from "./cursor-page.schema";
 
 /**
  * Rappel du coach (#44) — « relancer le renouvellement de ce cycle », « facture en retard ».
@@ -11,9 +12,18 @@ import type { TypesValuesOf } from "../type/generics.type";
 
 export const REMINDER_NOTE_MAX_LENGTH = 500;
 
-// Bornage de la liste, même famille que NOTIFICATION_PAGE_SIZE : un coach a des dizaines de
-// rappels, pas des milliers. Pas de pagination en première passe (dette assumée).
+/**
+ * La borne des rappels À TRAITER (`GET /reminders/pending`), sans page suivante : un coach qui a
+ * cent rappels en retard a un problème que la pagination ne résout pas (#106).
+ */
 export const REMINDER_PAGE_SIZE = 100;
+
+/**
+ * Une page de l'HISTORIQUE (`GET /reminders/handled`, #106). Lui seul est paginé : c'est le
+ * segment qui s'accumule — borné à six mois par la purge (#107), ce qui fait déjà ~130 lignes pour
+ * un coach de vingt athlètes sur des cycles de quatre semaines.
+ */
+export const REMINDER_HISTORY_PAGE_SIZE = 50;
 
 /**
  * Cycle de vie d'un rappel :
@@ -135,6 +145,20 @@ export const updateReminderSchema = z
   });
 export type UpdateReminderInput = z.infer<typeof updateReminderSchema>;
 
+/**
+ * `GET /reminders/handled` (#106) : la page de l'historique qui précède le curseur. Un FLUX lu du
+ * plus récemment touché vers le passé, qui bouge pendant la lecture — un rappel marqué fait remonte
+ * en tête, un rappel rouvert en sort : curseur, pas `?page` (#68), comme la boîte des débriefs.
+ *
+ * Pas de `?since=` : il sert à relire la page la plus récente d'un fil sans faire glisser celles
+ * d'avant, et l'historique se relit page par page depuis la première, comme la boîte. Strict, `as`
+ * toléré : voir `cursorPageQuerySchema`.
+ */
+export const reminderHistoryQuerySchema = z
+  .object(boxPageQueryShape(REMINDER_HISTORY_PAGE_SIZE))
+  .strict();
+export type ReminderHistoryQuery = z.infer<typeof reminderHistoryQuerySchema>;
+
 // ── DTO de sortie ────────────────────────────────────────────────────────────
 
 export const reminderDtoSchema = z.object({
@@ -178,6 +202,14 @@ export const reminderDtoSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type ReminderDto = z.infer<typeof reminderDtoSchema>;
+
+/**
+ * Une page de l'historique, du plus récemment touché au plus ancien. Le curseur porte
+ * `(updatedAt, id)`, qui n'est pas monotone : une ligne retouchée pendant qu'on pagine saute des
+ * pages suivantes, la relecture de la première la rend, et le client dédoublonne (`boxOfPages`).
+ */
+export const reminderHistoryPageDtoSchema = cursorPageSchema(reminderDtoSchema);
+export type ReminderHistoryPageDto = z.infer<typeof reminderHistoryPageDtoSchema>;
 
 /**
  * Résumé chiffré des rappels du coach : ce qu'affiche une tuile de tableau de bord, sans charger la

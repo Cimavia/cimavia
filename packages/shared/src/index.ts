@@ -582,6 +582,8 @@ export type {
   CreateReminderInput,
   ReminderDto,
   ReminderEntityType as ReminderEntityTypeType,
+  ReminderHistoryPageDto,
+  ReminderHistoryQuery,
   ReminderReason as ReminderReasonType,
   ReminderStatus as ReminderStatusType,
   ReminderSummaryDto,
@@ -591,6 +593,7 @@ export type {
 } from "./dto/reminder.schema";
 export {
   createReminderSchema,
+  REMINDER_HISTORY_PAGE_SIZE,
   REMINDER_NOTE_MAX_LENGTH,
   REMINDER_PAGE_SIZE,
   ReminderEntityType,
@@ -598,6 +601,8 @@ export {
   ReminderStatus,
   reminderDtoSchema,
   reminderEntityTypeSchema,
+  reminderHistoryPageDtoSchema,
+  reminderHistoryQuerySchema,
   reminderReasonSchema,
   reminderStatusSchema,
   reminderSummaryDtoSchema,
