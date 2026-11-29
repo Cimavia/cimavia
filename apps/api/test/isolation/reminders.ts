@@ -6,6 +6,7 @@ import { startOfProductDay, toDbDate } from "../../src/util/date.util";
 import { type Agent, billAndPublish, inviteFor, required, signUp } from "../support/actors";
 import { app, baseURL } from "../support/app";
 import { fromTemplate, inFuture, inPast, mondayOfCurrentWeek } from "../support/fixtures";
+import { remindersOf } from "../support/reminders";
 import { deleteAtLatest, publishAtLatest } from "../support/version";
 
 describe("Rappels du coach (#44)", () => {
@@ -30,7 +31,7 @@ describe("Rappels du coach (#44)", () => {
     updatedAt: string;
   };
 
-  const reminders = async (agent: Agent): Promise<Rmd[]> => (await agent.get("/reminders")).body;
+  const reminders = async (agent: Agent) => (await remindersOf(agent)) as Rmd[];
   const summary = async (agent: Agent) => (await agent.get("/reminders/summary")).body;
 
   beforeAll(async () => {
@@ -161,7 +162,8 @@ describe("Rappels du coach (#44)", () => {
    * ERREUR, et l'athlète recevrait un 500.
    */
   it("l'athlète n'a aucun accès aux rappels (403, jamais 500)", async () => {
-    expect((await athleteA1.get("/reminders")).status).toBe(403);
+    expect((await athleteA1.get("/reminders/pending")).status).toBe(403);
+    expect((await athleteA1.get("/reminders/handled")).status).toBe(403);
     // Le résumé est sous le même `@Roles` de classe : un athlète ne doit pas plus compter les
     // rappels que les lire. Sans la garde, l'extension Prisma lèverait — un 500, pas un 403.
     expect((await athleteA1.get("/reminders/summary")).status).toBe(403);
@@ -304,9 +306,7 @@ describe("Rappels dus dans le centre de notifications (#51)", () => {
   const unread = async (agent: Agent): Promise<number> =>
     (await agent.get("/me/notifications/unread-count")).body.count;
   const reminderOf = async (agent: Agent, id: string) =>
-    ((await agent.get("/reminders")).body as { id: string; dueAt: string }[]).find(
-      (r) => r.id === id,
-    );
+    (await remindersOf(agent)).find((r) => r.id === id);
 
   const DUE_NOTE = "Relancer le renouvellement du cycle";
 
@@ -487,7 +487,7 @@ describe("Report d'échéance d'un rappel (#105)", () => {
   };
 
   const reminderOf = async (agent: Agent, id: string): Promise<Rmd | undefined> =>
-    ((await agent.get("/reminders")).body as Rmd[]).find((r) => r.id === id);
+    ((await remindersOf(agent)) as Rmd[]).find((r) => r.id === id);
   const inboxIds = async (agent: Agent): Promise<string[]> =>
     ((await agent.get("/me/notifications")).body as { id: string }[]).map((e) => e.id);
   const unread = async (agent: Agent): Promise<number> =>
@@ -685,7 +685,7 @@ describe("Génération automatique des rappels (#47)", () => {
     return secret == null ? req : req.set(HEADER, secret);
   };
 
-  const reminders = async (agent: Agent): Promise<Rmd[]> => (await agent.get("/reminders")).body;
+  const reminders = async (agent: Agent) => (await remindersOf(agent)) as Rmd[];
   const reasonsOf = async (agent: Agent): Promise<string[]> =>
     (await reminders(agent))
       .map((r) => r.reason)
@@ -1068,7 +1068,7 @@ describe("Payer ou annuler une facture clôt son rappel « en retard » (#349)",
     request(baseURL).post("/internal/reminders/tick").set("x-cimavia-tick-secret", SECRET);
   const overdueReminderOf = async (invoiceId: string): Promise<Rmd> =>
     required(
-      ((await coachP.get("/reminders")).body as Rmd[]).find(
+      ((await remindersOf(coachP)) as Rmd[]).find(
         (r) => r.entityId === invoiceId && r.reason === "INVOICE_OVERDUE",
       ),
       "rappel de facture en retard",
@@ -1138,7 +1138,7 @@ describe("Payer ou annuler une facture clôt son rappel « en retard » (#349)",
   });
 
   it("le rappel manuel posé sur la même facture reste au coach", async () => {
-    const manual = ((await coachP.get("/reminders")).body as Rmd[]).find((r) => r.id === manualId);
+    const manual = ((await remindersOf(coachP)) as Rmd[]).find((r) => r.id === manualId);
     expect(manual).toMatchObject({ reason: null, status: "PENDING" });
   });
 

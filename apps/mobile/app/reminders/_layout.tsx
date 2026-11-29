@@ -7,7 +7,7 @@ import { CmvCapabilityGate } from "@/shared/component";
  * Le `@Roles([Role.COACH])` du contrôleur en fait un 403 ; cette garde évite d'émettre la requête.
  *
  * La garde est ICI et non dans l'écran : les hooks React s'exécutent avant tout `return`, une garde
- * en tête d'écran laisserait donc partir `GET /reminders` (tranché en #20).
+ * en tête d'écran laisserait donc partir `GET /reminders/pending` (tranché en #20).
  */
 export default function Layout() {
   return (

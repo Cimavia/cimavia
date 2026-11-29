@@ -160,7 +160,6 @@ describe("Requêtes SQL des listes du Coach : 1 athlète puis 4 (#629)", () => {
       // +1 (#611) : les participants de toutes les conversations, en un lot. +1 (#909) : la fin du
       // lien de chaque fil direct, en un lot aussi.
       "/conversations": 8,
-      "/reminders": 5,
       // Un segment par route (#106) : une lecture de moins que la liste qui servait les deux.
       "/reminders/pending": 4,
       "/reminders/handled": 4,

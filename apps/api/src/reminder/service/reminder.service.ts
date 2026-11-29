@@ -47,32 +47,6 @@ export class ReminderService {
   ) {}
 
   /**
-   * Les rappels du coach : ceux **à traiter** d'abord (le plus en retard en tête), puis les traités
-   * (les plus récemment touchés en tête).
-   *
-   * DEUX requêtes plutôt qu'un `orderBy` unique, et c'est le point important : avec une seule liste
-   * bornée, un coach ayant cent rappels traités verrait ses rappels À TRAITER tomber hors de la
-   * borne — l'écran cacherait précisément ce qu'il existe pour montrer. Chaque segment a donc sa
-   * borne, et son ordre naturel : l'urgence pour l'un, la récence pour l'autre.
-   */
-  async list(): Promise<ReminderDto[]> {
-    const [pending, handled] = await Promise.all([
-      this.db.reminder.findMany({
-        where: { status: ReminderStatus.PENDING },
-        orderBy: { dueAt: "asc" },
-        take: REMINDER_PAGE_SIZE,
-      }),
-      this.db.reminder.findMany({
-        where: { status: { not: ReminderStatus.PENDING } },
-        orderBy: { updatedAt: "desc" },
-        take: REMINDER_PAGE_SIZE,
-      }),
-    ]);
-
-    return this.toDtos([...pending, ...handled]);
-  }
-
-  /**
    * Les rappels **à traiter**, le plus en retard en tête (#106) — l'ordre de travail. Bornés à
    * `REMINDER_PAGE_SIZE`, sans page suivante : un coach qui a cent rappels en retard a un problème
    * que la pagination ne résout pas. Servis à part de l'historique, chacun avec sa borne : sur une
@@ -117,8 +91,7 @@ export class ReminderService {
 
   /**
    * Les compteurs de la tuile du tableau de bord et des segments de « Mes rappels », sans charger
-   * une seule ligne : trois `count` sur l'index, là où `list()` renverrait jusqu'à 200 rappels pour
-   * qu'on les mesure.
+   * une seule ligne : trois `count` sur l'index.
    *
    * **`dueCount` ne filtre PAS sur `readAt`**, contrairement à `countDueUnread` qui alimente le badge
    * de la cloche. La différence est le cœur de la méthode : `readAt` dit « vu dans le centre »,

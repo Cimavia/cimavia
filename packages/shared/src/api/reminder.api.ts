@@ -24,23 +24,17 @@ import type { ApiClient } from "./client";
  */
 export const reminderKeys = {
   all: ["reminders"] as const,
-  list: () => ["reminders", "list"] as const,
   /** Les rappels à traiter (#106) : une seule lecture, bornée, sans page suivante. */
   pending: () => ["reminders", "pending"] as const,
   /** L'historique, par pages (#106) : la clé d'une requête infinie. */
   history: () => ["reminders", "history"] as const,
-  // Sous la MÊME racine que la liste : toute mutation de rappel doit périmer le résumé aussi, et
+  // Sous la MÊME racine que les deux segments : toute mutation de rappel doit périmer le résumé aussi, et
   // `useReminderMutation` invalide déjà `all` d'un seul geste — le compteur suit sans une ligne de
   // plus. Une racine à part aurait laissé une tuile figée après un « marquer fait ».
   summary: () => ["reminders", "summary"] as const,
 };
 
 export type ReminderApi = {
-  /**
-   * Les rappels à traiter d'abord (le plus en retard en tête), puis les traités (les plus récemment
-   * touchés en tête). L'ordre est imposé par l'API : le client segmente, il ne retrie pas.
-   */
-  list: () => Promise<ReminderDto[]>;
   /**
    * Les rappels à traiter, le plus en retard en tête (#106) — `REMINDER_PAGE_SIZE` au plus, sans
    * page suivante : l'ordre de travail, imposé par l'API.
@@ -74,7 +68,6 @@ export type ReminderApi = {
 
 export function createReminderApi(api: ApiClient): ReminderApi {
   return {
-    list: () => api.get<ReminderDto[]>("/reminders"),
     pending: () => api.get<ReminderDto[]>("/reminders/pending"),
     history: (before) =>
       api.get<ReminderHistoryPageDto>(

@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type Agent, billAndPublish } from "../support/actors";
 import { baseURL } from "../support/app";
 import { grantPlan, type SharedPlanWorld, sharedPlanWorld } from "../support/plan-sharing";
+import { remindersOf } from "../support/reminders";
 import { publishAtLatest } from "../support/version";
 
 /**
@@ -24,7 +25,7 @@ describe("Facture d'un cycle partagé : elle suit le cycle, au nom de son propri
       .post("/internal/reminders/tick")
       .set("x-cimavia-tick-secret", "e2e-tick-secret-not-for-production");
   const overdueOf = async (agent: Agent, id: string) =>
-    ((await agent.get("/reminders")).body as { entityId: string; reason: string | null }[]).filter(
+    (await remindersOf(agent)).filter(
       (reminder) => reminder.entityId === id && reminder.reason === ReminderReason.INVOICE_OVERDUE,
     );
 
