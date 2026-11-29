@@ -196,6 +196,32 @@ function restoreParkedAndroid(): void {
   renameSync(PARKED_ANDROID_DIR, ANDROID_DIR);
 }
 
+/**
+ * Ce que la build e2e demande à Gradle, en plus de ce que fixe le prebuild (#904). Mesuré à froid
+ * sur 4 workers, comme le runner de la CI :
+ *
+ * - **La Metaspace à 1 Gio.** Le `gradle.properties` régénéré la plafonne à 512 Mio, et la build
+ *   y montait à 475 Mio avec le lint, 276 Mio sans. En CI (JDK 17), le plafond était dépassé : le
+ *   daemon tombait sur `OutOfMemoryError: Metaspace`, et l'APK ne sortait pas. Posé ici en `-D` :
+ *   le prebuild `--clean` réécrit le fichier à chaque build, et la ligne de commande l'emporte.
+ *   Elle remplace la ligne ENTIÈRE : `-Xmx2048m` reprend celle du prebuild du SDK 56, et se relit
+ *   à chaque montée d'Expo, qui pourrait la changer.
+ * - **Sans `lintVital`.** Il pèse à lui seul 200 Mio de Metaspace, et ce sont ses tâches qui
+ *   tombaient. Il ne protège rien pour une APK de test qui ne sort pas du runner ; les builds EAS
+ *   de la preview et de la prod le gardent. Retirer la tâche de l'app retire celles de chaque
+ *   bibliothèque, qu'elle seule demandait.
+ * - **Sans daemon.** Les daemons Gradle et Kotlin restaient en vie après la build, environ 7 Gio,
+ *   pendant que l'émulateur jouait les parcours sur le même runner. Une relance locale y perd le
+ *   démarrage d'un daemon, quelques secondes : ce qui fait gagner du temps, c'est le cache de
+ *   build, qui reste.
+ */
+const GRADLE_E2E_ARGS = [
+  "-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=1g",
+  "-x",
+  "lintVitalRelease",
+  "--no-daemon",
+];
+
 async function buildE2eAndroid(): Promise<void> {
   const env = {
     ...process.env,
@@ -217,7 +243,7 @@ async function buildE2eAndroid(): Promise<void> {
   // x86_64 seulement : l'émulateur, ici comme en CI. Toutes les ABI doubleraient le temps de build.
   await run(
     "./gradlew",
-    ["assembleRelease", "-PreactNativeArchitectures=x86_64", "--console=plain"],
+    ["assembleRelease", "-PreactNativeArchitectures=x86_64", "--console=plain", ...GRADLE_E2E_ARGS],
     { cwd: ANDROID_DIR, env },
   );
   copyFileSync(join(ANDROID_DIR, "app/build/outputs/apk/release/app-release.apk"), APK);
