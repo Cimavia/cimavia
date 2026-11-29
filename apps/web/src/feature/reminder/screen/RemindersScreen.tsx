@@ -1,6 +1,8 @@
 import { type ReminderDto, ReminderStatus } from "@cmv/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { reminderKeys } from "@/feature/reminder/api";
 import { ReminderCard } from "@/feature/reminder/component/ReminderCard";
 import {
   usePendingReminders,
@@ -46,6 +48,7 @@ export function RemindersScreen() {
   const summary = useReminderSummary();
   const nextPage = useNextBoxPage(history);
   const updateStatus = useUpdateReminderStatus();
+  const queryClient = useQueryClient();
 
   const shown = segment === "PENDING" ? pending : history;
   const totals = summary.data;
@@ -80,7 +83,10 @@ export function RemindersScreen() {
             title={t("common.errorTitle")}
             description={t("common.errorDescription")}
             retryLabel={t("common.retry")}
-            onRetry={() => shown.refetch()}
+            // La racine, comme au mobile, et non le seul segment : la panne qui a fait tomber la
+            // liste a souvent fait tomber le résumé, et les segments resteraient sans total. Elle
+            // ne relit que les lectures actives — l'historique fermé n'est pas demandé.
+            onRetry={() => void queryClient.invalidateQueries({ queryKey: reminderKeys.all })}
           />
         ) : null}
 

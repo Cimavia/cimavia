@@ -131,6 +131,18 @@ describe("RemindersScreen — les états", () => {
     expect(reminderApi.pending).toHaveBeenCalledTimes(2);
   });
 
+  // La même panne fait tomber le résumé : le réessai le relit aussi, les totaux reviennent.
+  it("relit aussi le résumé au réessai, et les segments retrouvent leur total", async () => {
+    vi.mocked(reminderApi.summary).mockRejectedValueOnce(new Error("réseau"));
+    const { user, getByRole, findByRole } = await mount({ pending: new Error("réseau") });
+    expect(getByRole("button", { name: "reminder.segmentName.HANDLED" })).toBeInTheDocument();
+
+    await user.click(getByRole("button", { name: "common.retry" }));
+
+    expect(await findByRole("button", { name: "reminder.segment.HANDLED" })).toBeInTheDocument();
+    expect(reminderApi.summary).toHaveBeenCalledTimes(2);
+  });
+
   // Deux lectures depuis #106 : l'historique en panne ne retire pas l'ordre de travail.
   it("la panne de l'historique n'éteint pas les rappels à traiter", async () => {
     const { user, getByRole, findByText, queryByText } = await mount({
