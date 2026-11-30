@@ -146,6 +146,28 @@ export {
   athleteSheetDtoSchema,
   updateAthleteSheetSchema,
 } from "./dto/athlete-sheet.schema";
+export type {
+  AttachAvatarInput,
+  AvatarColor,
+  AvatarDto,
+  AvatarMimeType,
+  RequestAvatarUploadUrlInput,
+  UpdateAvatarColorInput,
+} from "./dto/avatar.schema";
+export {
+  AVATAR_COLORS,
+  AVATAR_MAX_DIMENSION_PX,
+  AVATAR_MIME_TYPES,
+  attachAvatarSchema,
+  avatarColorOf,
+  avatarColorSchema,
+  avatarDtoSchema,
+  avatarMimeTypeSchema,
+  isAvatarColor,
+  MAX_AVATAR_SIZE_BYTES,
+  requestAvatarUploadUrlSchema,
+  updateAvatarColorSchema,
+} from "./dto/avatar.schema";
 export type { BlockGrid, GridMetric, GridRow, GridValueIssue } from "./dto/block-grid.schema";
 export {
   blockGridSchema,
