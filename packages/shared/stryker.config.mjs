@@ -10,6 +10,9 @@ import { fileURLToPath } from "node:url";
  * donc ici, avant que Stryker ne lance ses workers, qui en héritent.
  */
 process.env.TZ = "Europe/Paris";
+// Lu par `vitest.config.ts`, qui retire alors le projet de New York : le fuseau étant celui du
+// process, ses tests y tourneraient à Paris.
+process.env.CMV_STRYKER = "1";
 
 /** @type {import("@stryker-mutator/api/core").PartialStrykerOptions} */
 export default {
