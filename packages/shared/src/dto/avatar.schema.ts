@@ -61,9 +61,9 @@ export const avatarDtoSchema = z.object({
 export type AvatarDto = z.infer<typeof avatarDtoSchema>;
 
 /**
- * Les formats qu'une photo de profil peut avoir. Les deux apps réencodent en JPEG avant l'envoi
- * (`AVATAR_MAX_DIMENSION_PX`) ; PNG et WebP restent admis pour un client qui enverrait l'image
- * telle quelle, mais aucun HEIC : l'iPhone le convertit en JPEG au redimensionnement, et un
+ * Les formats qu'une photo de profil peut avoir. Les deux apps réencodent avant l'envoi
+ * (`AVATAR_MAX_DIMENSION_PX`), en JPEG ou en PNG pour une image transparente (`avatarEncodingOf`) ;
+ * WebP reste admis pour un client qui enverrait l'image telle quelle, mais aucun HEIC : l'iPhone le convertit en JPEG au redimensionnement, et un
  * navigateur ne saurait pas l'afficher.
  */
 export const AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;

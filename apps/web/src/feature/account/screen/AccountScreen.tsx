@@ -2,6 +2,7 @@ import { capabilitiesOf } from "@cmv/shared";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AvatarSection } from "@/feature/account/component/AvatarSection";
 import { CapabilitySection } from "@/feature/account/component/CapabilitySection";
 import { LanguageSection } from "@/feature/account/component/LanguageSection";
 import { LegalLinks } from "@/feature/legal";
@@ -11,7 +12,7 @@ import { appVersionLabel } from "@/shared/lib/app-version";
 import { authClient } from "@/shared/lib/auth";
 
 /**
- * Le compte : identité, capacités, notifications, langue, informations légales, suppression.
+ * Le compte : pastille, capacités, notifications, langue, informations légales, suppression.
  *
  * Hors des espaces de navigation, comme l'onglet Profil du mobile : ce n'est ni du coach ni de
  * l'athlète, c'est le compte. D'où son entrée dans le pied de la barre latérale, visible quel que
@@ -28,6 +29,9 @@ export function AccountScreen() {
   return (
     <AppShell title={t("account.title")}>
       <div className="flex flex-col gap-cmv-xl">
+        {/* En tête, et pour tous : c'est ce que les autres voient de soi (#119). */}
+        <AvatarSection />
+
         {/* Les notifications sont un réglage DU COMPTE, comme les casquettes : elles valent pour les
             deux espaces, et un compte à double capacité n'a qu'une seule boîte mail. Une Entreprise
             ne prend aucune casquette et ne reçoit aucun de ces événements. */}

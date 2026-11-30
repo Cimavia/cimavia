@@ -12,7 +12,12 @@ import { renderInRoute } from "../../../../test/render";
  */
 vi.mock("@/feature/account/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/feature/account/api")>();
-  return { ...actual, capabilityApi: { ...actual.capabilityApi, update: vi.fn() } };
+  return {
+    ...actual,
+    capabilityApi: { ...actual.capabilityApi, update: vi.fn() },
+    // La pastille a son propre test (`AvatarSection.test`) : ici, seulement qu'elle se lit.
+    avatarApi: { get: vi.fn().mockResolvedValue({ imageUrl: null, color: "sage" }) },
+  };
 });
 
 vi.mock("@/feature/notification", () => ({

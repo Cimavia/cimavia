@@ -30,6 +30,8 @@ export type { FeedbackCache } from "./api/athlete-feedback.cache";
 export { feedbackSaveMutation } from "./api/athlete-feedback.cache";
 export type { AthletePlanApi } from "./api/athlete-plan.api";
 export { createAthletePlanApi, myPlanKeys } from "./api/athlete-plan.api";
+export type { AvatarApi } from "./api/avatar.api";
+export { avatarKeys, createAvatarApi } from "./api/avatar.api";
 export type { CacheClient } from "./api/cache-client";
 export type { CapabilityApi } from "./api/capability.api";
 export { capabilityBlockerOf, capabilityKeys, createCapabilityApi } from "./api/capability.api";
@@ -867,6 +869,8 @@ export {
   athleteWeekNeighbours,
   defaultAthleteMonday,
 } from "./util/athlete-week.util";
+export type { AvatarCrop, AvatarEncoding } from "./util/avatar.util";
+export { avatarCropOf, avatarEncodingOf } from "./util/avatar.util";
 export type {
   BlockClock,
   GridCell,

@@ -1807,6 +1807,34 @@
         "ACTIVE_COACH": "Tu es encore rattaché à un coach : quitte-le depuis « Mes coachs », puis tu pourras retirer cette casquette."
       }
     },
+    "avatar": {
+      "title": "Photo de profil",
+      "description": "Ce que tes coachs et tes athlètes voient à côté de ton nom : ta photo, ou tes initiales sur la couleur de ton choix.",
+      "choose": "Choisir une photo",
+      "change": "Changer de photo",
+      "sending": "Envoi…",
+      "useInitials": "Revenir aux initiales",
+      "colors": "Couleur des initiales",
+      "color": {
+        "sage": "Sauge",
+        "sand": "Sable",
+        "lavender": "Lavande",
+        "slate": "Ardoise",
+        "rust": "Rouille",
+        "rose": "Rose",
+        "olive": "Olive",
+        "teal": "Sarcelle"
+      },
+      "toast": {
+        "photoSaved": "Photo enregistrée",
+        "photoRemoved": "Photo retirée : tes initiales la remplacent",
+        "colorSaved": "Couleur enregistrée"
+      },
+      "error": {
+        "unreadable": "Cette image ne se lit pas. Choisis une photo JPEG, PNG ou WebP.",
+        "load": "Ta pastille n'a pas pu être chargée. Tu peux tout de même envoyer une photo."
+      }
+    },
     "language": {
       "title": "Langue",
       "description": "Celle de l'app, de tes e-mails et de tes notifications.",
