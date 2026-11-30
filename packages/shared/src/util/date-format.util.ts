@@ -49,9 +49,19 @@ export function formatIsoDayNumber(isoDate: string, locale: string): string {
 }
 
 /**
+ * Le jour s'écrit-il avant le mois dans cette langue ? « 14 oct. » oui, « Oct 14 » non. Lu sur un
+ * rendu réel plutôt que sur une table de langues : `formatToParts` le dirait aussi, mais son
+ * support par Hermes n'est pas plus vérifié que celui de `formatRange` (ci-dessous).
+ */
+function dayLeads(locale: string): boolean {
+  return /^\d/.test(format("2026-01-23", locale, { day: "numeric", month: "short" }));
+}
+
+/**
  * « 12 – 18 oct. », « 28 sept. – 4 oct. », « 28 déc. 2026 – 3 janv. 2027 » — plage d'une semaine
- * de cycle. Le début ne tait son mois que si la fin porte le MÊME ; l'année n'apparaît que quand
- * elle change, des deux côtés.
+ * de cycle. Un mois partagé ne s'écrit qu'une fois, du côté où la langue le place : à la fin en
+ * français, au début en anglais (« Oct 12 – 18 », #89). L'année n'apparaît que quand elle change,
+ * des deux côtés.
  *
  * Pas d'`Intl.DateTimeFormat.prototype.formatRange`, qui ferait ce travail : son support par
  * Hermes n'est pas vérifié, et le composer ici garde au mobile le rendu que testent les tests Node.
@@ -67,10 +77,13 @@ export function formatIsoDateRange(
   const dayMonth: Intl.DateTimeFormatOptions = sameYear
     ? { day: "numeric", month: "short" }
     : { day: "numeric", month: "short", year: "numeric" };
+  const full = (isoDate: string) => format(isoDate, locale, dayMonth);
+  const day = (isoDate: string) => format(isoDate, locale, { day: "numeric" });
 
-  const start = format(startIsoDate, locale, sameMonth ? { day: "numeric" } : dayMonth);
-  const end = format(endIsoDate, locale, dayMonth);
-  return `${start} – ${end}`;
+  if (!sameMonth) return `${full(startIsoDate)} – ${full(endIsoDate)}`;
+  return dayLeads(locale)
+    ? `${day(startIsoDate)} – ${full(endIsoDate)}`
+    : `${full(startIsoDate)} – ${day(endIsoDate)}`;
 }
 
 /**

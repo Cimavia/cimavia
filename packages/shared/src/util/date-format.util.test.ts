@@ -139,6 +139,14 @@ describe("formatIsoDateRange", () => {
     expect(formatIsoDateRange("2026-10-05", "2027-10-07", "fr")).toBe("5 oct. 2026 – 7 oct. 2027");
   });
 
+  // En anglais, le mois précède le jour : c'est au DÉBUT qu'il s'écrit une fois, pas à la fin —
+  // « 12 – Oct 18 » se lisait comme deux dates mal coupées (#89).
+  it("place le mois partagé du côté où la langue l'écrit", () => {
+    expect(formatIsoDateRange("2026-10-12", "2026-10-18", "en")).toBe("Oct 12 – 18");
+    expect(formatIsoDateRange("2026-09-28", "2026-10-04", "en")).toBe("Sep 28 – Oct 4");
+    expect(formatIsoDateRange("2026-12-28", "2027-01-03", "en")).toBe("Dec 28, 2026 – Jan 3, 2027");
+  });
+
   it("lève sur une borne illisible, comme les autres formateurs", () => {
     expect(() => formatIsoDateRange("2026-09-28", "2026-10-40", "fr")).toThrow(
       "[date] date civile illisible : 2026-10-40",
