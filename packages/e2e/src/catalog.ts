@@ -11,13 +11,20 @@ export type Translate = (key: string, options?: TOptions) => string;
  *
  * Une clé absente LÈVE : i18next rendrait la clé elle-même, et le parcours chercherait à l'écran
  * `auth.login.submit` — un échec qui accuserait l'app, loin de sa cause.
+ *
+ * `language` est celle du catalogue, français par défaut : c'est elle qui choisit les règles de
+ * pluriel. Un catalogue anglais sert les écrans d'avant connexion d'un appareil en anglais (#88).
  */
-export function catalog(app: string, translation: Record<string, unknown>): Translate {
+export function catalog(
+  app: string,
+  translation: Record<string, unknown>,
+  language = "fr",
+): Translate {
   const i18n = createInstance();
   void i18n.init({
-    resources: { fr: { translation } },
-    lng: "fr",
-    fallbackLng: "fr",
+    resources: { [language]: { translation } },
+    lng: language,
+    fallbackLng: language,
     interpolation: { escapeValue: false },
     initAsync: false,
   });

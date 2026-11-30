@@ -225,6 +225,18 @@ export async function assertOneDevice(): Promise<void> {
 }
 
 /**
+ * Les langues de l'appareil, dans son ordre de préférence : celles que l'app lit à son lancement
+ * (`getLocales`, #88). `persist.sys.locale` n'existe qu'une fois la langue changée dans les
+ * réglages ; avant, c'est celle de l'image, `ro.product.locale` — `en-US` pour un AVD neuf, celui
+ * de la CI compris.
+ */
+export async function deviceLanguages(): Promise<string[]> {
+  const chosen = await adb("shell", "getprop", "persist.sys.locale");
+  const tags = chosen || (await adb("shell", "getprop", "ro.product.locale"));
+  return tags.split(",").filter((tag) => tag !== "");
+}
+
+/**
  * Règle l'appareil sur le fuseau des parcours, et rend de quoi remettre le sien. La séance « du
  * jour » est datée à Paris par le seed, et l'app la cherche dans le jour de l'appareil : un
  * émulateur à l'heure GMT — celui de la CI, ou un AVD neuf — ferait échouer le parcours la nuit,
