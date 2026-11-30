@@ -77,7 +77,11 @@ function AthleteIdentity({ athlete }: Readonly<{ athlete: CoachAthleteDto | null
   return (
     <View className="flex-row items-center gap-3">
       {/* Sans la liste (pas encore là), un fond neutre sans initiale : rien n'est inventé. */}
-      <CmvAvatar name={athlete?.athleteName ?? ""} avatar={athlete?.athleteAvatar ?? null} />
+      <CmvAvatar
+        name={athlete?.athleteName ?? ""}
+        avatar={athlete?.athleteAvatar ?? null}
+        size="header"
+      />
 
       <View className="flex-1 gap-1">
         {/* « — » si la liste n'est pas (encore) là : on ne fabrique pas un nom depuis l'id. */}

@@ -25,8 +25,11 @@ const TINTS: Readonly<Record<AvatarColor, { box: string; text: string }>> = {
 };
 const NEUTRAL = { box: "border border-cmv-border bg-cmv-surface-hi", text: "text-cmv-text-mid" };
 
+// `md` : une ligne de liste ; `header` : l'en-tête d'une fiche, qui pèse plus que ses lignes ;
+// `lg` : sa propre pastille, au Profil.
 const SIZES = {
   md: { box: "h-9 w-9 rounded-md", text: "text-xs" },
+  header: { box: "h-11 w-11 rounded-md", text: "text-base" },
   lg: { box: "h-20 w-20 rounded-xl", text: "text-2xl" },
 } as const;
 
