@@ -226,13 +226,17 @@ export async function assertOneDevice(): Promise<void> {
 
 /**
  * Les langues de l'appareil, dans son ordre de préférence : celles que l'app lit à son lancement
- * (`getLocales`, #88). `persist.sys.locale` n'existe qu'une fois la langue changée dans les
- * réglages ; avant, c'est celle de l'image, `ro.product.locale` — `en-US` pour un AVD neuf, celui
- * de la CI compris.
+ * (`getLocales`, #88). La LISTE est le réglage `system_locales` (« de-DE,en-US ») ;
+ * `persist.sys.locale` n'en garde que la première, qu'un appareil « Deutsch puis English » ferait
+ * résoudre en français pendant que l'app s'affiche en anglais. Avant tout choix dans les réglages,
+ * les deux sont vides (`settings` répond « null ») : c'est alors la langue de l'image,
+ * `ro.product.locale` — `en-US` pour un AVD neuf, celui de la CI compris.
  */
 export async function deviceLanguages(): Promise<string[]> {
-  const chosen = await adb("shell", "getprop", "persist.sys.locale");
-  const tags = chosen || (await adb("shell", "getprop", "ro.product.locale"));
+  const unset = (value: string) => value === "" || value === "null";
+  let tags = await adb("shell", "settings", "get", "system", "system_locales");
+  if (unset(tags)) tags = await adb("shell", "getprop", "persist.sys.locale");
+  if (unset(tags)) tags = await adb("shell", "getprop", "ro.product.locale");
   return tags.split(",").filter((tag) => tag !== "");
 }
 
