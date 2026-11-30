@@ -7,13 +7,52 @@ liste des domaines vivent dans l'index.
 
 ## P7 — i18n
 
-> **L'anglais n'est PAS de la dette** — c'est du périmètre v1.0 (CDC §4, §11) dont l'infrastructure
-> est déjà payée : zéro string en dur depuis P0 (vérifié par lint depuis
-> [#623](https://github.com/Cimavia/cimavia/issues/623), qui en a trouvé une), formats localisés en fonctions pures de
-> `@cmv/shared`, `Locale` et `User.locale` déjà en place. Il ne manque que `en.json`, la détection
-> (les deux apps forcent `lng: "fr"`, **délibérément** — sans ressource `en`, un appareil anglais
-> afficherait des libellés FR avec des dates EN) et la vérification des formats. Suivi par l'épic
-> [#71](https://github.com/Cimavia/cimavia/issues/71), hors de ce registre.
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| EN-1 | **Les documents légaux n'existent qu'en français** : confidentialité, mentions légales, CGU et suppression de compte. Un compte anglais y est mené en français (`LEGAL_LOCALES`, repli voulu en #778 : c'est le texte qui fait foi), y compris depuis l'inscription, où il les accepte. | 🟡 | [#938](https://github.com/Cimavia/cimavia/issues/938) |
+
+> **Tranché en [#88](https://github.com/Cimavia/cimavia/issues/88)** (`User.locale` est la langue du
+> COMPTE, pas une préférence parmi d'autres) : connecté, c'est elle qui s'applique, toujours — sur
+> le web, sur le téléphone, dans les e-mails et les push. La langue de l'appareil ne joue
+> qu'**avant** la session : écrans de connexion et d'inscription, puis la valeur que l'inscription
+> envoie. `resolveLocale` (`@cmv/shared`) porte cet ordre — compte, puis appareil, puis `fr` — pour
+> les deux apps. L'alternative, la langue de l'appareil d'abord, aurait fait recevoir à un coach des
+> e-mails dans une langue et l'app dans une autre, sans réglage qui dise laquelle gagne.
+>
+> Trois conséquences que le code ne justifie pas seul :
+>
+> - **Les comptes existants restent en `fr`, sans migration** : c'est ce que vaut leur colonne
+>   depuis P0, et c'est la langue dans laquelle ils ont toujours utilisé l'app. Un anglophone
+>   change la sienne dans son compte.
+> - **L'API refuse toute autre langue que celles de `Locale`**, à l'inscription comme à
+>   `/update-user` (`validator` de Better Auth, 400 `VALIDATION_ERROR`) : `en-GB` aussi. Le client
+>   ramène l'étiquette de l'appareil à une langue prise en charge avant de l'envoyer.
+> - **La section Langue n'appelle pas `changeLanguage`** : elle enregistre, la session relue porte
+>   la nouvelle langue, et `useAccountLocale` fait basculer l'app. L'interface ne parle donc jamais
+>   une langue que le compte n'a pas enregistrée.
+
+> **Tranché en [#88](https://github.com/Cimavia/cimavia/issues/88)** (sur le mobile, la langue se
+> règle dans le Profil, sur place) : la maquette (`athlete_profile.dc.html`) en fait une ligne
+> « Langue · Français » qui ouvre un écran à elle. Deux pastilles tiennent dans la page, et un
+> écran qui n'aurait contenu qu'elles ferait payer une navigation pour rien — le raisonnement de #66
+> pour les notifications. Sur le web, la section prend place dans « Mon compte », pour tout compte,
+> Entreprise comprise : elle lit l'app et reçoit des e-mails.
+
+> **Tranché en [#89](https://github.com/Cimavia/cimavia/issues/89)** (le format suit la LANGUE, pas
+> la région) : les formateurs reçoivent `i18n.language`, soit `en` et jamais `en-GB`. Un appareil
+> britannique lit donc « Oct 14, 2026 » et l'heure sur douze heures, comme un appareil américain.
+> Suivre la région demanderait de garder l'étiquette complète à côté de la langue du compte, qui
+> n'en a pas : `User.locale` vaut `en`. Deux écarts restent assumés, et figés par les tests de
+> `date-format.util.test.ts` : « 14 Wed » dans les colonnes de la vue semaine, motif de l'anglais
+> dans CLDR (`Ed` = `d E`), et les valeurs de `formatDecimal` sans séparateur de milliers, comme en
+> français. Le seul défaut trouvé, une plage « 12 – Oct 18 », est corrigé : le mois partagé
+> s'écrit du côté où la langue le place.
+
+> **Tranché en [#87](https://github.com/Cimavia/cimavia/issues/87)** (`en.json` est tenu par la CI,
+> pas par la relecture) : le contrôle **[G]** de `check:i18n` refuse une clé du `fr.json` sans
+> traduction, une traduction vide, des jetons différents (`{{x}}`, `<tag>`), un pluriel incomplet
+> et une clé anglaise sans source française. Le contrôle F (le tutoiement) reste branché sur les
+> seuls catalogues français.
 
 > **Tranché en #63** (le serveur a son propre catalogue, et c'est l'inverse du choix de #48) : les
 > e-mails sont traduits par un objet typé côté API (`infra/mail/locale/{fr,en}.ts`), pas par
@@ -24,22 +63,18 @@ liste des domaines vivent dans l'index.
 >   et ne se re-rend jamais. Il doit donc être traduit à l'écriture, dans la langue que la base
 >   connaît (`User.locale`) — à un instant où personne n'est authentifié et où aucun client
 >   n'existe, Better Auth appelant `sendResetPassword` seul.
-> - **L'anglais est écrit maintenant, dormant.** Le `satisfies MailStrings` en fait une obligation
->   de compilation : ajouter une valeur à `Locale` sans son catalogue ne compile pas. C'est le
->   premier anglais du dépôt — les catalogues clients n'ont que `fr.json` jusqu'à
->   [#71](https://github.com/Cimavia/cimavia/issues/71).
+> - **L'anglais est écrit dès #63, dormant jusqu'à #88.** Le `satisfies MailStrings` en fait une
+>   obligation de compilation : ajouter une valeur à `Locale` sans son catalogue ne compile pas.
 > - **Aucune couleur dans le rendu.** La règle dure n°3 interdit tout `#xxxxxx` hors `@cmv/tokens`,
 >   un client mail ne lit aucune classe Tailwind, et la palette est sombre par construction —
 >   `text.hi` serait illisible sur le fond blanc d'un client mail, que Gmail et Outlook
 >   réinversent de toute façon. Le jour où l'on voudra une marque dans l'e-mail, c'est
 >   `cmvColors` qu'il faudra rendre consommable par l'API, pas un hexadécimal à la main.
 >
-> Dette restante, et elle n'a pas d'issue : le libellé du **push** est toujours rendu côté serveur
-> et en français en dur (`NotificationService`). L'encadré de #48 annonçait qu'il « suivrait le
-> catalogue serveur de #63 » — le catalogue est là et l'accueillerait sans rien changer, mais #63
-> ne le demandait pas et rien ne l'a fait. Le déclencheur est l'activation de l'anglais
-> ([#71](https://github.com/Cimavia/cimavia/issues/71)) : avant elle, traduire un push n'a aucun
-> destinataire.
+> Le libellé du **push** l'a rejoint en [#937](https://github.com/Cimavia/cimavia/issues/937), avec
+> l'activation de l'anglais : `push` dans `MailStrings`, une entrée par événement, composée au moment
+> de l'envoi dans la langue du destinataire. Le motif d'un rappel y est traduit ; sa note part telle
+> que le coach l'a écrite.
 
 ---
 
@@ -325,7 +360,7 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| VE-1 | **Les refus de l'API sont rédigés en français côté serveur**, ceux de Zod compris depuis #319 (`frenchIssueMessage`, `apps/api/src/zod/`) : les clients les affichent tels quels (`apiErrorMessage`). Antérieur à #319 pour tous les autres refus — #319 y range ceux de Zod au lieu de les traduire côté client. | 🟢 | [#71](https://github.com/Cimavia/cimavia/issues/71) *(épic EN — aucune de ses sous-issues ne couvre encore les messages de l'API)* |
+| VE-1 | **Les refus de l'API sont rédigés en français côté serveur**, ceux de Zod compris depuis #319 (`frenchIssueMessage`, `apps/api/src/zod/`) : les clients les affichent tels quels (`apiErrorMessage`). Antérieur à #319 pour tous les autres refus — #319 y range ceux de Zod au lieu de les traduire côté client. | 🟡 | [#936](https://github.com/Cimavia/cimavia/issues/936) *(l'anglais est actif depuis #88 : un compte anglais lit ces refus en français)* |
 
 > **Tranché en [#319](https://github.com/Cimavia/cimavia/issues/319)** (un refus de Zod se traduit
 > côté API, pas côté client) : un titre de cycle de 201 caractères affichait « Too big: expected

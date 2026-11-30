@@ -417,7 +417,7 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| L-1 | **L'écriture des durées est figée en français, hors i18next** : `formatTrainingDuration` (`@cmv/shared`) rend « 45 s · 3' · 2'30 », notation qui n'a pas de sens en anglais. Pris en #528, qui en fait la seule voie d'affichage d'une durée d'entraînement. | 🟢 | — *(déclencheur : un catalogue d'interface anglais — l'`en.json` mobile actuel ne porte que les permissions iOS)* |
+| L-1 | **L'écriture des durées est figée en français, hors i18next** : `formatTrainingDuration` (`@cmv/shared`) rend « 45 s · 3' · 2'30 », notation qui n'a pas de sens en anglais. Pris en #528, qui en fait la seule voie d'affichage d'une durée d'entraînement. | 🟡 | — *(déclencheur atteint : l'anglais est actif depuis #88, et un anglophone écrit « 2:30 » ou « 3 min » ; issue proposée à la revue de #87-89)* |
 
 > **Tranché en [#520](https://github.com/Cimavia/cimavia/issues/520)** (une ligne par série, et les
 > lignes restent un tableau) : la grille d'une Séries montrait les lignes STOCKÉES, et le coach qui
