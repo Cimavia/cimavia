@@ -377,7 +377,11 @@ function checkApiRegistre() {
  * On compare des FAMILLES et non des clés : une famille est une clé débarrassée de son suffixe de
  * pluriel. L'anglais a le droit de pluraliser une phrase que le français écrit en une forme
  * (« {{count}} à traiter »), et `_zero` n'existe que là où une langue le veut ; exiger les mêmes
- * clés à l'identique refuserait une bonne traduction.
+ * clés à l'identique refuserait une bonne traduction. Il garde alors la clé NUE en plus : un appel
+ * sans `count` la cherche telle quelle, et sans elle `fallbackLng` servirait le français. Le
+ * contrôle ne sait pas si chaque appel passe un `count` : il exige la clé nue dès que le français
+ * l'a, même quand `_one` suffirait. Plus strict que nécessaire, mais sans coût — le singulier
+ * anglais s'écrit sous la clé nue, comme le français, et i18next l'y trouve pour `count: 1`.
  *
  * Les variables (`{{count}}`) et les balises de `<Trans>` (`<terms>`, `<feedbacks/>`) se comparent
  * sur l'union de la famille : une variable perdue s'affiche vide, une balise renommée casse le lien
@@ -423,6 +427,20 @@ function pluralGap(frKeys, enKeys) {
   return null;
 }
 
+// Les formes qu'une famille doit porter en anglais : le pluriel complet, et la clé nue quand le
+// français l'a — un appel sans `count` la demande, et i18next ne la déduit pas de `_one`.
+function formErrors(family, frKeys, enKeys) {
+  const errors = [];
+  const gap = pluralGap(frKeys, enKeys);
+  if (gap != null) errors.push(`[G] pluriel incomplet : ${family} (il manque ${gap})`);
+  if (frKeys.includes(family) && !enKeys.includes(family)) {
+    errors.push(
+      `[G] clé nue absente : ${family} (l'anglais ne l'a qu'au pluriel : y écrire le singulier)`,
+    );
+  }
+  return errors;
+}
+
 function checkTranslation(catalog, translation) {
   const errors = [];
   const fr = families(catalog);
@@ -444,8 +462,7 @@ function checkTranslation(catalog, translation) {
         `[G] jetons différents : ${family} (fr : ${listed(frTokens)} ; en : ${listed(enTokens)})`,
       );
     }
-    const gap = pluralGap(frKeys, enKeys);
-    if (gap != null) errors.push(`[G] pluriel incomplet : ${family} (il manque ${gap})`);
+    errors.push(...formErrors(family, frKeys, enKeys));
   }
 
   for (const family of en.keys()) {
