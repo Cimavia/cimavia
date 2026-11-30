@@ -1,3 +1,4 @@
+import type { AvatarDto } from "@cmv/shared";
 import { type ReactNode, useId, useState } from "react";
 import { IoChevronDown, IoChevronForward } from "react-icons/io5";
 import { cn } from "@/shared/util/cn.util";
@@ -7,6 +8,8 @@ import { CMV_TABLE } from "./table.style";
 export type CmvArchiveItem = {
   id: string;
   name: string;
+  /** La pastille de la contrepartie (#119) : la même que dans la liste en cours. */
+  avatar: AvatarDto;
   /** Ce que l'archive dit de la ligne, déjà traduit : « Suivi terminé le 20 nov. 2026 ». */
   detail: string;
   /** Ce qui se fait encore de la ligne : relire, jamais écrire. */
@@ -56,7 +59,7 @@ export function CmvArchiveList({ title, items }: Readonly<CmvArchiveListProps>) 
               )}
             >
               <span className="flex min-w-0 flex-1 items-center gap-cmv-sm">
-                <CmvAvatar name={item.name} />
+                <CmvAvatar name={item.name} avatar={item.avatar} />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-cmv-text-mid">{item.name}</span>
                   <span className="text-cmv-caption text-cmv-text-lo">{item.detail}</span>

@@ -61,7 +61,11 @@ const listConversations = vi.mocked(messageApi.listConversations);
 
 const INVITATION = {
   id: "inv_1",
-  issuer: { kind: "coach" as const, name: "Marc Keller" },
+  issuer: {
+    kind: "coach" as const,
+    name: "Marc Keller",
+    avatar: { imageUrl: null, color: "sage" as const },
+  },
   expiresAt: "2026-09-12T09:00:00.000Z",
   createdAt: "2026-09-05T09:00:00.000Z",
 };
@@ -70,8 +74,10 @@ const RELATION = {
   id: "rel_1",
   coachId: "u_coach",
   coachName: "Julie Renaud",
+  coachAvatar: { imageUrl: null, color: "sage" as const },
   athleteId: "u_athlete",
   athleteName: "Léa",
+  athleteAvatar: { imageUrl: null, color: "rose" as const },
   status: "ACTIVE",
   invitedAt: "2026-03-12T09:00:00.000Z",
   joinedAt: "2026-03-12T09:00:00.000Z",
@@ -89,6 +95,11 @@ const FROM_ORGANIZATION = {
   issuer: {
     kind: "organization" as const,
     name: "Fontainebleau Escalade",
+    avatar: { imageUrl: null, color: "sage" as const },
+    coaches: [
+      { name: "Claire Dumas", avatar: { imageUrl: null, color: "sage" as const } },
+      { name: "Marc Keller", avatar: { imageUrl: null, color: "sage" as const } },
+    ],
     coachNames: ["Claire Dumas", "Marc Keller"],
   },
 };
@@ -241,7 +252,10 @@ describe("MyCoachesScreen — l'invitation d'une entreprise (#602)", () => {
   // Liste vide = l'entreprise n'a pas encore de coach : un état à dire, pas un trou à laisser.
   it("dit que les coachs suivront dès leur arrivée quand l'entreprise n'en a pas", async () => {
     myInvitations.mockResolvedValue([
-      { ...FROM_ORGANIZATION, issuer: { ...FROM_ORGANIZATION.issuer, coachNames: [] } },
+      {
+        ...FROM_ORGANIZATION,
+        issuer: { ...FROM_ORGANIZATION.issuer, coaches: [], coachNames: [] },
+      },
     ]);
     await render();
 

@@ -127,6 +127,7 @@ function FormerCoaches({ coaches }: Readonly<{ coaches: CoachAthleteDto[] }>) {
   const items = coaches.map((coach) => ({
     id: coach.id,
     name: coach.coachName,
+    avatar: coach.coachAvatar,
     detail: endedText(coach.endedAt),
     actions: threadActions(directConversationWith(conversations.data, coach.coachId, "coach")),
   }));
@@ -188,7 +189,7 @@ function CoachRow({ coach }: Readonly<{ coach: CoachAthleteDto }>) {
   return (
     <View className="gap-3 rounded-lg border border-cmv-border bg-cmv-surface p-3">
       <View className="flex-row items-center gap-3">
-        <CmvAvatar name={coach.coachName} />
+        <CmvAvatar name={coach.coachName} avatar={coach.coachAvatar} />
         <View className="flex-1 gap-1">
           <CmvText className="text-cmv-text-hi" numberOfLines={1}>
             {coach.coachName}

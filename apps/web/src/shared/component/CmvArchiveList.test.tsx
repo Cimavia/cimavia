@@ -7,6 +7,7 @@ const ITEMS = [
   {
     id: "rel_1",
     name: "Léa",
+    avatar: { imageUrl: null, color: "rose" as const },
     detail: "Suivi terminé le 20 nov. 2026",
     actions: <span>Relire</span>,
   },

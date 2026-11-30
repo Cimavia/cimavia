@@ -1,8 +1,8 @@
-import { INVITATION_CARD_KEY, type PendingInvitationDto } from "@cmv/shared";
+import { type AvatarDto, INVITATION_CARD_KEY, type PendingInvitationDto } from "@cmv/shared";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { useAcceptInvitation, useDeclineInvitation } from "@/feature/coach/hook/useMyCoach";
-import { CmvButton, CmvConfirmButton, CmvText } from "@/shared/component";
+import { CmvAvatar, CmvButton, CmvConfirmButton, CmvText } from "@/shared/component";
 import { apiErrorMessage } from "@/shared/lib/api";
 import { formatDateTime } from "@/shared/util/date.util";
 
@@ -30,16 +30,20 @@ export function PendingInvitationCard({
 
   return (
     <View className="gap-3 rounded-lg border border-cmv-border bg-cmv-surface p-4">
-      <View className="gap-1">
-        <CmvText className="font-cmv-display text-cmv-text-hi text-lg">
-          {t(keys.title, { name: issuer.name })}
-        </CmvText>
-        <CmvText className="text-cmv-text-lo text-xs">
-          {t("coach.invitation.expires", { date: formatDateTime(invitation.expiresAt) })}
-        </CmvText>
+      <View className="flex-row items-center gap-3">
+        {/* Le visage de qui invite (#119) : on rejoint une personne, pas un nom. */}
+        <CmvAvatar name={issuer.name} avatar={issuer.avatar} />
+        <View className="flex-1 gap-1">
+          <CmvText className="font-cmv-display text-cmv-text-hi text-lg">
+            {t(keys.title, { name: issuer.name })}
+          </CmvText>
+          <CmvText className="text-cmv-text-lo text-xs">
+            {t("coach.invitation.expires", { date: formatDateTime(invitation.expiresAt) })}
+          </CmvText>
+        </View>
       </View>
 
-      {issuer.kind === "organization" ? <FutureCoaches names={issuer.coachNames} /> : null}
+      {issuer.kind === "organization" ? <FutureCoaches coaches={issuer.coaches} /> : null}
 
       <CmvButton
         label={
@@ -86,10 +90,12 @@ export function PendingInvitationCard({
  * Les Coachs qui suivront l'athlète s'il accepte. Liste VIDE = l'entreprise n'en a pas encore :
  * ils le suivront dès leur arrivée (#602) — un état à dire, pas une donnée manquante.
  */
-function FutureCoaches({ names }: Readonly<{ names: string[] }>) {
+function FutureCoaches({
+  coaches,
+}: Readonly<{ coaches: ReadonlyArray<{ name: string; avatar: AvatarDto }> }>) {
   const { t } = useTranslation();
 
-  if (names.length === 0) {
+  if (coaches.length === 0) {
     return (
       <CmvText className="text-cmv-text-mid text-sm">
         {t("coach.invitation.fromOrganization.noCoach")}
@@ -102,10 +108,11 @@ function FutureCoaches({ names }: Readonly<{ names: string[] }>) {
         {t("coach.invitation.fromOrganization.coaches")}
       </CmvText>
       {/* Deux Coachs peuvent porter le même nom ; la liste, figée, ne se réordonne jamais. */}
-      {names.map((name, index) => (
-        <CmvText key={`${index}:${name}`} className="text-cmv-text-hi">
-          {name}
-        </CmvText>
+      {coaches.map(({ name, avatar }, index) => (
+        <View key={`${index}:${name}`} className="flex-row items-center gap-2">
+          <CmvAvatar name={name} avatar={avatar} />
+          <CmvText className="text-cmv-text-hi">{name}</CmvText>
+        </View>
       ))}
     </View>
   );

@@ -128,6 +128,7 @@ function FormerCoaches({ coaches }: Readonly<{ coaches: CoachAthleteDto[] }>) {
     return {
       id: coach.id,
       name: coach.coachName,
+      avatar: coach.coachAvatar,
       detail: endedText(coach.endedAt),
       actions:
         thread == null ? null : (
@@ -191,7 +192,7 @@ function CoachRow({ coach }: Readonly<{ coach: CoachAthleteDto }>) {
   return (
     <div className={cn(GRID, CMV_TABLE.row, "px-cmv-lg py-cmv-md")}>
       <span className="flex items-center gap-cmv-sm">
-        <CmvAvatar name={coach.coachName} />
+        <CmvAvatar name={coach.coachName} avatar={coach.coachAvatar} />
         <span className="text-cmv-text-hi">{coach.coachName}</span>
       </span>
 

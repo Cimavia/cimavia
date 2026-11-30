@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TypesValuesOf } from "../type/generics.type";
+import { avatarDtoSchema } from "./avatar.schema";
 
 // Statut de la relation coach↔athlète.
 // PENDING : invitation acceptée mais lien pas encore actif (réservé si besoin d'un palier) ;
@@ -37,8 +38,11 @@ export const coachAthleteDtoSchema = z.object({
   id: z.string(),
   coachId: z.string(),
   coachName: z.string(),
+  /** La pastille de chacun (#118) : sa photo, ou ses initiales sur sa couleur. */
+  coachAvatar: avatarDtoSchema,
   athleteId: z.string(),
   athleteName: z.string(),
+  athleteAvatar: avatarDtoSchema,
   status: coachAthleteStatusSchema,
   invitedAt: z.iso.datetime(),
   joinedAt: z.iso.datetime().nullable(),

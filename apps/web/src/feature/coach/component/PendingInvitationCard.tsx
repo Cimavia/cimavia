@@ -1,4 +1,4 @@
-import { INVITATION_CARD_KEY, type PendingInvitationDto } from "@cmv/shared";
+import { type AvatarDto, INVITATION_CARD_KEY, type PendingInvitationDto } from "@cmv/shared";
 import { useTranslation } from "react-i18next";
 import { useAcceptInvitation, useDeclineInvitation } from "@/feature/coach/hook/useMyCoach";
 import { CmvAvatar, CmvButton, CmvCard, CmvConfirmButton } from "@/shared/component";
@@ -30,16 +30,20 @@ export function PendingInvitationCard({
   return (
     <CmvCard>
       <div className="flex flex-col gap-cmv-md">
-        <div className="flex flex-col gap-cmv-xs">
-          <h2 className="text-cmv-subtitle text-cmv-text-hi">
-            {t(keys.title, { name: issuer.name })}
-          </h2>
-          <p className="text-cmv-caption text-cmv-text-mid">
-            {t("coach.invitation.expires", { date: formatDateTime(invitation.expiresAt) })}
-          </p>
+        <div className="flex items-center gap-cmv-sm">
+          {/* Le visage de qui invite (#119) : on rejoint une personne, pas un nom. */}
+          <CmvAvatar name={issuer.name} avatar={issuer.avatar} />
+          <div className="flex flex-col gap-cmv-xs">
+            <h2 className="text-cmv-subtitle text-cmv-text-hi">
+              {t(keys.title, { name: issuer.name })}
+            </h2>
+            <p className="text-cmv-caption text-cmv-text-mid">
+              {t("coach.invitation.expires", { date: formatDateTime(invitation.expiresAt) })}
+            </p>
+          </div>
         </div>
 
-        {issuer.kind === "organization" ? <FutureCoaches names={issuer.coachNames} /> : null}
+        {issuer.kind === "organization" ? <FutureCoaches coaches={issuer.coaches} /> : null}
 
         <div className="flex flex-wrap items-center gap-cmv-sm">
           <CmvButton disabled={busy} onClick={() => accept.mutate(invitation.id)}>
@@ -70,10 +74,12 @@ export function PendingInvitationCard({
  * Les Coachs qui suivront l'athlète s'il accepte. Liste VIDE = l'entreprise n'en a pas encore :
  * ils le suivront dès leur arrivée (#602) — un état à dire, pas une donnée manquante.
  */
-function FutureCoaches({ names }: Readonly<{ names: string[] }>) {
+function FutureCoaches({
+  coaches,
+}: Readonly<{ coaches: ReadonlyArray<{ name: string; avatar: AvatarDto }> }>) {
   const { t } = useTranslation();
 
-  if (names.length === 0) {
+  if (coaches.length === 0) {
     return (
       <p className="text-cmv-body text-cmv-text-mid">
         {t("coach.invitation.fromOrganization.noCoach")}
@@ -87,9 +93,9 @@ function FutureCoaches({ names }: Readonly<{ names: string[] }>) {
       </p>
       <ul className="flex flex-wrap gap-cmv-md">
         {/* Deux Coachs peuvent porter le même nom ; la liste, figée, ne se réordonne jamais. */}
-        {names.map((name, index) => (
+        {coaches.map(({ name, avatar }, index) => (
           <li key={`${index}:${name}`} className="flex items-center gap-cmv-sm">
-            <CmvAvatar name={name} />
+            <CmvAvatar name={name} avatar={avatar} />
             <span className="text-cmv-text-hi">{name}</span>
           </li>
         ))}

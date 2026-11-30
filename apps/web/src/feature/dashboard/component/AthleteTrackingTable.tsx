@@ -85,7 +85,7 @@ export function AthleteTrackingTable({
             className={`${GRID} border-cmv-border border-b px-cmv-lg py-cmv-md last:border-b-0`}
           >
             <span className="flex min-w-0 items-center gap-cmv-sm">
-              <CmvAvatar name={row.athleteName} />
+              <CmvAvatar name={row.athleteName} avatar={row.athleteAvatar} />
               <span className="truncate text-cmv-body text-cmv-text-hi">
                 {athleteLabel(row.athleteId, row.athleteName)}
               </span>

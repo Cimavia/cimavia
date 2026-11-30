@@ -1,6 +1,6 @@
 import { type CoachAthleteDto, required } from "@cmv/shared";
 import type { CoachAthlete } from "@prisma/client";
-import type { UserDirectoryService } from "./service/user-directory.service";
+import type { Identity, UserDirectoryService } from "./service/user-directory.service";
 
 // Source unique du mapping de la relation coach↔athlète : `RelationService` (lecture) ET
 // `InvitationService` (redemption) la renvoient — deux copies divergeraient tôt ou tard.
@@ -10,18 +10,21 @@ import type { UserDirectoryService } from "./service/user-directory.service";
 // direct n'en a pas : `null` y veut dire « aucune entreprise ».
 export function toCoachAthleteDto(
   relation: CoachAthlete,
-  namesById: Map<string, string>,
+  identitiesById: Map<string, Identity>,
+  organizationNames: Map<string, string>,
 ): CoachAthleteDto {
   const missing = `[account] utilisateur introuvable pour la relation ${relation.id}`;
-  const coachName = required(namesById.get(relation.coachId), missing);
-  const athleteName = required(namesById.get(relation.athleteId), missing);
+  const coach = required(identitiesById.get(relation.coachId), missing);
+  const athlete = required(identitiesById.get(relation.athleteId), missing);
 
   return {
     id: relation.id,
     coachId: relation.coachId,
-    coachName,
+    coachName: coach.name,
+    coachAvatar: coach.avatar,
     athleteId: relation.athleteId,
-    athleteName,
+    athleteName: athlete.name,
+    athleteAvatar: athlete.avatar,
     status: relation.status,
     invitedAt: relation.invitedAt.toISOString(),
     joinedAt: relation.joinedAt?.toISOString() ?? null,
@@ -29,7 +32,7 @@ export function toCoachAthleteDto(
     organizationName:
       relation.organizationId == null
         ? null
-        : required(namesById.get(relation.organizationId), missing),
+        : required(organizationNames.get(relation.organizationId), missing),
     // Une ligne `CoachAthlete` ne peut PAS être auto-relationnelle (CHECK `coach_athlete_not_self`,
     // #11) : ce qui vient d'ici n'est jamais soi. L'entrée d'auto-coaching est synthétisée à part.
     isSelf: false,
@@ -42,15 +45,13 @@ export function toCoachAthleteDto(
  * l'acceptation, qui rend désormais plusieurs liens d'un coup.
  */
 export async function withNames(
-  users: Pick<UserDirectoryService, "namesByIds">,
+  users: Pick<UserDirectoryService, "identitiesByIds" | "namesByIds">,
   relations: CoachAthlete[],
 ): Promise<CoachAthleteDto[]> {
-  const names = await users.namesByIds(
-    relations.flatMap((relation) => [
-      relation.coachId,
-      relation.athleteId,
-      ...(relation.organizationId == null ? [] : [relation.organizationId]),
-    ]),
-  );
-  return relations.map((relation) => toCoachAthleteDto(relation, names));
+  // Les deux parties avec leur pastille (#118) ; l'entreprise par son seul nom, sans pastille.
+  const [identities, organizationNames] = await Promise.all([
+    users.identitiesByIds(relations.flatMap((relation) => [relation.coachId, relation.athleteId])),
+    users.namesByIds(relations.flatMap((relation) => relation.organizationId ?? [])),
+  ]);
+  return relations.map((relation) => toCoachAthleteDto(relation, identities, organizationNames));
 }

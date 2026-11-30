@@ -17,6 +17,9 @@ export function mondayOfCurrentWeek(): string {
 export const inPast = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 export const inFuture = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
+// La pastille d'un compte sans photo (#119) : ses initiales, sur une couleur que l'id décide.
+export const NO_PHOTO = { imageUrl: null, color: expect.any(String) };
+
 export type DocumentFile = { fileName: string; mimeType: string; size: number };
 
 export const jpeg = (fileName: string): DocumentFile => ({

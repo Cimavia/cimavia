@@ -4,6 +4,7 @@ import { fr } from "../../src/infra/mail/locale/fr";
 import { PrismaService } from "../../src/infra/prisma/prisma.service";
 import { type Agent, idOf, required, signUpUnverified, signUpWith } from "../support/actors";
 import { app, sentMails } from "../support/app";
+import { NO_PHOTO } from "../support/fixtures";
 
 /**
  * L'entreprise ajoute des Coachs à son équipe (#601), et invite des athlètes que tous ses Coachs
@@ -399,6 +400,8 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
       issuer: {
         kind: "organization",
         name: "org-ath-f@cmv.test",
+        coaches: [{ name: "org-ath-c@cmv.test" }, { name: "org-ath-m@cmv.test" }],
+        // Les noms seuls, pour les clients d'avant #119 (PP-1).
         coachNames: ["org-ath-c@cmv.test", "org-ath-m@cmv.test"],
       },
     });
@@ -525,7 +528,10 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
     const id = await invite(company, "org-ath-both@cmv.test", InvitationRole.ATHLETE);
 
     const card = required((await both.agent.get("/invitations/for-me")).body[0], "invitation");
-    expect(card.issuer.coachNames).toEqual(["org-ath-c@cmv.test", "org-ath-m@cmv.test"]);
+    expect(card.issuer.coaches.map((coach: { name: string }) => coach.name)).toEqual([
+      "org-ath-c@cmv.test",
+      "org-ath-m@cmv.test",
+    ]);
     const accepted = await both.agent.post(`/invitations/${id}/accept`);
 
     expect(accepted.status).toBe(201);
@@ -583,6 +589,8 @@ describe("Une entreprise sans Coach, et la garde anti-boucle (#602)", () => {
     expect(card.issuer).toEqual({
       kind: "organization",
       name: "org-empty-f@cmv.test",
+      avatar: NO_PHOTO,
+      coaches: [],
       coachNames: [],
     });
     const accepted = await athlete.post(`/invitations/${id}/accept`);

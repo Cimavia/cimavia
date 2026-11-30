@@ -1,3 +1,4 @@
+import type { AvatarDto } from "@cmv/shared";
 import { cmvColors } from "@cmv/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import { type ReactNode, useState } from "react";
@@ -11,6 +12,8 @@ export type CmvArchiveAction = { label: string; onPress: () => void };
 export type CmvArchiveItem = {
   id: string;
   name: string;
+  /** La pastille de la contrepartie (#119) : la même que dans la liste en cours. */
+  avatar: AvatarDto;
   /** Ce que l'archive dit de la ligne, déjà traduit : « Suivi terminé le 20 nov. 2026 ». */
   detail: string;
   actions: readonly CmvArchiveAction[];
@@ -65,7 +68,7 @@ export function CmvArchiveList({ title, items, notice }: Readonly<CmvArchiveList
               className="gap-3 rounded-lg border border-cmv-border bg-cmv-surface p-3"
             >
               <View className="flex-row items-center gap-3">
-                <CmvAvatar name={item.name} />
+                <CmvAvatar name={item.name} avatar={item.avatar} />
                 <View className="flex-1 gap-1">
                   <CmvText className="text-cmv-text-mid" numberOfLines={1}>
                     {item.name}

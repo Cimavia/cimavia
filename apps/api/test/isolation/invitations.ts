@@ -11,6 +11,7 @@ import {
   signUpWith,
 } from "../support/actors";
 import { app, sentMails } from "../support/app";
+import { NO_PHOTO } from "../support/fixtures";
 
 /**
  * L'adresse d'une invitation nominative est tapée par le COACH, celle du compte par l'athlète
@@ -73,7 +74,12 @@ describe("Invitations qui m'attendent, et refus (#146)", () => {
 
     const entry = required((await athlete.get("/invitations/for-me")).body[0], "invitation reçue");
     expect(Object.keys(entry).sort()).toEqual(["createdAt", "expiresAt", "id", "issuer"]);
-    expect(entry.issuer).toEqual({ kind: "coach", name: "fm-shape-coach@cmv.test" });
+    // Sa pastille aussi (#119) : sans photo, les initiales sur une couleur — jamais son adresse.
+    expect(entry.issuer).toEqual({
+      kind: "coach",
+      name: "fm-shape-coach@cmv.test",
+      avatar: NO_PHOTO,
+    });
   });
 
   // Plus d'invitation générique (#390) : sans adresse, elle n'apparaîtrait à personne.

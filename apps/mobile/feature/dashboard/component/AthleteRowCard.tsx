@@ -1,14 +1,13 @@
 import {
   type AthleteRow,
   INVOICE_STATE_BADGE,
-  initialsOf,
   type UnreadCountTone,
   unreadCountTone,
 } from "@cmv/shared";
 import { router } from "expo-router";
 import { Trans, useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
-import { CmvBadge, CmvText } from "@/shared/component";
+import { CmvAvatar, CmvBadge, CmvText } from "@/shared/component";
 import { useAthleteLabel } from "@/shared/hook/useAthleteLabel";
 
 // Valeurs attendues derrière les clés i18n assemblées de ce fichier — lues par
@@ -48,11 +47,7 @@ export function AthleteRowCard({ row }: Readonly<AthleteRowCardProps>) {
       onPress={() => router.push(`/athlete/${row.athleteId}`)}
       className="flex-row items-center gap-3 rounded-lg border border-cmv-border bg-cmv-surface p-3"
     >
-      <View className="h-9 w-9 items-center justify-center rounded-md bg-cmv-surface-hi">
-        <CmvText className="font-cmv-display text-cmv-text-mid text-xs">
-          {initialsOf(row.athleteName)}
-        </CmvText>
-      </View>
+      <CmvAvatar name={row.athleteName} avatar={row.athleteAvatar} />
 
       <View className="flex-1 gap-1">
         <CmvText className="text-cmv-text-hi" numberOfLines={1}>

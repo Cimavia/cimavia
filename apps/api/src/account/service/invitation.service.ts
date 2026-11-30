@@ -29,7 +29,7 @@ import {
 import { issuerOf, toInvitationDto, toPendingInvitationDto } from "../invitation.mapper";
 import { CoachGraphService } from "./coach-graph.service";
 import { OrganizationLinkService } from "./organization-link.service";
-import { UserDirectoryService } from "./user-directory.service";
+import { type Identity, UserDirectoryService } from "./user-directory.service";
 
 const ALREADY_FOLLOWED = "Tu es déjà suivi par ce coach";
 
@@ -183,24 +183,24 @@ export class InvitationService {
       orderBy: { createdAt: "asc" },
       select: { organizationId: true, coachId: true },
     });
-    const names = await this.users.namesByIds([
+    const identities = await this.users.identitiesByIds([
       ...issuerIds,
       ...coaches.map((coach) => coach.coachId),
     ]);
 
-    const coachNamesByOrganization = new Map<string, string[]>();
+    const coachesByOrganization = new Map<string, Identity[]>();
     for (const coach of coaches) {
-      const coachName = required(
-        names.get(coach.coachId),
+      const identity = required(
+        identities.get(coach.coachId),
         `[account] coach introuvable pour l'entreprise ${coach.organizationId}`,
       );
-      coachNamesByOrganization.set(coach.organizationId, [
-        ...(coachNamesByOrganization.get(coach.organizationId) ?? []),
-        coachName,
+      coachesByOrganization.set(coach.organizationId, [
+        ...(coachesByOrganization.get(coach.organizationId) ?? []),
+        identity,
       ]);
     }
     return invitations.map((invitation) =>
-      toPendingInvitationDto(invitation, names, coachNamesByOrganization),
+      toPendingInvitationDto(invitation, identities, coachesByOrganization),
     );
   }
 

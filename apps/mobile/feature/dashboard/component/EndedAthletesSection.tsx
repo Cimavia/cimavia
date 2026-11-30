@@ -31,6 +31,7 @@ export function EndedAthletesSection({
   const items = athletes.map((athlete) => ({
     id: athlete.id,
     name: athlete.athleteName,
+    avatar: athlete.athleteAvatar,
     detail: endedText(athlete.endedAt),
     actions: [
       ...threadActions(directConversationWith(conversations, athlete.athleteId, "athlete")),
