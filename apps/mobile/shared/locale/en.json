@@ -1,4 +1,237 @@
 {
+  "exercise": {
+    "metric": {
+      "repetitions": "Reps",
+      "effortDuration": "Work duration",
+      "distance": "Distance",
+      "rounds": "Rounds",
+      "load": "Load",
+      "percentRm": "% RM",
+      "rpe": "RPE",
+      "heartRate": "Heart rate",
+      "pace": "Pace",
+      "grade": "Climbing grade (FR)",
+      "incline": "Incline",
+      "restBetweenSets": "Rest between sets",
+      "restBetweenRounds": "Rest between rounds",
+      "tempo": "Tempo",
+      "passCount": "Number of passes",
+      "label": "Label",
+      "note": "Note"
+    },
+    "unit": {
+      "none": "No unit",
+      "reps": "reps",
+      "repsPerSide": "reps per side",
+      "rounds": "rounds",
+      "meters": "m",
+      "kilometers": "km",
+      "kilograms": "kg",
+      "kilogramsAdded": "kg added",
+      "percent": "%",
+      "percentBodyweight": "% bodyweight",
+      "percentHrMax": "% HRmax",
+      "bpm": "bpm",
+      "degrees": "°"
+    }
+  },
+  "plan": {
+    "rest": "Rest",
+    "outOfCycle": "This week isn't part of any of your cycles.",
+    "doneCount": "{{done}}/{{total}} sessions done",
+    "week": {
+      "previous": "Previous week",
+      "today": "Today",
+      "next": "Next week"
+    },
+    "weekType": {
+      "TRAINING": "Training",
+      "DELOAD": "Deload"
+    },
+    "sessionStatus": {
+      "PLANNED": "To do",
+      "DONE": "Done",
+      "SKIPPED": "Skipped"
+    },
+    "empty": {
+      "title": "No sessions scheduled",
+      "description": "Your coaches haven't published any plan yet. As soon as a cycle is published, your sessions will show up here."
+    },
+    "sessions": {
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "empty": "No sessions",
+      "emptyHint": "Nothing to show yet."
+    },
+    "session": {
+      "exerciseCount": "{{count}} exercise(s)",
+      "notes": "Coach's instructions",
+      "link": "Document",
+      "documentOffline": "This document isn't on your phone. Reconnect to open it.",
+      "documentUnavailable": "This document couldn't be opened.",
+      "showInstructions": "Show instructions",
+      "hideInstructions": "Hide instructions",
+      "emptyTitle": "No detailed breakdown",
+      "emptyDescription": "This session has no exercises listed. You can still give feedback on it.",
+      "emptyDescriptionClosed": "This session has no exercises listed.",
+      "followEnded": "{{ended}}: this session can be read, but no longer given feedback."
+    },
+    "timer": {
+      "pause": "Pause",
+      "resume": "Resume",
+      "skip": "Skip",
+      "add": "+ {{seconds}} s",
+      "notArmed": "The timer won't ring with your phone put away: allow notifications.",
+      "stop": "Stop",
+      "nextBody": "{{segment}} · {{duration}}",
+      "awaiting": "The clock restarts when you're done.",
+      "channelName": "Timers"
+    },
+    "cycle": {
+      "week": "W{{number}}/{{total}} · {{type}}",
+      "coach": "by {{name}}"
+    },
+    "blocks": {
+      "count": "{{count}} block",
+      "count_other": "{{count}} blocks",
+      "open": "Open block {{block}}",
+      "openShort": "Open",
+      "back": "Back to the session",
+      "missing": "This block is no longer in the session: your coach probably changed it.",
+      "oneRound": "One round",
+      "tracking": "My tracking",
+      "blockDone": "Block done",
+      "runTimer": "Start the clock"
+    },
+    "clock": {
+      "title": {
+        "DO": "Your turn",
+        "REST": "Rest",
+        "BEEP": "Until the next beep",
+        "EFFORT": "Work",
+        "CAP": "Time left",
+        "UP": "Time elapsed"
+      },
+      "outOf": "of {{duration}}",
+      "limit": "limit {{duration}}",
+      "next": "Next",
+      "done": "I'm done",
+      "ownPace": "You go at your own pace. Nothing is saved when you stop.",
+      "lastBody": "Block finished."
+    }
+  },
+  "media": {
+    "audio": {
+      "unavailable": "Couldn't play the voice note. Check your connection, then press play.",
+      "seek": "Position in the voice note",
+      "position": "{{current}} of {{total}}",
+      "play": "Play the voice note",
+      "pause": "Pause the voice note"
+    },
+    "image": {
+      "open": "Enlarge photo",
+      "close": "Close photo"
+    },
+    "video": {
+      "label": "Video",
+      "labelWithDuration": "Video, {{duration}}",
+      "close": "Close video",
+      "openError": "Video playback failed. Check your connection, then reopen it.",
+      "refreshError": "Couldn't open the video. Check your connection and try again."
+    }
+  },
+  "feedback": {
+    "title": "Session feedback",
+    "subtitle": "Your coach sees your feedback right away.",
+    "open": "Give feedback on the session",
+    "openDone": "View / edit my feedback",
+    "openRead": "Reread my feedback",
+    "followEnded": "{{ended}}: this feedback can be read, no longer added to.",
+    "followEndedEmpty": "No feedback was given on this session before the coaching ended.",
+    "contentLabel": "Feedback on the session",
+    "contentPlaceholder": "How it felt, difficulties, what worked…",
+    "contentHint": "You can add to your feedback later.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Feedback saved.",
+    "saveError": "Couldn't save the feedback. Check your connection.",
+    "media": {
+      "title": "Photos, videos and voice notes",
+      "addMedia": "Add photos or videos",
+      "addAudio": "Voice note",
+      "remaining": "{{photos}} photo(s), {{videos}} video(s) and {{audios}} voice note(s) left.",
+      "remove": "Remove",
+      "uploading": "Uploading… {{percent}}%",
+      "retrying": "Connection lost — retrying {{attempt}}/{{max}}…",
+      "batchProgress": "Sending {{index}} / {{total}} — {{fileName}}",
+      "recapTitle": "These files weren't attached:",
+      "noSlotImage": "No room left for a photo in this feedback.",
+      "noSlotVideo": "No room left for a video in this feedback.",
+      "unnamedFile": "Unnamed file",
+      "permission": "cimavia needs access to your photos to attach them to the feedback.",
+      "imageTooBig": "This photo exceeds {{max}} MB, even after compression.",
+      "videoTooBig": "This video exceeds {{max}} MB. Film a shorter clip or lower the quality in the camera.",
+      "videoTooLong": "This video exceeds {{max}} seconds.",
+      "audioTooBig": "This voice note exceeds {{max}} MB.",
+      "audioTooLong": "A voice note can't exceed {{max}} minutes.",
+      "videoFormat": "This video format isn't supported. Film from the camera app.",
+      "unreadable": "This file can't be read.",
+      "uploadError": "The upload failed. Check your connection and try again.",
+      "removeError": "Removal failed. Check your connection and try again.",
+      "storageUnreachable": "The media server can't be reached from your phone. Try again on another network.",
+      "storageRejected": "The server rejected this file. Try again; if it keeps happening, let your coach know."
+    },
+    "coach": {
+      "title": "Feedback",
+      "toProcessCount": "{{count}} to handle",
+      "filterLabel": "Feedback shown",
+      "replied": "Replied",
+      "repliedBy": "Replied by {{name}}",
+      "mediaOnly": "Feedback without text.",
+      "mediaCount": "{{count}} media",
+      "media": "Attached media",
+      "next": {
+        "loading": "Loading more feedback…",
+        "error": "More feedback couldn't be loaded."
+      }
+    },
+    "inbox": {
+      "filter": {
+        "todo": "To handle",
+        "unread": "Unread",
+        "all": "All"
+      },
+      "allDone": {
+        "title": "All handled!",
+        "description": "Nothing is waiting for you to read or reply. New feedback from your athletes will arrive here."
+      },
+      "allRead": {
+        "title": "All read!",
+        "description": "No pending feedback. New feedback from your athletes will show up here."
+      },
+      "empty": {
+        "title": "No feedback",
+        "description": "As soon as an athlete gives feedback on a session, it will show up here."
+      }
+    },
+    "tracking": {
+      "title": "What you checked off",
+      "edit": "Correct the count for {{exercise}}",
+      "open": "Correct",
+      "close": "Done",
+      "untracked": "no count",
+      "hint": "Read-only — correctable with a tap. It informs your feedback, it doesn't fill it in."
+    },
+    "detail": {
+      "tracking": "What the athlete checked off"
+    },
+    "reply": {
+      "title": "Replies",
+      "threadError": "Couldn't open the conversation. Try again in a moment.",
+      "self": "This feedback is your own: there's no one to reply to.",
+      "followEnded": "{{ended}}: replies can be read, no longer answered."
+    }
+  },
   "permission": {
     "ios": {
       "photoLibrary": "cimavia needs access to your photo library to attach photos and videos to a session feedback or a message.",
@@ -6,8 +239,127 @@
     }
   },
   "block": {
+    "preset": {
+      "series": "Sets",
+      "emom": "EMOM",
+      "amrap": "AMRAP",
+      "tabata": "Tabata",
+      "forTime": "For time",
+      "free": "Free"
+    },
+    "disabled": {
+      "roundsWithBeep": "With a beep, set a number of rounds.",
+      "roundsWithCycle": "With fixed work and rest, set a number of rounds.",
+      "beepIsRest": "The time before the beep already serves as rest.",
+      "includedInCycle": "Already included in the fixed rest.",
+      "singlePass": "A single pass: choose a number of rounds.",
+      "clockRuns": "The clock is running: the athlete rests on their own time.",
+      "capAlready": "Not needed: the block already lasts {{cap}}.",
+      "durationDerived": "Not needed: the duration is computed ({{count}} × {{unit}} = {{total}})."
+    },
+    "settings": {
+      "tooFewBeeps": "At least {{count}} beeps for {{count}} exercises.",
+      "tooFewIntervals": "At least {{count}} intervals for {{count}} exercises."
+    },
+    "every": {
+      "second": "every second",
+      "minute": "every minute",
+      "hour": "every hour",
+      "interval": "every {{duration}}"
+    },
+    "count": {
+      "sets": "{{count}} set",
+      "sets_other": "{{count}} sets",
+      "rounds": "{{count}} round",
+      "rounds_other": "{{count}} rounds",
+      "beeps": "{{count}} beep",
+      "beeps_other": "{{count}} beeps",
+      "intervals": "{{count}} interval",
+      "intervals_other": "{{count}} intervals"
+    },
+    "pace": {
+      "ownPace": "at your own pace",
+      "fastest": "as fast as possible"
+    },
+    "phrase": {
+      "once": "Once, {{pace}}",
+      "onceEach": "Each exercise once, {{pace}}",
+      "max": "As many rounds as possible in {{cap}}",
+      "rounds": "{{rounds}} {{pace}}",
+      "roundsBeep": "{{rounds}}, a beep {{every}}",
+      "roundsCycle": "{{rounds}}: {{work}} work, {{rest}} rest",
+      "restBetweenExercises": "{{rest}} between exercises",
+      "restBetweenSets": "{{rest}} rest between sets",
+      "restBetweenRounds": "{{rest}} rest between rounds",
+      "limit": "{{limit}} max",
+      "separator": ", ",
+      "beepsEvery": "{{beeps}}, {{every}}",
+      "intervalsCycle": "{{intervals}}, {{work}} work and {{rest}} rest",
+      "alternating": "{{names}} alternating",
+      "eachInTurn": "one exercise each time",
+      "oneByOne": "{{what}}: {{who}}, {{times}}",
+      "timesEach": "{{count}}× each",
+      "timesFirst": "{{times}}× for the first",
+      "timesFirst_other": "{{times}}× for the first {{count}}",
+      "timesOthers": "{{times}} for the others",
+      "timesOther": "{{times}} for the other",
+      "timesLast": "{{times}} for the last",
+      "timesUneven": "{{first}}, {{rest}}"
+    },
+    "grid": {
+      "eachSet": "Each set: ",
+      "eachRound": "Each round: ",
+      "eachBeep": "Each beep: ",
+      "eachInterval": "Each interval: ",
+      "set": "Set {{index}}",
+      "round": "Round {{index}}",
+      "pass": "Pass {{index}}",
+      "emptyCell": "{{metric}} —",
+      "repetitions": "{{value}} rep",
+      "repetitions_other": "{{value}} reps",
+      "repetitionsPerSide": "{{value}} rep per side",
+      "repetitionsPerSide_other": "{{value}} reps per side",
+      "effort": "{{value}} work",
+      "value": "{{value}}",
+      "valueWithUnit": "{{value}} {{unit}}",
+      "joinAt": " at ",
+      "joinComma": ", "
+    },
+    "flow": "{{labels}} back to back, then start again.",
+    "counter": {
+      "set": "Set {{index}} / {{total}}",
+      "round": "Round {{index}} / {{total}}",
+      "beep": "Beep {{index}} / {{total}}",
+      "interval": "Interval {{index}} / {{total}}",
+      "beepNamed": "Beep {{index}} / {{total}} · {{name}}",
+      "intervalNamed": "Interval {{index}} / {{total}} · {{name}}"
+    },
+    "checks": {
+      "beep": "Beep {{index}}",
+      "interval": "Interval {{index}}"
+    },
+    "tally": {
+      "done": "Done",
+      "firstRoundInProgress": "Round 1 in progress",
+      "exercises": "{{count}} exercise of {{total}}",
+      "exercises_other": "{{count}} exercises of {{total}}",
+      "beeps": "{{count}} beep of {{total}}",
+      "beeps_other": "{{count}} beeps of {{total}}",
+      "intervals": "{{count}} interval of {{total}}",
+      "intervals_other": "{{count}} intervals of {{total}}",
+      "sets": "{{count}} set of {{total}}",
+      "sets_other": "{{count}} sets of {{total}}",
+      "rounds": "{{count}} round of {{total}}",
+      "rounds_other": "{{count}} rounds of {{total}}",
+      "noteRound": "A round counts once its {{count}} boxes are checked. You can always uncheck.",
+      "noteNoRounds": "The number of rounds isn't recorded. You can always uncheck.",
+      "note": "You can always uncheck."
+    },
     "issue": {
-      "empty": "This block is empty."
+      "empty": "This block is empty.",
+      "tooManyBlocks": "A session has at most {{count}} blocks: this one is one too many.",
+      "tooManyExercises": "A block has at most {{count}} exercises.",
+      "sessionFull": "A session has at most {{count}} exercises: this block goes over."
     }
   }
 }
