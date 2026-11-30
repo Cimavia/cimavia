@@ -18,7 +18,8 @@ export const localeSchema = z.enum(Locale);
 
 const LOCALES: readonly string[] = Object.values(Locale);
 
-function isLocale(value: string): value is Locale {
+/** Une langue que l'app parle, telle quelle (« en », pas « en-GB ») — la garde des catalogues. */
+export function isLocale(value: string): value is Locale {
   return LOCALES.includes(value);
 }
 

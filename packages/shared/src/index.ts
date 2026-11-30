@@ -770,7 +770,7 @@ export { versionDtoSchema } from "./dto/version.schema";
 export type { EnvSchema } from "./env.schema";
 export { envSchema } from "./env.schema";
 export type { Locale as LocaleType } from "./locale";
-export { Locale, localeSchema, resolveLocale, supportedLocaleOf } from "./locale";
+export { isLocale, Locale, localeSchema, resolveLocale } from "./locale";
 export type { Role as RoleType } from "./role";
 export { Role } from "./role";
 export type { AccessSubject, SharedRight } from "./util/access.util";

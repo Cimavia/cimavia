@@ -1,5 +1,5 @@
 import type { EmailableNotificationType, InvitationRole, ReminderReason } from "@cmv/shared";
-import { Locale } from "@cmv/shared";
+import { isLocale, Locale } from "@cmv/shared";
 import { en } from "./locale/en";
 import { fr } from "./locale/fr";
 
@@ -284,11 +284,6 @@ const STRINGS: Record<Locale, MailStrings> = {
   [Locale.FR]: fr,
   [Locale.EN]: en,
 };
-
-// `Object.hasOwn` et non `in` : `in` remonte le prototype, et `"toString"` passerait pour une langue.
-function isLocale(value: string): value is Locale {
-  return Object.hasOwn(STRINGS, value);
-}
 
 /**
  * Les textes de la langue demandée, français par défaut.

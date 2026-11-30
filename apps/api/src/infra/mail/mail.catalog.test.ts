@@ -32,8 +32,8 @@ describe("mailStringsFor — choix de la langue", () => {
     expect(mailStringsFor(locale)).toBe(fr);
   });
 
-  // `Object.hasOwn` et non `in` : sans ça, une propriété du prototype passerait pour une langue
-  // et `STRINGS["toString"]` rendrait une fonction là où on attend des textes.
+  // La garde compare aux valeurs de `Locale`, pas aux clés de `STRINGS` : une propriété du
+  // prototype passerait sinon pour une langue, et `STRINGS["toString"]` rendrait une fonction.
   it("ne prend pas une propriété héritée pour une langue", () => {
     expect(mailStringsFor("toString")).toBe(fr);
     expect(mailStringsFor("constructor")).toBe(fr);
