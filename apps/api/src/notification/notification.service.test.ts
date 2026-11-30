@@ -1,5 +1,5 @@
 import type { PersistedNotificationType } from "@cmv/shared";
-import { NotificationEntityType, NotificationType } from "@cmv/shared";
+import { NotificationEntityType, NotificationType, ReminderReason } from "@cmv/shared";
 import type { ConfigService } from "@nestjs/config";
 import { Expo, type ExpoPushTicket } from "expo-server-sdk";
 import type { ClsService } from "nestjs-cls";
@@ -78,7 +78,7 @@ function serviceWith(setup: Setup = {}) {
     { send } as unknown as NotificationMailer,
     { get: () => undefined } as unknown as ConfigService<never, true>,
   );
-  return { service, logger, create, deleteMany, send, sendPush };
+  return { service, logger, create, deleteMany, send, sendPush, findUnique };
 }
 
 const FEEDBACK = {
@@ -146,7 +146,11 @@ describe("NotificationService — push", () => {
       ],
     });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(deleteMany).toHaveBeenCalledExactlyOnceWith({ where: { id: { in: ["tok_gone"] } } });
     expect(logger.error).toHaveBeenCalledWith(
@@ -169,7 +173,11 @@ describe("NotificationService — push", () => {
       tickets: [{ status: "error", message: "refusé" }],
     });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(logger.error).toHaveBeenCalledWith(
       { userId: "coach_1", failures: [{ tokenId: "tok_1", error: null, message: "refusé" }] },
@@ -183,7 +191,11 @@ describe("NotificationService — push", () => {
       tokens: [{ id: "tok_1", token: VALID }],
     });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(logger.error).not.toHaveBeenCalled();
     expect(deleteMany).not.toHaveBeenCalled();
@@ -196,7 +208,11 @@ describe("NotificationService — push", () => {
   it("pousse un rappel dû sans écrire de notification", async () => {
     const { service, sendPush, create } = serviceWith({ tokens: [{ id: "tok_1", token: VALID }] });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(create).not.toHaveBeenCalled();
     expect(sendPush).toHaveBeenCalledExactlyOnceWith([
@@ -513,7 +529,11 @@ describe("NotificationService — ce que chaque émetteur écrit", () => {
     {
       name: "rappel dû",
       emit: (s) =>
-        s.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" }),
+        s.notifyReminderDue({
+          coachId: "coach_1",
+          reminderId: "rem_1",
+          label: { note: "Relancer" },
+        }),
       trace: null,
       push: {
         title: "Rappel",
@@ -535,6 +555,84 @@ describe("NotificationService — ce que chaque émetteur écrit", () => {
     if (c.trace == null) expect(create).not.toHaveBeenCalled();
     else expect(create).toHaveBeenCalledExactlyOnceWith({ data: c.trace });
     expect(sendPush).toHaveBeenCalledExactlyOnceWith([{ to: VALID, sound: "default", ...c.push }]);
+  });
+});
+
+/**
+ * Le push part dans la langue de son DESTINATAIRE (#937), lue au moment de l'envoi : un coach
+ * anglophone le reçoit en anglais quand son athlète francophone débriefe. Le reste du fichier tourne
+ * sur un compte sans langue lisible, donc en français.
+ */
+describe("NotificationService — la langue du destinataire (#937)", () => {
+  const recipientIn = (locale: string) => ({ email: "destinataire@exemple.fr", locale });
+  const REMINDER = { coachId: "coach_1", reminderId: "rem_1" };
+
+  it("compose le push dans la langue du destinataire, lue sur son compte", async () => {
+    const { service, sendPush, findUnique } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn("en"),
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: "coach_1" }, select: { locale: true } });
+    expect(sendPush).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ title: "New debrief", body: 'Noa debriefed "Bloc force".' }),
+    ]);
+  });
+
+  // La formule qui remplace un nom introuvable est de la langue, comme le reste de la phrase.
+  it("traduit aussi la formule qui remplace un nom introuvable", async () => {
+    const { service, sendPush } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      userName: null,
+      recipient: recipientIn("en"),
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(sendPush).toHaveBeenCalledWith([
+      expect.objectContaining({ body: 'One of your athletes debriefed "Bloc force".' }),
+    ]);
+  });
+
+  it.each([
+    ["en", "Reminder", "The cycle is ending — offer a renewal."],
+    ["fr", "Rappel", "Un cycle se termine — proposer le renouvellement."],
+  ])("traduit le motif d'un rappel (%s)", async (locale, title, body) => {
+    const { service, sendPush } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn(locale),
+    });
+
+    await service.notifyReminderDue({ ...REMINDER, label: { reason: ReminderReason.PLAN_ENDING } });
+
+    expect(sendPush).toHaveBeenCalledWith([expect.objectContaining({ title, body })]);
+  });
+
+  // La note est le texte du coach, écrit dans la langue qu'il a choisie : rien à traduire.
+  it("garde la note du coach telle qu'écrite", async () => {
+    const { service, sendPush } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn("en"),
+    });
+
+    await service.notifyReminderDue({ ...REMINDER, label: { note: "Relancer Léa" } });
+
+    expect(sendPush).toHaveBeenCalledWith([
+      expect.objectContaining({ title: "Reminder", body: "Relancer Léa" }),
+    ]);
+  });
+
+  // Le cas courant — un compte sans appareil — ne coûte pas la lecture de sa langue.
+  it("ne lit pas la langue d'un compte sans appareil", async () => {
+    const { service, findUnique } = serviceWith({ tokens: [], recipient: recipientIn("en") });
+
+    await service.notifyReminderDue({ ...REMINDER, label: { note: "Relancer" } });
+
+    expect(findUnique).not.toHaveBeenCalled();
   });
 });
 

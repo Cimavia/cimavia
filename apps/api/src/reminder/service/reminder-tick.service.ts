@@ -12,7 +12,10 @@ import type { Prisma } from "@prisma/client";
 import { ClsService } from "nestjs-cls";
 import { ownedBy } from "../../access/access.mapper";
 import { PrismaService } from "../../infra/prisma/prisma.service";
-import { NotificationService } from "../../notification/notification.service";
+import {
+  NotificationService,
+  type ReminderDueEvent,
+} from "../../notification/notification.service";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { runAsCoach } from "../../tenancy/tenant-context.type";
@@ -50,19 +53,6 @@ const PLAN_ENDING_LEAD_DAYS = 7;
 export const REMINDER_GENERATION_WINDOW_DAYS = 30;
 
 const DAY_MS = 86_400_000;
-
-/**
- * Libellé FRANÇAIS d'un motif, pour le corps du push — et uniquement pour lui.
- *
- * C'est l'exception assumée du push, déjà consignée en #48 : il n'y a aucun client pour traduire au
- * moment de la livraison, le texte part donc rendu et en français. Partout ailleurs — écran des
- * rappels, centre de notifications — c'est `REMINDER_REASON_KEY` qui voyage, et le rendu se fait
- * côté client. Le jour du catalogue serveur (#63), cette table le rejoindra.
- */
-const REASON_PUSH_LABEL: Record<ReminderReason, string> = {
-  [ReminderReason.PLAN_ENDING]: "Un cycle se termine — proposer le renouvellement.",
-  [ReminderReason.INVOICE_OVERDUE]: "Une facture est en retard — relancer.",
-};
 
 /**
  * Génération automatique des rappels (#47) — le « scheduler », déclenché de l'extérieur.
@@ -303,8 +293,8 @@ export class ReminderTickService {
       select: { id: true, dueAt: true, note: true, reason: true },
     });
     /**
-     * La note du coach l'emporte sur le motif — même précédence que `reminderLabel`, appliquée ici
-     * au texte français du push plutôt qu'à une clé i18n.
+     * La note du coach l'emporte sur le motif — même précédence que `reminderLabel`. Le motif part
+     * tel quel : le catalogue serveur le traduit dans la langue du coach (#937).
      *
      * Un rappel sans note NI motif est écarté, pas rattrapé par un libellé par défaut : l'API
      * garantit qu'au moins l'un des deux existe, et inventer un texte ferait pousser une phrase que
@@ -312,7 +302,7 @@ export class ReminderTickService {
      * donc visible comme anomalie plutôt que déguisé en notification plausible.
      */
     const pushable = due.flatMap((reminder) => {
-      const label = reminder.note ?? (reminder.reason && REASON_PUSH_LABEL[reminder.reason]);
+      const label = pushLabelOf(reminder);
       return label == null ? [] : [{ id: reminder.id, dueAt: reminder.dueAt, label }];
     });
     if (pushable.length === 0) return 0;
@@ -472,3 +462,13 @@ function inGenerationWindow(dueAt: Date, issuedAt: Date | null, now: Date): bool
 // plutôt que de laisser un `as` isolé s'en charger — c'est la même précaution que dans
 // `ReminderService.create`.
 type ReminderSeed = Omit<Prisma.ReminderCreateManyInput, "coachId">;
+
+/** Ce que dit le push d'un rappel : sa note, sinon son motif, sinon rien (`null`). */
+function pushLabelOf(reminder: {
+  note: string | null;
+  reason: ReminderReason | null;
+}): ReminderDueEvent["label"] | null {
+  if (reminder.note != null) return { note: reminder.note };
+  if (reminder.reason != null) return { reason: reminder.reason };
+  return null;
+}
