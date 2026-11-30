@@ -36,6 +36,17 @@
  * la tient. `hi` garde son sens habituel (variante plus claire du DEFAULT, survol d'un aplat) et
  * n'existe que sur `accent`.
  *
+ * Famille DÉCORATIVE (`decor`, #119) — la couleur de la pastille d'initiales, choisie par chacun ou
+ * tirée de son id. Huit teintes, chacune un couple : DEFAULT le fond, `on` ses initiales (≥ 6:1).
+ *   bg-cmv-decor-<teinte> + text-cmv-decor-<teinte>-on, jamais l'un sans l'autre.
+ * Séparée des familles d'état, et pas par goût du rangement : une pastille ne DIT rien, elle
+ * distingue deux personnes. Lui prêter `success` ou `error` ferait lire une alerte là où il n'y a
+ * qu'un nom (arbitrage #37). Ses fonds sont éteints — un contraste de 1.2 à 1.4 contre `surface` —
+ * pour qu'une colonne de pastilles ne concurrence pas les badges d'état voisins, quand bien même
+ * quatre de ses textes (ceux de la maquette `coach_dashboard_athletes`) reprennent des tons `on`.
+ * Elle ne sert QUE la pastille : un fond `decor` ailleurs inventerait un sens qu'elle n'a pas. Les
+ * noms vivent aussi dans `AVATAR_COLORS` (`@cmv/shared`), que la couleur choisie doit respecter.
+ *
  * Contraintes :
  *   - Tailwind CSS v3.4 (NativeWind 4 ne supporte pas Tailwind v4).
  *   - Hex bruts (pas de variables CSS) : lisibles par NativeWind ET le web.

@@ -56,5 +56,39 @@
     "soft": "rgba(140, 107, 200, 0.16)",
     "line": "rgba(140, 107, 200, 0.34)",
     "on": "#C2ADEB"
+  },
+  "decor": {
+    "sage": {
+      "DEFAULT": "#243B30",
+      "on": "#9FCDB1"
+    },
+    "sand": {
+      "DEFAULT": "#3A2F24",
+      "on": "#E6C478"
+    },
+    "lavender": {
+      "DEFAULT": "#2E2A3B",
+      "on": "#B3A8D6"
+    },
+    "slate": {
+      "DEFAULT": "#243440",
+      "on": "#8FB8CC"
+    },
+    "rust": {
+      "DEFAULT": "#3B2A24",
+      "on": "#E3A58A"
+    },
+    "rose": {
+      "DEFAULT": "#3A2532",
+      "on": "#E0A3C4"
+    },
+    "olive": {
+      "DEFAULT": "#30331F",
+      "on": "#C9CF8F"
+    },
+    "teal": {
+      "DEFAULT": "#1F3735",
+      "on": "#8FCFC6"
+    }
   }
 }
