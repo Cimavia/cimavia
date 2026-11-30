@@ -82,6 +82,13 @@ vi.mock("@sentry/react-native", () => ({
   wrap: <T>(component: T) => component,
 }));
 
+/**
+ * `expo-localization` remplacé pour TOUS les tests, même raison : son module natif n'existe pas
+ * ici, et l'i18n de l'app le lit dès son import (#88). Le téléphone parle français, comme les tests
+ * l'ont toujours supposé ; un test qui veut une autre langue la règle par `vi.mocked(getLocales)`.
+ */
+vi.mock("expo-localization", () => ({ getLocales: vi.fn(() => [{ languageTag: "fr-FR" }]) }));
+
 /** Ce que le disque contient — pour affirmer sur ce qui a été PERSISTÉ, pas sur l'état du hook. */
 export const storedItems = store;
 export const asyncStorageMock = asyncStorage;

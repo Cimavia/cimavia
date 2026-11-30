@@ -10,6 +10,7 @@ import { Stack } from "expo-router";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionGuard } from "@/feature/auth";
+import { useAccountLocale } from "@/shared/hook/useAccountLocale";
 import { ExercisedCapabilityProvider } from "@/shared/hook/useExercisedCapability";
 import { useSentryUser } from "@/shared/hook/useSentryUser";
 import { QueryProvider } from "@/shared/lib/query";
@@ -30,6 +31,8 @@ export default function RootLayout() {
   // Le seul composant monté sur TOUTES les routes, écrans d'authentification compris — donc le
   // seul endroit d'où l'identité Sentry suit vraiment la session, ici comme côté web.
   useSentryUser();
+  // Même raison : la langue suit la session jusque sur les écrans de connexion (#88).
+  useAccountLocale();
 
   return (
     <QueryProvider>

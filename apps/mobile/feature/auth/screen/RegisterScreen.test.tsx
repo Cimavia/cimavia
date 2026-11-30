@@ -76,6 +76,9 @@ describe("RegisterScreen (mobile) — le type de compte (#600)", () => {
         isCoach: false,
         isAthlete: false,
         isCompany: true,
+        // La langue de l'écran devient celle du compte (#88). `cimode`, celle des tests, n'en est
+        // pas une que l'app parle : c'est le français qui part.
+        locale: "fr",
       }),
     );
   });
@@ -110,6 +113,7 @@ describe("RegisterScreen (mobile)", () => {
         isCoach: false,
         isAthlete: true,
         isCompany: false,
+        locale: "fr",
       }),
     );
   });

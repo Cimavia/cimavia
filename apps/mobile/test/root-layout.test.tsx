@@ -2,9 +2,11 @@ import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RootLayout, { ErrorBoundary } from "@/app/_layout";
 import { CmvCrashScreen } from "@/shared/component/CmvCrashScreen";
+import { useAccountLocale } from "@/shared/hook/useAccountLocale";
 import { useSentryUser } from "@/shared/hook/useSentryUser";
 
 vi.mock("@/shared/hook/useSentryUser", () => ({ useSentryUser: vi.fn() }));
+vi.mock("@/shared/hook/useAccountLocale", () => ({ useAccountLocale: vi.fn() }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -42,5 +44,13 @@ describe("layout racine", () => {
     // même celui du tableau de bord — le retirerait des écrans d'authentification, où un crash
     // redeviendrait anonyme. Ce test est ce qui rend ce déplacement rouge.
     expect(useSentryUser).toHaveBeenCalled();
+  });
+
+  it("pose la langue du compte ici, et pas dans un écran", () => {
+    render(<RootLayout />);
+
+    // Même raison que l'identité Sentry : ailleurs, les écrans de connexion garderaient la langue
+    // du compte précédent après une déconnexion.
+    expect(useAccountLocale).toHaveBeenCalled();
   });
 });
