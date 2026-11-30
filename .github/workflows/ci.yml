@@ -487,9 +487,12 @@ jobs:
       # L'émulateur démarré, la suite fait le reste (`global-setup.ts`) : fuseau, build, installation,
       # `adb reverse` vers l'API de test. Le fuseau est aussi posé ici, pour le démarrage.
       #
-      # La build tourne émulateur démarré, et lui dispute le runner. Assumé tant que le job tient
-      # ses 45 minutes sans flake : la sortir dans une étape d'avant demanderait un point d'entrée
-      # de plus que la suite elle-même.
+      # La build tourne émulateur démarré (#904) : ce qui la faisait tomber, c'était
+      # le plafond de Metaspace de Gradle, pas la mémoire du runner. `buildE2eAndroid` le relève,
+      # écarte `lintVital`, et se passe de daemon : les ~7 Gio de Gradle et Kotlin sont rendus avant
+      # les parcours. Une build qui ne rend plus la main échoue au bout de 20 min, au lieu d'attendre
+      # le timeout du job. La sortir dans une étape d'avant demanderait un point d'entrée de plus que
+      # la suite elle-même, sans plus rien à y gagner.
       - name: E2E mobile
         if: steps.changes.outputs.mobile == 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
