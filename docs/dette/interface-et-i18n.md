@@ -19,7 +19,7 @@ liste des domaines vivent dans l'index.
 > les deux apps. L'alternative, la langue de l'appareil d'abord, aurait fait recevoir à un coach des
 > e-mails dans une langue et l'app dans une autre, sans réglage qui dise laquelle gagne.
 >
-> Quatre conséquences que le code ne justifie pas seul :
+> Cinq conséquences que le code ne justifie pas seul :
 >
 > - **Les comptes existants restent en `fr`, sans migration** : c'est ce que vaut leur colonne
 >   depuis P0, et c'est la langue dans laquelle ils ont toujours utilisé l'app. Un anglophone
@@ -36,6 +36,12 @@ liste des domaines vivent dans l'index.
 >   demanderait que chaque déconnexion VOLONTAIRE (cinq chemins sur les deux apps, suppression de
 >   compte comprise) rende elle-même la langue de l'appareil : en oublier un laisserait la langue
 >   du compte quitté sur l'écran de connexion du suivant, l'écart inverse et le plus visible.
+>- **La langue de l'appareil se lit à l'ouverture et à chaque changement de session**, pas quand
+>   le système change de langue sous une app ouverte : l'écran de connexion garde l'ancienne
+>   jusqu'au prochain lancement ou à la prochaine connexion. Une inscription faite dans cette
+>   fenêtre enregistre la langue affichée, que la section Langue corrige. L'écouter
+>   (`languagechange` au web, retour au premier plan sur mobile) ajouterait un abonnement par app
+>   pour un geste rare, qu'iOS ne permet même pas sans relancer l'app.
 
 > **Tranché en [#88](https://github.com/Cimavia/cimavia/issues/88)** (sur le mobile, la langue se
 > règle dans le Profil, sur place) : la maquette (`athlete_profile.dc.html`) en fait une ligne

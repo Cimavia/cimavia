@@ -7,7 +7,9 @@ import fr from "../locale/fr.json";
 
 /**
  * Les langues du téléphone, dans l'ordre de préférence que lui a donné son propriétaire (#88).
- * Lues à chaque appel : elles peuvent changer pendant que l'app tourne en arrière-plan.
+ * Relues à chaque appel, non mises en cache : `useAccountLocale` les rappelle à chaque changement
+ * de session. Un changement de langue du système sous l'app ouverte n'en déclenche aucun — assumé,
+ * « Tranché en #88 » (`docs/dette/interface-et-i18n.md`).
  */
 export function deviceLanguages(): string[] {
   return getLocales().map((locale) => locale.languageTag);
