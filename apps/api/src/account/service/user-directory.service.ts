@@ -1,5 +1,11 @@
+import type { AvatarDto } from "@cmv/shared";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { StorageService } from "../../infra/storage/storage.service";
+import { AVATAR_SELECT, toAvatarDto } from "../avatar.mapper";
+
+/** Ce qu'il faut pour nommer quelqu'un ET dessiner sa pastille (#118). */
+export type Identity = { name: string; avatar: AvatarDto };
 
 /**
  * Résolution des noms d'utilisateurs (affichage).
@@ -9,10 +15,17 @@ import { PrismaService } from "../../infra/prisma/prisma.service";
  * base, exactement comme la redemption d'invitation. C'est sûr **à une condition**, respectée par
  * les deux appelants : les ids proviennent toujours d'une requête DÉJÀ scopée (les relations du
  * coach courant), jamais d'une entrée client.
+ *
+ * La photo de profil suit le même chemin que le nom (#118) : elle vise une personne, pas la
+ * relation, et le tenant d'en face la lit — le coach celle de ses athlètes, et réciproquement.
+ * Quiconque voit un nom voit la pastille qui va avec, rien de plus.
  */
 @Injectable()
 export class UserDirectoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   /**
    * Le compte ATHLÈTE portant cette adresse, ou `null` — de quoi savoir s'il y a quelqu'un à
@@ -84,6 +97,33 @@ export class UserDirectoryService {
       select: { id: true, name: true, email: true },
     });
     return new Map(users.map((user) => [user.id, { name: user.name, email: user.email }]));
+  }
+
+  /**
+   * Nom et pastille des comptes demandés — pour toute liste qui dessine une pastille à côté d'un
+   * nom. Mêmes conditions que `namesByIds` : des ids lus dans des lignes déjà scopées.
+   *
+   * La photo est signée pour la fenêtre en cours (`createCacheableDownloadUrl`) : une liste
+   * rafraîchie en boucle rend la même URL, que le cache garde. Aucune requête au storage — la
+   * signature est locale —, un compte de plus ne coûte qu'un calcul.
+   */
+  async identitiesByIds(ids: string[]): Promise<Map<string, Identity>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: unique } },
+      select: { ...AVATAR_SELECT, name: true },
+    });
+    const sign = (key: string) => this.storage.createCacheableDownloadUrl(key);
+    return new Map(
+      await Promise.all(
+        users.map(
+          async (user) =>
+            [user.id, { name: user.name, avatar: await toAvatarDto(user, sign) }] as const,
+        ),
+      ),
+    );
   }
 
   async namesByIds(ids: string[]): Promise<Map<string, string>> {
