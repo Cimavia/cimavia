@@ -17,11 +17,15 @@ import { vi } from "vitest";
  * Limite connue de `cimode`, la même qu'au web : les paramètres d'interpolation sont PERDUS.
  * `t("x", { count: 3 })` rend `x`. Un décompte ne s'affirme donc pas sur sa mise en forme mais sur
  * ce qui le gouverne — un bouton fermé, une ligne absente.
+ *
+ * La LANGUE, elle, est le français et non `cimode` : dates et nombres passent `i18n.language` à
+ * `Intl`, qui résoudrait `cimode` selon la machine. Aucune ressource `fr` n'est chargée : la clé
+ * retombe sur `cimode` et se rend elle-même (même choix qu'au web, `apps/web/test/i18n.ts`).
  */
 function createTestI18n(): i18n {
   const instance = createInstance();
   instance.init({
-    lng: "cimode",
+    lng: "fr",
     fallbackLng: "cimode",
     resources: { cimode: { translation: {} } },
     interpolation: { escapeValue: false },

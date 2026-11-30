@@ -1,6 +1,5 @@
 import {
   FRENCH_CLIMBING_SCALE,
-  formatDecimal,
   type GridMetric,
   METRIC_TEXT_VALUE_MAX_LENGTH,
   MetricKey,
@@ -103,9 +102,7 @@ describe("GridCell — nombre", () => {
     await user.type(input, "12.5");
     await user.tab();
 
-    // Comparé au formateur et non à « 12,5 » : la langue des tests est `cimode`, qu'`Intl`
-    // résout selon la machine.
-    expect(input).toHaveValue(formatDecimal(12.5, "cimode"));
+    expect(input).toHaveValue("12,5");
   });
 
   it("vaut null, jamais zéro, quand on vide le champ", async () => {

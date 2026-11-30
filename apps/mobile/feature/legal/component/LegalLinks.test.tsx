@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 describe("LegalLinks", () => {
-  // `cimode` n'est pas une langue rédigée : le lien retombe sur le français.
+  // La langue des tests est le français : le lien mène à la version française.
   it.each([
     ["legal.privacy", "privacy"],
     ["legal.legalNotice", "legal-notice"],

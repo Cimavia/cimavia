@@ -9,7 +9,7 @@ import { LegalConsent, LegalLinks } from "./LegalLinks";
 describe("LegalLinks", () => {
   it("ouvre chaque document à son chemin publié, dans un nouvel onglet", () => {
     renderWithProviders(<LegalLinks />);
-    // `cimode` n'est pas une langue rédigée : le lien retombe sur le français.
+    // La langue des tests est le français : le lien mène à la version française.
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/legal/fr/privacy",

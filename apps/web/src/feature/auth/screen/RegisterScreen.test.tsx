@@ -95,8 +95,7 @@ describe("RegisterScreen — le type de compte (#600)", () => {
         isCoach: false,
         isAthlete: false,
         isCompany: true,
-        // La langue de l'écran devient celle du compte (#88). `cimode`, celle des tests, n'en est
-        // pas une que l'app parle : c'est le français qui part.
+        // La langue de l'écran devient celle du compte (#88) : celle des tests est le français.
         locale: "fr",
       }),
     );
