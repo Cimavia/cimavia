@@ -692,7 +692,7 @@ export class NotificationService implements OnModuleDestroy {
    * plus que ce qu'avait une requête en vol à l'arrêt avant #350.
    */
   async settled(): Promise<void> {
-    await Promise.all([...this.deliveries]);
+    await Promise.all(this.deliveries);
   }
 
   /**
