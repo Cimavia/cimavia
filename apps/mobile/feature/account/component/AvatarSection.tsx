@@ -38,6 +38,8 @@ export function AvatarSection() {
   const known = current != null;
   const busy = upload.isPending || remove.isPending || color.isPending;
   const failure = upload.error ?? remove.error ?? color.error;
+  let uploadLabel = hasPhoto ? "account.avatar.change" : "account.avatar.choose";
+  if (upload.isPending) uploadLabel = "account.avatar.sending";
 
   // Un seul message, celui du dernier geste : l'échec d'un envoi ne doit pas rester affiché
   // par-dessus celui, plus récent, d'un changement de couleur.
@@ -64,11 +66,7 @@ export function AvatarSection() {
         <CmvAvatar name={name} avatar={current} size="lg" />
         <View className="flex-1 gap-2">
           <CmvButton
-            label={
-              upload.isPending
-                ? t("account.avatar.sending")
-                : t(hasPhoto ? "account.avatar.change" : "account.avatar.choose")
-            }
+            label={t(uploadLabel)}
             onPress={() => start(() => upload.mutate(undefined))}
             disabled={busy}
           />

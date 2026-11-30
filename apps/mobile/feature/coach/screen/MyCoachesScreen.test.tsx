@@ -567,7 +567,7 @@ describe("MyCoachesScreen — anciens coachs (#911)", () => {
     pressButton(container, "common.retry");
 
     await waitFor(() => expect(listConversations).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("common.retry")).not.toBeNull();
+    expect(screen.getByText("common.retry")).toBeTruthy();
   });
 
   // Personne de quitté : l'archive ne se monte pas, et ne lit pas les fils pour rien.

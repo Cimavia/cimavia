@@ -41,7 +41,7 @@ export function avatarColorOf(userId: string, chosen: string | null): AvatarColo
   // comptes voisins tombent rarement sur la même teinte.
   let hash = 0x811c9dc5;
   for (let index = 0; index < userId.length; index += 1) {
-    hash ^= userId.charCodeAt(index);
+    hash ^= userId.codePointAt(index) ?? 0;
     hash = Math.imul(hash, 0x01000193);
   }
   return AVATAR_COLORS[(hash >>> 0) % AVATAR_COLORS.length] as AvatarColor;

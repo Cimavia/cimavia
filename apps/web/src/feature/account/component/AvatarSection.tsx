@@ -36,6 +36,8 @@ export function AvatarSection() {
   // serait cochée, et l'une se choisirait à l'aveugle. L'envoi d'une photo, lui, reste possible.
   const known = current != null;
   const busy = upload.isPending || remove.isPending || color.isPending;
+  let uploadLabel = hasPhoto ? "account.avatar.change" : "account.avatar.choose";
+  if (upload.isPending) uploadLabel = "account.avatar.sending";
 
   return (
     <section className="flex max-w-xl flex-col gap-cmv-md">
@@ -51,9 +53,7 @@ export function AvatarSection() {
         <CmvAvatar name={session?.user.name ?? ""} avatar={current} size="lg" />
         <div className="flex flex-wrap gap-cmv-sm">
           <CmvButton variant="secondary" onClick={() => input.current?.click()} disabled={busy}>
-            {upload.isPending
-              ? t("account.avatar.sending")
-              : t(hasPhoto ? "account.avatar.change" : "account.avatar.choose")}
+            {t(uploadLabel)}
           </CmvButton>
           {hasPhoto && (
             <CmvButton variant="ghost" onClick={() => remove.mutate()} disabled={busy}>

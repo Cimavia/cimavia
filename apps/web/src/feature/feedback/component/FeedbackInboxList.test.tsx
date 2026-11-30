@@ -107,7 +107,7 @@ describe("FeedbackInboxList", () => {
 
     renderList([UNREAD, READ, feedback({ id: "f-3", athleteName: "Inès Roy" })]);
 
-    expect(useSession.mock.calls.length).toBe(forOne);
+    expect(useSession.mock.calls).toHaveLength(forOne);
   });
 
   it("propose « À traiter » en premier, puis « Non lus » et « Tous »", () => {
