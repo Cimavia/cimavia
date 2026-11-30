@@ -25,12 +25,20 @@ type Setup = {
   userName?: string | null;
   /** Un nom par compte, quand il faut distinguer l'acteur du sujet ; sinon `userName` pour tous. */
   names?: Record<string, string>;
-  failing?: { persist?: boolean; userName?: boolean; push?: boolean; mail?: boolean };
+  failing?: {
+    persist?: boolean;
+    userName?: boolean;
+    locale?: boolean;
+    push?: boolean;
+    mail?: boolean;
+  };
   emailWanted?: boolean;
   recipient?: { email: string; locale: string } | null;
   /** L'acteur de la requête, quand il y en a un — pour la garde anti-auto-notification. */
   actorId?: string;
 };
+
+const LOCALE_FAILURE = new Error("pool saturé");
 
 function serviceWith(setup: Setup = {}) {
   const logger = { info: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -39,12 +47,14 @@ function serviceWith(setup: Setup = {}) {
     failing.persist ? Promise.reject(new Error("base injoignable")) : Promise.resolve({}),
   );
   const deleteMany = vi.fn(() => Promise.resolve({ count: 0 }));
+  const nameOf = (id: string) => {
+    if (failing.userName) return Promise.reject(new Error("lecture impossible"));
+    if (setup.names) return Promise.resolve({ name: setup.names[id] ?? null });
+    return Promise.resolve(setup.userName === null ? null : { name: setup.userName ?? "Noa" });
+  };
   const findUnique = vi.fn((args: { where: { id: string }; select: Record<string, boolean> }) => {
-    if (args.select.name) {
-      if (failing.userName) return Promise.reject(new Error("lecture impossible"));
-      if (setup.names) return Promise.resolve({ name: setup.names[args.where.id] ?? null });
-      return Promise.resolve(setup.userName === null ? null : { name: setup.userName ?? "Noa" });
-    }
+    if (args.select.name) return nameOf(args.where.id);
+    if (args.select.locale && failing.locale) return Promise.reject(LOCALE_FAILURE);
     return Promise.resolve(setup.recipient === undefined ? null : setup.recipient);
   });
   const prisma = {
@@ -624,6 +634,26 @@ describe("NotificationService — la langue du destinataire (#937)", () => {
     expect(sendPush).toHaveBeenCalledWith([
       expect.objectContaining({ title: "Reminder", body: "Relancer Léa" }),
     ]);
+  });
+
+  // Une lecture en échec ne coûte pas la notification : le français suffit à la porter.
+  it("envoie en français, et le journalise, quand la langue ne se lit pas", async () => {
+    const { service, sendPush, logger } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn("en"),
+      failing: { locale: true },
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(sendPush).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ title: "Nouveau débrief" }),
+    ]);
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: LOCALE_FAILURE, userId: "coach_1" },
+      "Lecture de la langue du destinataire impossible",
+    );
   });
 
   // Le cas courant — un compte sans appareil — ne coûte pas la lecture de sa langue.

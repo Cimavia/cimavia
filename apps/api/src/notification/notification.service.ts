@@ -804,11 +804,7 @@ export class NotificationService implements OnModuleDestroy {
       const valid = tokens.filter((row) => Expo.isExpoPushToken(row.token));
       if (valid.length === 0) return;
 
-      const recipient = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { locale: true },
-      });
-      const { title, body } = text(pushStringsFor(recipient?.locale));
+      const { title, body } = text(pushStringsFor(await this.recipientLocale(userId)));
       const messages: ExpoPushMessage[] = valid.map((row) => ({
         to: row.token,
         sound: "default",
@@ -827,6 +823,24 @@ export class NotificationService implements OnModuleDestroy {
     } catch (error) {
       // Règle 2 : on journalise et on rend la main — l'action métier a déjà réussi.
       this.logger.error({ err: error, userId }, "Échec d'envoi de la notification push");
+    }
+  }
+
+  /**
+   * La langue du destinataire d'un push (#937), ou `null` si elle ne se lit pas — le push part
+   * alors en français (`pushStringsFor`). Même parti que `userName` : une lecture en échec ne doit
+   * pas coûter la notification entière, que le français suffit à porter.
+   */
+  private async recipientLocale(userId: string): Promise<string | null> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { locale: true },
+      });
+      return user?.locale ?? null;
+    } catch (error) {
+      this.logger.error({ err: error, userId }, "Lecture de la langue du destinataire impossible");
+      return null;
     }
   }
 
