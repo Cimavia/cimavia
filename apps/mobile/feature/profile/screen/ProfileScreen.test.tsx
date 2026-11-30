@@ -23,6 +23,11 @@ vi.mock("@/feature/account/api", async (importOriginal) => {
   return { ...original, capabilityApi: { ...original.capabilityApi, update: vi.fn() } };
 });
 
+// Éprouvée à part (`LanguageSection.test.tsx`) : ici, seule sa place dans le profil compte.
+vi.mock("@/feature/account/component/LanguageSection", () => ({
+  LanguageSection: () => <span>language-section</span>,
+}));
+
 vi.mock("@/feature/notification", () => ({
   NotificationEmailSection: () => null,
   revokeCurrentPushToken: vi.fn(async () => {
@@ -100,6 +105,12 @@ describe("ProfileScreen", () => {
    * Ce qui s'éprouve est donc la décision de l'écran, pas la mise en forme du numéro — celle-là est
    * couverte à 100 % par `app-version.util.test.ts`.
    */
+  it("règle la langue du compte sur place (#88)", () => {
+    renderRn(<ProfileScreen />);
+
+    expect(screen.getByText("language-section")).toBeTruthy();
+  });
+
   it("montre la version en pied d'écran", () => {
     renderRn(<ProfileScreen />);
 

@@ -779,6 +779,15 @@
         "ACTIVE_COACH": "You're still linked to a coach: leave them from “My coaches”, then you'll be able to remove this role."
       }
     },
+    "language": {
+      "title": "Language",
+      "description": "The language of the app, your emails and your notifications.",
+      "option": {
+        "fr": "Français",
+        "en": "English"
+      },
+      "error": "The language couldn't be changed. Check your connection, then try again."
+    },
     "about": {
       "version": "cimavia · v{{version}}",
       "unknown": "cimavia · —"

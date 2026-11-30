@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 import { DeleteAccountLink } from "@/feature/account/component/DeleteAccountLink";
+import { LanguageSection } from "@/feature/account/component/LanguageSection";
 import {
   capabilityErrorKey,
   useCapabilityUpdate,
@@ -21,7 +22,7 @@ import { authClient } from "@/shared/lib/auth";
 // i18n-values account.capabilities.hint: coach, athlete
 const OPTIONS: readonly TrainingCapability[] = ["coach", "athlete"];
 
-// Profil : point d'entrée du compte — ses casquettes, ses coachs (#599), ses notifications.
+// Profil : point d'entrée du compte — ses casquettes, ses coachs (#599), ses notifications, sa langue.
 export function ProfileScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -141,6 +142,9 @@ export function ProfileScreen() {
             place (#66). Quatre interrupteurs tiennent dans la page : un lien vers un écran qui
             n'aurait contenu qu'eux ferait payer une navigation pour rien. */}
         <NotificationEmailSection />
+
+        {/* La ligne « Langue » de la maquette, remplie sur place comme les notifications (#88). */}
+        <LanguageSection />
 
         {/* Depuis l'app, et pas seulement à l'inscription : l'App Store l'exige (règle 5.1.1), et
             c'est ici qu'on revient chercher ses droits une fois inscrit (#778). */}
