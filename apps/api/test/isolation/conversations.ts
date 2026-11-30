@@ -8,6 +8,7 @@ import {
   participantIdsOf,
   required,
 } from "../support/actors";
+import { NO_PHOTO } from "../support/fixtures";
 import { type SharedPlanWorld, sharedPlanWorld } from "../support/plan-sharing";
 
 type Conversation = {
@@ -56,19 +57,21 @@ describe("Conversations à participants : à deux ou à plusieurs (#611)", () =>
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         athletes: [
-          { userId: teId, name: "grp-te@cmv.test" },
-          { userId: world.ids.ti, name: "grp-ti@cmv.test" },
+          { userId: teId, name: "grp-te@cmv.test", avatar: NO_PHOTO },
+          { userId: world.ids.ti, name: "grp-ti@cmv.test", avatar: NO_PHOTO },
         ],
         coaches: [
           {
             userId: world.ids.m,
             name: "grp-m@cmv.test",
+            avatar: NO_PHOTO,
             organizationNames: ["grp-f@cmv.test"],
             followedAthleteIds: [world.ids.ti],
           },
           {
             userId: world.ids.n,
             name: "grp-n@cmv.test",
+            avatar: NO_PHOTO,
             organizationNames: ["grp-f@cmv.test"],
             followedAthleteIds: [],
           },

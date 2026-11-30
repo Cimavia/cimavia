@@ -80,7 +80,15 @@ function conversation(overrides: Partial<ConversationDto> = {}): ConversationDto
   return {
     id: "cv-1",
     kind: "DIRECT",
-    participants: [{ userId: "athlete-1", name: "Léa", capability: "athlete", lastReadAt: null }],
+    participants: [
+      {
+        userId: "athlete-1",
+        name: "Léa",
+        avatar: { imageUrl: null, color: "sage" as const },
+        capability: "athlete",
+        lastReadAt: null,
+      },
+    ],
     lastReadAt: null,
     lastMessageAt: null,
     lastMessageSenderId: null,
@@ -98,8 +106,20 @@ const group = (overrides: Partial<ConversationDto> = {}) =>
   conversation({
     kind: "GROUP",
     participants: [
-      { userId: "m", name: "M", capability: "coach", lastReadAt: null },
-      { userId: "ti", name: "TI", capability: "athlete", lastReadAt: "2026-09-27T10:40:00.000Z" },
+      {
+        userId: "m",
+        name: "M",
+        avatar: { imageUrl: null, color: "sage" as const },
+        capability: "coach",
+        lastReadAt: null,
+      },
+      {
+        userId: "ti",
+        name: "TI",
+        avatar: { imageUrl: null, color: "sage" as const },
+        capability: "athlete",
+        lastReadAt: "2026-09-27T10:40:00.000Z",
+      },
     ],
     ...overrides,
   });

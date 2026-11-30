@@ -79,21 +79,26 @@ export class ConversationCandidateService {
       where: { status: CoachAthleteStatus.ACTIVE },
       select: { coachId: true, organizationId: true },
     });
-    const names = await this.users.namesByIds(
-      links.flatMap((link) =>
-        link.organizationId == null ? [link.coachId] : [link.coachId, link.organizationId],
-      ),
-    );
+    // Les Coachs avec leur pastille (#119), les entreprises par leur seul nom.
+    const [identities, names] = await Promise.all([
+      this.users.identitiesByIds(links.map((link) => link.coachId)),
+      this.users.namesByIds(links.flatMap((link) => link.organizationId ?? [])),
+    ]);
     const nameOf = (id: string) => required(names.get(id), `[message] compte ${id} sans nom`);
 
-    const coaches = links.map(
-      (link): CoachCandidateDto => ({
+    const coaches = links.map((link): CoachCandidateDto => {
+      const coach = required(
+        identities.get(link.coachId),
+        `[message] compte ${link.coachId} sans nom`,
+      );
+      return {
         userId: link.coachId,
-        name: nameOf(link.coachId),
+        name: coach.name,
+        avatar: coach.avatar,
         organizationNames: link.organizationId == null ? [] : [nameOf(link.organizationId)],
         followedAthleteIds: null,
-      }),
-    );
+      };
+    });
     return { athletes: [], coaches: coaches.toSorted(byName) };
   }
 
@@ -130,18 +135,22 @@ export class ConversationCandidateService {
       }
     }
 
-    const [names, followed] = await Promise.all([
-      this.users.namesByIds(athleteIds),
+    // Un seul aller-retour pour les pastilles (#119), athlètes et collègues ensemble.
+    const [identities, followed] = await Promise.all([
+      this.users.identitiesByIds([...athleteIds, ...colleagues.keys()]),
       this.followedBy([...colleagues.keys()], athleteIds),
     ]);
-    const athletes = athleteIds.map((athleteId) => ({
-      userId: athleteId,
-      name: required(names.get(athleteId), `[message] athlète ${athleteId} sans nom`),
-    }));
+    const identityOf = (id: string) =>
+      required(identities.get(id), `[message] compte ${id} sans nom`);
+    const athletes = athleteIds.map((athleteId) => {
+      const { name, avatar } = identityOf(athleteId);
+      return { userId: athleteId, name, avatar };
+    });
     const coaches = [...colleagues].map(
       ([coachId, colleague]): CoachCandidateDto => ({
         userId: coachId,
         name: colleague.name,
+        avatar: identityOf(coachId).avatar,
         organizationNames: colleague.organizationNames,
         followedAthleteIds: followed.get(coachId) ?? [],
       }),

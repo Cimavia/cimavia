@@ -210,7 +210,7 @@ function CandidateSections({
                     size={22}
                     color={checked ? cmvColors.accent.on : cmvColors.text.lo}
                   />
-                  <CmvAvatar name={row.name} />
+                  <CmvAvatar name={row.name} avatar={row.avatar} />
                   <View className="flex-1 gap-1">
                     <CmvText className="text-cmv-text-hi" numberOfLines={1}>
                       {row.name}

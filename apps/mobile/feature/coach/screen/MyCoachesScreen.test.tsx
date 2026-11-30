@@ -105,7 +105,15 @@ const FORMER = {
 const PAUL_THREAD = {
   id: "cv-paul",
   kind: "DIRECT",
-  participants: [{ userId: "u_paul", name: "Paul Mercier", capability: "coach", lastReadAt: null }],
+  participants: [
+    {
+      userId: "u_paul",
+      name: "Paul Mercier",
+      avatar: { imageUrl: null, color: "sage" as const },
+      capability: "coach",
+      lastReadAt: null,
+    },
+  ],
   lastReadAt: null,
   lastMessageAt: null,
   lastMessageSenderId: null,

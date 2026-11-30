@@ -48,7 +48,13 @@ const FULL: AthleteRowsInput = {
     {
       kind: "DIRECT",
       participants: [
-        { userId: LEA.athleteId, name: "Léa", capability: "athlete", lastReadAt: null },
+        {
+          userId: LEA.athleteId,
+          name: "Léa",
+          avatar: { imageUrl: null, color: "sage" },
+          capability: "athlete",
+          lastReadAt: null,
+        },
       ],
       unreadCount: 3,
     },
@@ -56,8 +62,20 @@ const FULL: AthleteRowsInput = {
     {
       kind: "GROUP",
       participants: [
-        { userId: LEA.athleteId, name: "Léa", capability: "athlete", lastReadAt: null },
-        { userId: "coach_m", name: "M", capability: "coach", lastReadAt: null },
+        {
+          userId: LEA.athleteId,
+          name: "Léa",
+          avatar: { imageUrl: null, color: "sage" },
+          capability: "athlete",
+          lastReadAt: null,
+        },
+        {
+          userId: "coach_m",
+          name: "M",
+          avatar: { imageUrl: null, color: "sage" },
+          capability: "coach",
+          lastReadAt: null,
+        },
       ],
       unreadCount: 7,
     },

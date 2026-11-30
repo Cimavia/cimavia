@@ -97,14 +97,34 @@ describe("directConversationWith", () => {
   const direct = (id: string, userId: string, capability: "coach" | "athlete") => ({
     id,
     kind: "DIRECT" as const,
-    participants: [{ userId, name: userId, capability, lastReadAt: null }],
+    participants: [
+      {
+        userId,
+        name: userId,
+        avatar: { imageUrl: null, color: "sage" as const },
+        capability,
+        lastReadAt: null,
+      },
+    ],
   });
   const group = {
     id: "grp",
     kind: "GROUP" as const,
     participants: [
-      { userId: "u_lea", name: "Léa", capability: "athlete" as const, lastReadAt: null },
-      { userId: "u_tom", name: "Tom", capability: "athlete" as const, lastReadAt: null },
+      {
+        userId: "u_lea",
+        name: "Léa",
+        avatar: { imageUrl: null, color: "sage" as const },
+        capability: "athlete" as const,
+        lastReadAt: null,
+      },
+      {
+        userId: "u_tom",
+        name: "Tom",
+        avatar: { imageUrl: null, color: "sage" as const },
+        capability: "athlete" as const,
+        lastReadAt: null,
+      },
     ],
   };
 

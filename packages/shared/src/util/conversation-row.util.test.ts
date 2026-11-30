@@ -5,6 +5,7 @@ import { directCounterpartId } from "./conversation-row.util";
 const participant = (userId: string, capability: "coach" | "athlete") => ({
   userId,
   name: userId,
+  avatar: { imageUrl: null, color: "sage" as const },
   capability,
   lastReadAt: null,
 });

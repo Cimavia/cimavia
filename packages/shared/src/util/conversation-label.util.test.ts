@@ -20,6 +20,7 @@ const participant = (
 ): ConversationParticipantDto => ({
   userId,
   name: userId.toUpperCase(),
+  avatar: { imageUrl: null, color: "sage" },
   capability,
   lastReadAt: null,
 });
@@ -111,7 +112,12 @@ describe("hasCandidates", () => {
   });
 
   it("dit vrai dès un athlète ou un Coach", () => {
-    expect(hasCandidates({ athletes: [{ userId: "te", name: "TE" }], coaches: [] })).toBe(true);
+    expect(
+      hasCandidates({
+        athletes: [{ userId: "te", name: "TE", avatar: { imageUrl: null, color: "sage" } }],
+        coaches: [],
+      }),
+    ).toBe(true);
   });
 });
 
@@ -127,7 +133,13 @@ describe("coachSectionTitle", () => {
 });
 
 describe("candidateCaption", () => {
-  const row = { userId: "m", capability: "coach" as const, name: "M", organizations: "F" };
+  const row = {
+    userId: "m",
+    capability: "coach" as const,
+    name: "M",
+    avatar: { imageUrl: null, color: "sage" as const },
+    organizations: "F",
+  };
 
   it("nomme les entreprises communes côté Coach, la provenance côté athlète", () => {
     expect(candidateCaption(row, true, t)).toBe(

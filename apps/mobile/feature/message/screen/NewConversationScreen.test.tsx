@@ -24,11 +24,17 @@ vi.mock("@/shared/hook/useExercisedCapability", () => ({ useActingCapability: vi
 // La phase multi-coach vue par C : ses athlètes TE et TI, M de l'entreprise F, qui suit TI seul.
 const COACH_SIDE: ConversationCandidatesDto = {
   athletes: [
-    { userId: "te", name: "Théo Esnault" },
-    { userId: "ti", name: "Tia Iris" },
+    { userId: "te", name: "Théo Esnault", avatar: { imageUrl: null, color: "sage" as const } },
+    { userId: "ti", name: "Tia Iris", avatar: { imageUrl: null, color: "sage" as const } },
   ],
   coaches: [
-    { userId: "m", name: "Marc Morel", organizationNames: ["F"], followedAthleteIds: ["ti"] },
+    {
+      userId: "m",
+      name: "Marc Morel",
+      avatar: { imageUrl: null, color: "sage" as const },
+      organizationNames: ["F"],
+      followedAthleteIds: ["ti"],
+    },
   ],
 };
 
@@ -36,8 +42,20 @@ const COACH_SIDE: ConversationCandidatesDto = {
 const ATHLETE_SIDE: ConversationCandidatesDto = {
   athletes: [],
   coaches: [
-    { userId: "c", name: "Chloé Caron", organizationNames: ["F"], followedAthleteIds: null },
-    { userId: "m", name: "Marc Morel", organizationNames: [], followedAthleteIds: null },
+    {
+      userId: "c",
+      name: "Chloé Caron",
+      avatar: { imageUrl: null, color: "sage" as const },
+      organizationNames: ["F"],
+      followedAthleteIds: null,
+    },
+    {
+      userId: "m",
+      name: "Marc Morel",
+      avatar: { imageUrl: null, color: "sage" as const },
+      organizationNames: [],
+      followedAthleteIds: null,
+    },
   ],
 };
 

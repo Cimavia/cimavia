@@ -192,7 +192,7 @@ function CandidateSection({
             className="flex items-center gap-cmv-sm rounded-cmv-sm px-cmv-sm py-cmv-xs text-left hover:bg-cmv-surface-hi"
           >
             <CmvCheckmark checked={checked} />
-            <CmvAvatar name={row.name} />
+            <CmvAvatar name={row.name} avatar={row.avatar} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-cmv-body text-cmv-text-hi">{row.name}</span>
               <span className="truncate text-cmv-caption text-cmv-text-lo">{captionOf(row)}</span>

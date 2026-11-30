@@ -34,7 +34,15 @@ function conversation(overrides: Partial<ConversationDto> = {}): ConversationDto
   return {
     id: "cv-m",
     kind: "DIRECT",
-    participants: [{ userId: "m", name: "Marc Morel", capability: "coach", lastReadAt: null }],
+    participants: [
+      {
+        userId: "m",
+        name: "Marc Morel",
+        avatar: { imageUrl: null, color: "sage" as const },
+        capability: "coach",
+        lastReadAt: null,
+      },
+    ],
     lastReadAt: null,
     lastMessageAt: "2026-10-18T11:48:00.000Z",
     lastMessageSenderId: "m",
@@ -51,8 +59,20 @@ const GROUP = conversation({
   id: "cv-cm",
   kind: "GROUP",
   participants: [
-    { userId: "c", name: "Chloé Caron", capability: "coach", lastReadAt: null },
-    { userId: "m", name: "Marc Morel", capability: "coach", lastReadAt: null },
+    {
+      userId: "c",
+      name: "Chloé Caron",
+      avatar: { imageUrl: null, color: "sage" as const },
+      capability: "coach",
+      lastReadAt: null,
+    },
+    {
+      userId: "m",
+      name: "Marc Morel",
+      avatar: { imageUrl: null, color: "sage" as const },
+      capability: "coach",
+      lastReadAt: null,
+    },
   ],
   lastMessageSenderId: "me",
   lastMessagePreview: "Je fais la séance de grimpe demain ?",
@@ -61,7 +81,13 @@ const GROUP = conversation({
 const COACHES = {
   athletes: [],
   coaches: [
-    { userId: "m", name: "Marc Morel", organizationNames: ["F"], followedAthleteIds: null },
+    {
+      userId: "m",
+      name: "Marc Morel",
+      avatar: { imageUrl: null, color: "sage" as const },
+      organizationNames: ["F"],
+      followedAthleteIds: null,
+    },
   ],
 };
 
