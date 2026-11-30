@@ -50,6 +50,8 @@ describe("formatDecimal", () => {
 
   it("n'ajoute aucun séparateur de milliers, pour que l'écriture se ressaisisse telle quelle", () => {
     expect(formatDecimal(1500, "fr")).toBe("1500");
+    // En anglais, la virgule des milliers se lirait comme une décimale à la ressaisie (#89).
+    expect(formatDecimal(1500.25, "en")).toBe("1500.25");
     expect(parseDecimal(formatDecimal(1500.25, "fr"))).toBe(1500.25);
   });
 
