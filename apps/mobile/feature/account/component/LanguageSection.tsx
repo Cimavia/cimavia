@@ -59,6 +59,8 @@ export function LanguageSection() {
             pressed={locale === current}
             onToggle={() => choose(locale)}
             label={t(`account.language.option.${locale}`)}
+            // Chaque langue est nommée dans la sienne : VoiceOver doit la prononcer ainsi.
+            accessibilityLanguage={locale}
           />
         ))}
       </View>

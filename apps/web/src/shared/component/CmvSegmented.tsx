@@ -1,7 +1,12 @@
 import { useId } from "react";
 import { cn } from "@/shared/util/cn.util";
 
-export type CmvSegmentedOption<T extends string> = { value: T; label: string };
+export type CmvSegmentedOption<T extends string> = {
+  value: T;
+  label: string;
+  /** La langue du libellé quand ce n'est pas celle de la page — « English » sur une page en français. */
+  lang?: string;
+};
 
 /**
  * Ce qui NOMME le groupe — une forme et une seule, jamais aucune (#650) : un lecteur d'écran
@@ -60,6 +65,7 @@ export function CmvSegmented<T extends string>({
           <button
             key={option.value}
             type="button"
+            lang={option.lang}
             aria-pressed={option.value === value}
             disabled={disabled}
             onClick={() => onChange(option.value)}

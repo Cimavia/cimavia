@@ -36,6 +36,14 @@ describe("LanguageSection", () => {
     expect(screen.getByRole("button", { name: FRENCH })).toHaveAttribute("aria-pressed", "false");
   });
 
+  // Un lecteur d'écran prononcerait sinon « English » avec la voix de la page.
+  it("donne à chaque langue la sienne, pour qu'un lecteur d'écran la prononce juste", () => {
+    renderWithProviders(<LanguageSection />);
+
+    expect(screen.getByRole("button", { name: ENGLISH })).toHaveAttribute("lang", "en");
+    expect(screen.getByRole("button", { name: FRENCH })).toHaveAttribute("lang", "fr");
+  });
+
   it("enregistre la langue choisie sur le compte", async () => {
     const { user } = renderWithProviders(<LanguageSection />);
 

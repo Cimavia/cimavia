@@ -45,6 +45,8 @@ export function LanguageSection() {
         options={LOCALES.map((locale) => ({
           value: locale,
           label: t(`account.language.option.${locale}`),
+          // Chaque langue est nommée dans la sienne : un lecteur d'écran doit la prononcer ainsi.
+          lang: locale,
         }))}
         value={current}
         onChange={(locale) => {
