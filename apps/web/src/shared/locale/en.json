@@ -514,6 +514,454 @@
       }
     }
   },
+  "plan": {
+    "title": "Plans",
+    "subtitle": "Your athletes' cycles: build, adjust, publish.",
+    "unassigned": "Athlete to be chosen",
+    "athlete": {
+      "sessionFallbackTitle": "Session",
+      "notes": "Coach's instructions",
+      "document": "Document",
+      "exerciseCount": "{{count}} exercise(s)",
+      "sessionStatus": {
+        "PLANNED": "To do",
+        "DONE": "Done",
+        "SKIPPED": "Skipped"
+      },
+      "title": "My schedule",
+      "today": "Today",
+      "rest": "Rest",
+      "doneCount": "{{done}}/{{total}} sessions done",
+      "outOfCycle": "This week isn't part of any of your cycles.",
+      "week": {
+        "previous": "Previous week",
+        "today": "Today",
+        "next": "Next week"
+      },
+      "weekType": {
+        "TRAINING": "Training",
+        "DELOAD": "Deload"
+      },
+      "empty": {
+        "title": "No published plan",
+        "description": "Your coaches haven't published any plan yet. As soon as a cycle is published, your sessions for the week will show up here."
+      },
+      "sessions": {
+        "title": "My sessions",
+        "upcoming": "Upcoming",
+        "past": "Past",
+        "periodLabel": "Period",
+        "empty": "No sessions",
+        "emptyHint": "Nothing to show in this period.",
+        "cycleCount": "{{count}} ongoing cycle",
+        "cycleCount_other": "{{count}} ongoing cycles"
+      },
+      "backToPlanning": "My schedule",
+      "showInstructions": "Show instructions",
+      "hideInstructions": "Hide instructions",
+      "contactCoach": "Write to {{name}}",
+      "followEnded": "{{ended}}: this session can be read, but no longer given feedback.",
+      "emptyTitle": "No detailed breakdown",
+      "emptyDescription": "This session has no exercises listed. You can still give feedback on it.",
+      "emptyDescriptionClosed": "This session has no exercises listed.",
+      "cycle": {
+        "week": "W{{number}}/{{total}} · {{type}}",
+        "coach": "by {{name}}"
+      },
+      "blocks": {
+        "title": "Blocks",
+        "count": "{{count}} block",
+        "count_other": "{{count}} blocks",
+        "tracking": "My tracking",
+        "choose": "Choose a block to check off what you've done.",
+        "blockDone": "Block done",
+        "sent": "What you've checked off goes with your feedback."
+      }
+    },
+    "new": "New plan",
+    "creating": "Creating…",
+    "defaultTitle": "New cycle",
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published"
+    },
+    "weekType": {
+      "TRAINING": "Training",
+      "DELOAD": "Deload"
+    },
+    "empty": {
+      "title": "No plans",
+      "description": "Create a cycle for one of your athletes: weeks, sessions, then publish."
+    },
+    "card": {
+      "counts": "{{weeks}} week(s) · {{sessions}} session(s)"
+    },
+    "header": {
+      "title": "The cycle",
+      "hint": "Title, recipient, start and description can be edited while the cycle is a draft. Once published, it can still be postponed, as long as no session is done.",
+      "lockedPublished": "This cycle is published: its athlete trains on it, its header can no longer be rewritten.",
+      "lockedPublishedMovable": "This cycle is published: its title, description and recipient can no longer be rewritten. Its start can still be postponed, as long as no session is done.",
+      "lockedPublishedStarted": "This cycle is published and a session is already done: its header can no longer be rewritten. To shift what follows, insert a week.",
+      "lockedReadOnly": "This cycle is open to you read-only: its header can be viewed, not edited.",
+      "lockedFollowEnded": "Coaching for this cycle has ended: its header can be read, no longer rewritten.",
+      "stale": "This cycle was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
+      "titleLabel": "Cycle title",
+      "titlePlaceholder": "E.g. Strength cycle — autumn",
+      "athlete": "Recipient",
+      "athletePlaceholder": "To be chosen later",
+      "athleteLockedPublished": "The recipient of a published cycle can't change anymore: they've already been notified.",
+      "athleteLockedDocument": "A supporting document is attached to the billing: remove it before changing the recipient.",
+      "athleteOwnerOnly": "Only the cycle's owner chooses its recipient.",
+      "descriptionLabel": "Cycle description",
+      "descriptionPlaceholder": "E.g. Progressive build-up, then a deload in the last week.",
+      "startDate": "Cycle start",
+      "startDateHint": "A cycle starts on a Monday.",
+      "startDateSnapped": "A cycle starts on a Monday: the start was moved to {{date}}.",
+      "startDateShiftDays": "by one day",
+      "startDateShiftDays_other": "by {{count}} days",
+      "startDateShiftLater": "You changed the cycle's start date. The cycle's session will be pushed back {{shift}} on save.",
+      "startDateShiftLater_other": "You changed the cycle's start date. The cycle's {{count}} sessions will be pushed back {{shift}} on save.",
+      "startDateShiftLaterPublished": "The cycle will be postponed: its session will be pushed back {{shift}}, and the athlete will be notified. The invoice due date doesn't move.",
+      "startDateShiftLaterPublished_other": "The cycle will be postponed: its {{count}} sessions will be pushed back {{shift}}, and the athlete will be notified. The invoice due date doesn't move.",
+      "startDateShiftEarlier": "You changed the cycle's start date. The cycle's session will be brought forward {{shift}} on save.",
+      "startDateShiftEarlier_other": "You changed the cycle's start date. The cycle's {{count}} sessions will be brought forward {{shift}} on save.",
+      "startDateEarlierPublished": "A published cycle can't be brought forward, only postponed: choose a later date.",
+      "startDateSettledPublished": "A session in this cycle is already done: it can no longer be postponed as a whole. To shift what follows, insert a week.",
+      "submit": "Save",
+      "submitting": "Saving…",
+      "titleRequired": "A title is required to save the cycle.",
+      "startDateRequired": "The cycle start is required to save it."
+    },
+    "week": {
+      "number": "Week {{number}}",
+      "typeLabel": "Week type",
+      "sessionCount": "{{count}} session(s)",
+      "addSession": "+ Session",
+      "moveSession": "Move session",
+      "delete": "Delete week",
+      "deleteDisabledPublished": "A published cycle can't lose a week.",
+      "insertBefore": "Insert a week before",
+      "insertConfirm": "Insert and shift what follows",
+      "insertHint": "Week {{number}} and the following ones will slide by one week, sessions included.",
+      "insertHintPublished": "Week {{number}} and the following ones will slide by one week, sessions included. The athlete will be notified.",
+      "insertDisabledSettled": "A session in this week or a later one is already done: what's done doesn't move.",
+      "insertDisabledFull": "A cycle has at most {{max}} weeks.",
+      "copy": "Copy",
+      "paste": "Paste here",
+      "pasteConfirm": "Replace {{count}} session(s)",
+      "pasteDisabledPublished": "A published cycle can't receive a copy."
+    },
+    "session": {
+      "createTitle": "Add a session",
+      "editTitle": "Scheduled session",
+      "staleDelete": "This session has changed since you opened it: reload it to see its latest version before deleting it.",
+      "panelDescription": "This session is a copy: editing it doesn't touch your library.",
+      "readOnlyDescription": "This cycle is open to you read-only: the session can be viewed, not edited.",
+      "day": "Day",
+      "template": "Template session",
+      "templateNone": "Choose a template session",
+      "templateHint": "The title, instructions, exercises and their documents will be copied from the template.",
+      "dayOutsideCycle": "This day is no longer part of the cycle: choose another one.",
+      "titleLabel": "Session title",
+      "titlePlaceholder": "E.g. Max strength",
+      "notesLabel": "Coach's instructions",
+      "notesPlaceholder": "E.g. Warm up the shoulders well before the attempts.",
+      "pickerTitle": "Exercise library",
+      "delete": "Delete session",
+      "deleteNamed": "Delete “{{title}}”",
+      "deleteDisabledDebriefed": "The athlete has given feedback on this session: it can no longer be deleted. It can still be edited.",
+      "deleteHintPublished": "The athlete will be notified of the removal.",
+      "submit": "Save",
+      "submitting": "Saving…",
+      "dosage": {
+        "theAthlete": "the athlete"
+      },
+      "templateRequired": "Choose a template session to add it to the cycle."
+    },
+    "builder": {
+      "back": "Plans",
+      "fallbackTitle": "Cycle",
+      "addWeek": "Add a week",
+      "publish": "Publish cycle",
+      "published": "Cycle published",
+      "delete": "Delete cycle",
+      "emptyWeeks": "No weeks",
+      "emptyWeeksHint": "Add a week to start placing sessions.",
+      "athleteRequired": "Choose this cycle's recipient to be able to publish it.",
+      "billingRequired": "Fill in the billing below to be able to publish.",
+      "headerUnsaved": "Save the cycle header first: publishing sends what's saved.",
+      "billingUnsaved": "Save the billing first: the invoice issued is the saved one.",
+      "deleteDisabledPublished": "A published cycle can't be deleted.",
+      "readOnly": "Read only: {{owner}}'s plan ({{right}}). You can view it and copy its weeks, not edit it.",
+      "sharedWrite": "{{owner}}'s plan ({{right}}). You can edit and publish it; deleting it, managing its access or reassigning it remain {{owner}}'s.",
+      "followEnded": "{{ended}}: this cycle can be read, nothing can be written to it anymore — neither by you, nor by those it's open to.",
+      "titleWithAthlete": "{{title}} — {{name}}",
+      "audience": {
+        "VISIBLE_UPCOMING": "Your athlete sees this cycle. It starts on {{date}}.",
+        "VISIBLE_ALONE": "Your athlete sees this cycle. Your adjustments are visible to them right away.",
+        "VISIBLE_WITH": "Your athlete sees this cycle, and is following “{{others}}” alongside it.",
+        "ENDED_SUPERSEDED": "This cycle is over. Your athlete now follows “{{instead}}”.",
+        "ENDED_LAST": "This cycle is over. It's the last one your athlete received."
+      }
+    },
+    "duplicate": {
+      "action": "Duplicate",
+      "pending": "Duplicating…",
+      "suffix": "(copy)",
+      "hint": "Creates a draft with no athlete, starting after this cycle ends",
+      "unsaved": "Save or cancel your input before duplicating: the copy starts from what's saved"
+    },
+    "access": {
+      "mine": "Plan · yours",
+      "ofOwner": "{{owner}}'s plan",
+      "count": "{{count}} plan",
+      "count_other": "{{count}} plans",
+      "applyTo": "Apply to the plan",
+      "applyTo_other": "Apply to the {{count}} plans",
+      "readMeans": "See the plan and what depends on it: weeks, sessions, feedback, invoice.",
+      "writeMeans": "Edit its content, publishing included.",
+      "open": "Open plan",
+      "canRead": "You can see this plan and what depends on it: weeks, sessions, feedback, invoice.",
+      "canWrite": "You can see this plan and edit its content, publishing included.",
+      "selected": "{{count}} plan selected",
+      "selected_other": "{{count}} plans selected",
+      "ownerOnly": "Deleting, managing access and reassigning the plan to another athlete remain the owner's alone.",
+      "followedAlone": "{{athlete}}'s plan · coached by you alone",
+      "followedWith": "{{athlete}}'s plan · coached by you and {{coaches}} via {{organizations}}",
+      "coachesOf": "{{athlete}}'s coaches",
+      "scope": "Only {{athlete}}'s coaches can access this plan.",
+      "defaultWrite": "By default, the plan of an athlete at {{organization}} is open for writing to {{organization}}.",
+      "empty": "Only {{athlete}}'s coaches can access it, and you're their only coach.",
+      "stale": "None of their coaches coaches {{athlete}} anymore: this access no longer opens anything, you can remove it.",
+      "staleCoach": "No longer coaches {{athlete}}: this access no longer opens anything, you can remove it.",
+      "inheritsMixed": "Follows {{organizations}}'s row on each plan",
+      "emptyUnassigned": "You have no company to open this plan to."
+    },
+    "toast": {
+      "created": "Cycle “{{title}}” created",
+      "duplicated": "Copy “{{title}}” created: choose its athlete and check its start",
+      "published": "Cycle “{{title}}” published to the athlete (plan + billing)",
+      "deleted": "Cycle deleted",
+      "weekAdded": "Week added",
+      "weekUpdated": "Week updated",
+      "weekDeleted": "Week deleted",
+      "weekInserted": "Week inserted: what follows slid by one week",
+      "sessionCreated": "Session added to the cycle",
+      "sessionSaved": "Session saved",
+      "sessionDeleted": "Session deleted",
+      "weekPasted": "Week pasted — {{count}} session(s)",
+      "headerSaved": "Cycle saved",
+      "weekPastedPlain": "Week pasted",
+      "stale": "The cycle changed in the meantime: it has just been reloaded. Redo your action if needed.",
+      "planStale": "The cycle has changed since you opened it: it has just been reloaded. Check it before trying again.",
+      "compositionSaved": "Composition updated",
+      "compositionReset": "Template session's composition restored",
+      "dosageSaved": "Dosage saved"
+    },
+    "clipboard": {
+      "banner": "Week {{number}} of “{{plan}}” copied — choose where to paste it.",
+      "clear": "Cancel copy"
+    },
+    "searchLabel": "Search for an athlete",
+    "searchPlaceholder": "First or last name",
+    "stateLabel": "Status",
+    "stateFilter": {
+      "ALL": "All {{n}}",
+      "ONGOING": "Ongoing {{n}}",
+      "UPCOMING": "Upcoming {{n}}",
+      "ENDED": "Ended {{n}}"
+    },
+    "table": {
+      "columns": {
+        "athlete": "Athlete",
+        "plan": "Cycle",
+        "deadline": "Deadline"
+      }
+    },
+    "history": {
+      "columns": {
+        "plan": "Cycle",
+        "weeks": "Weeks",
+        "startDate": "Start"
+      },
+      "weeks": "{{n}} wk",
+      "range": "{{from}}–{{to}} of {{total}} cycles"
+    },
+    "state": {
+      "DRAFT": "Draft",
+      "UPCOMING": "Upcoming",
+      "ONGOING": "Ongoing · W{{week}}",
+      "ENDED": "Ended"
+    },
+    "row": {
+      "week": "W{{week}}/{{total}}"
+    },
+    "deadline": {
+      "ENDS_THIS_WEEK": "Ends this week",
+      "ENDS_IN": "Ends in {{count}} week",
+      "ENDS_IN_other": "Ends in {{count}} weeks",
+      "ENDED_THIS_WEEK": "Ended this week",
+      "ENDED_SINCE": "Ended {{count}} week ago",
+      "ENDED_SINCE_other": "Ended {{count}} weeks ago",
+      "STARTS_ON": "Starts on {{date}}"
+    },
+    "noMatch": {
+      "title": "No athlete matches",
+      "description": "Change your search or go back to “All”."
+    },
+    "drafts": {
+      "title": "Drafts without a recipient",
+      "hint": "You build them before knowing who they're for",
+      "startsOn": "Starts {{date}}"
+    },
+    "concurrency": {
+      "flag": "{{n}} cycles at once",
+      "notice": "Your athlete is following “{{titles}}” alongside it from {{from}} to {{to}}."
+    },
+    "composition": {
+      "changes": "{{count}} change for {{name}}",
+      "changes_other": "{{count}} changes for {{name}}",
+      "fromSessionType": "Template session's composition",
+      "resetAll": "Reset everything",
+      "resetConfirm": "Reset",
+      "resetWarning": "This week takes back the template session's composition. The other weeks don't change.",
+      "viewSessionType": "View template session",
+      "noBlock": "The template session has no blocks: there's nothing to compose here. To add exercises, compose the template session in the library, then schedule it again.",
+      "readOnlySettings": "Structures and exercise order are read-only. Settings are changed in the template session.",
+      "willSeeUpdate": "{{name}} will see their session updated.",
+      "stale": "This session has changed since you opened it. Nothing was written: reload it to compose on its latest version.",
+      "add": "Add an exercise for {{name}}",
+      "arrivesAt": "will land as {{code}}",
+      "replace": "Replace",
+      "remove": "Remove",
+      "removeBlock": "Remove the block for {{name}}",
+      "change": {
+        "ADD": "added for {{name}}",
+        "REPLACE": "replaced for {{name}}",
+        "REMOVE": "removed for {{name}}",
+        "REMOVE_BLOCK": "block removed for {{name}}"
+      },
+      "inWeeks": "in {{weeks}}",
+      "allWeeks": "every week",
+      "week": "W{{number}}",
+      "sessionType": "template session: {{title}}",
+      "metrics": "Metrics:",
+      "backToSessionType": "Back to the template session",
+      "noSource": "Exercise removed from the library",
+      "pick": {
+        "addTitle": "Add at the end of block {{block}}",
+        "replaceTitle": "Replace {{exercise}}",
+        "cancel": "Cancel"
+      },
+      "dialog": {
+        "title": "For which weeks?",
+        "all": "All",
+        "here": "this panel",
+        "what": {
+          "ADD": "Add {{exercise}} at the end of block {{block}}.",
+          "REPLACE": "Replace {{was}} with {{exercise}}.",
+          "REMOVE": "Remove {{was}}.",
+          "REMOVE_BLOCK": "Remove block {{block}}."
+        },
+        "comesBack": "{{exercise}} comes back in {{weeks}}",
+        "noLonger": "{{exercise}} is no longer in {{weeks}}",
+        "blockComesBack": "block {{block}} comes back in {{weeks}}",
+        "removesBlock": "Block {{block}} will have no exercises left: it will be removed for {{name}}.",
+        "validate": "Confirm",
+        "cancelChange": "Cancel this change",
+        "cancel": "Cancel",
+        "refusal": {
+          "DEBRIEFED": "Feedback already given on this session: its composition no longer changes.",
+          "NO_BLOCK": "This block doesn't exist in this session.",
+          "ABSENT": "This exercise isn't in this session.",
+          "NOT_IN_LIBRARY": "The exercise is no longer in your library.",
+          "LAST_BLOCK": "The session would have no blocks left.",
+          "BLOCK_REMOVED": "This block is removed in this session: restore it first.",
+          "BLOCK_FULL": "The block already has the maximum number of exercises.",
+          "SESSION_FULL": "The session already has the maximum number of exercises.",
+          "ROUNDS": "The block's rounds would no longer split across its exercises.",
+          "KEY_TAKEN": "Another change already takes this spot."
+        }
+      }
+    },
+    "dosage": {
+      "title": "Dosage",
+      "subtitle": "{{name}}'s values, week by week",
+      "back": "Back to the cycle",
+      "sessionType": "Template session",
+      "empty": {
+        "title": "Nothing to dose",
+        "description": "No block-based session is placed in this cycle. Place a template session from the cycle: its values will be set here, week by week."
+      },
+      "save": "Save",
+      "saved": "Saved",
+      "stale": "One of these weeks has changed since you opened it. Reload to start from its latest version — your input will be lost.",
+      "roundsIssue": "{{week}}, block {{block}}: {{reason}}",
+      "value": "Value",
+      "notPlaced": "Session not placed",
+      "deloadDay": "{{day}} · deload",
+      "adjusted": "{{count}} adjusted value",
+      "adjusted_other": "{{count}} adjusted values",
+      "adjusted_zero": "Same as the template session",
+      "debriefed": "Feedback given: read-only",
+      "columnActions": "{{week}} actions",
+      "compose": "Compose this session",
+      "roundsNote": "as many rows as rounds",
+      "setsNote": "as many rows as sets",
+      "added": "added",
+      "replacement": "replacement",
+      "replaces": "replaces {{code}}",
+      "editCell": "Set the value",
+      "sessionTypeValue": "Template session: {{value}}",
+      "series": "Set {{number}}",
+      "sameEverywhere": "Same value everywhere",
+      "missing": "{{label}}: —",
+      "setting": {
+        "ROUNDS": "Rounds",
+        "SETS": "Sets",
+        "REST_BETWEEN_SETS": "Rest between sets",
+        "CAP": "Time cap",
+        "EVERY": "Every",
+        "WORK": "Work",
+        "REST": "Rest",
+        "REST_BETWEEN_EXERCISES": "Rest between exercises",
+        "REST_BETWEEN_ROUNDS": "Rest between rounds",
+        "LIMIT": "Time limit"
+      },
+      "off": {
+        "REPLACED": "replaced",
+        "REMOVED": "removed",
+        "NOT_THIS_WEEK": "not this week",
+        "BLOCK_REMOVED": "block removed",
+        "NONE": "—"
+      },
+      "weekOnDay": "{{week}} · {{day}}",
+      "rowActions": "{{name}} actions",
+      "reset": "Reset",
+      "progression": {
+        "open": "Progression…",
+        "direction": "Each week",
+        "add": "Add",
+        "remove": "Subtract",
+        "step": "Step",
+        "grades": "levels",
+        "placeholder": {
+          "decimal": "2.5",
+          "duration": "15 s",
+          "count": "1"
+        },
+        "invalidStep": "Enter a step greater than 0, a whole number for rounds or levels.",
+        "from": "from {{week}} · {{value}}",
+        "overwrites": "Replaces {{count}} adjusted value ({{weeks}})",
+        "overwrites_other": "Replaces {{count}} adjusted values ({{weeks}})",
+        "apply": "Apply",
+        "start": "start",
+        "skipped": "skipped",
+        "unchanged": "unchanged",
+        "debriefed": "feedback given"
+      }
+    }
+  },
   "block": {
     "preset": {
       "series": "Sets",
