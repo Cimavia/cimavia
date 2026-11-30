@@ -440,7 +440,7 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| I-1 | **L'e-mail d'invitation part en français**, quelle que soit la langue du destinataire. Il n'y a pas de `User.locale` à lire pour une adresse SANS compte, et `mailStringsFor(null)` replie sur le français. Seule une invitation portant elle-même une langue fermerait l'écart. | 🟢 | — *(déclencheur : un coach qui invite un athlète anglophone — l'anglais est déjà écrit au catalogue, il manque seulement de quoi le choisir)* |
+| I-1 | **L'e-mail d'invitation part en français**, quelle que soit la langue du destinataire. Il n'y a pas de `User.locale` à lire pour une adresse SANS compte, et `mailStringsFor(null)` replie sur le français. Seule une invitation portant elle-même une langue fermerait l'écart. | 🟡 | — *(déclencheur atteint : l'anglais est actif depuis #88, et un coach peut inviter un athlète anglophone ; l'anglais est écrit au catalogue, il manque de quoi le choisir — issue proposée à la revue de #87-89)* |
 | I-2 | **Les mailers nomment une route WEB en clair** — `/account` (`NotificationMailer`), `/register` (`InvitationMailer`), et depuis [#270](https://github.com/Cimavia/cimavia/issues/270) `/verify-email`, `/login` et `/forgot-password` (`EmailVerificationMailer`). Aucun test ne peut les garder : l'API ne connaît pas le routeur du client. Renommer l'un de ces fichiers de route casse le lien **en silence**. Tous passent par `webPage` (`infra/mail/web-page.ts`), et le nom du fichier est cité à côté de chaque appel — c'est la seule parade, un `grep` le trouve. | 🟢 | — *(déclencheur : le jour où l'on renomme une route web ; rien à préparer avant)* |
 
 *Résolues, à l'[archive](archive.md) : I-3, I-4.*
