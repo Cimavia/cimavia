@@ -1,4 +1,104 @@
 {
+  "common": {
+    "email": "Email address",
+    "password": "Password",
+    "charCount": "{{length, number}} / {{max, number}}",
+    "logout": "Log out",
+    "offline": "Offline — you're seeing the data from your last visit",
+    "offlineSavedAt": "Offline — you're seeing the data retrieved on {{date}}",
+    "imageOffline": "Image unavailable offline",
+    "imageUnavailable": "Image unavailable",
+    "errorTitle": "Couldn't load",
+    "errorDescription": "Your sessions couldn't be retrieved. Check your connection, then try again.",
+    "retry": "Try again",
+    "rateLimited": "Too many requests in a row. Wait a moment, then try again.",
+    "staleReload": "Reload",
+    "cancel": "Cancel",
+    "crash": {
+      "title": "The app ran into a problem",
+      "description": "The incident has been reported to us. Restart the app to start again.",
+      "relaunch": "Restart"
+    },
+    "relativeTime": {
+      "now": "just now",
+      "minute": "{{count}} min ago",
+      "minute_other": "{{count}} min ago",
+      "hour": "{{count}} h ago",
+      "hour_other": "{{count}} h ago",
+      "day": "{{count}} day ago",
+      "day_other": "{{count}} days ago"
+    },
+    "save": "Save",
+    "saving": "Saving…",
+    "close": "Close",
+    "and": "and",
+    "fileSize": {
+      "kilobytes": "{{value, number}} KB",
+      "megabytes": "{{value, number}} MB"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Log in",
+      "submit": "Log in",
+      "submitting": "Logging in…",
+      "forgot": "Forgot your password?",
+      "noAccount": "No account yet?",
+      "toRegister": "Create an account"
+    },
+    "register": {
+      "title": "Create an account",
+      "lead": "First, tell us who you are.",
+      "name": "Full name",
+      "companyName": "Company name",
+      "capabilityCoach": "I coach",
+      "capabilityAthlete": "I train",
+      "submit": "Create my account",
+      "submitting": "Creating…",
+      "toLogin": "I already have an account",
+      "type": {
+        "training": "Coach and/or athlete",
+        "trainingHint": "I coach, I train, or both.",
+        "company": "Company",
+        "companyHint": "A company neither coaches nor trains: it adds its coaches and invites athletes."
+      },
+      "consent": "By creating your account, you accept the <terms>terms of use</terms>. What Cimavia does with your data is described in the <privacy>privacy policy</privacy>."
+    },
+    "forgot": {
+      "title": "Forgot password",
+      "description": "Enter your email to receive a reset link.",
+      "submit": "Send the link",
+      "submitting": "Sending…",
+      "sent": "If an account exists, a reset link has just been sent.",
+      "back": "Back to log in"
+    },
+    "reauth": {
+      "title": "Your session has ended",
+      "body": "Log back in to pick up where you left off: what you entered is still there.",
+      "account": "Account:",
+      "submit": "Log back in",
+      "switchAccount": "Switch account"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "invalidCredentials": "Incorrect email or password.",
+      "noCapability": "Check at least one box: “I coach”, “I train” or both.",
+      "signupClosed": "Sign-ups are closed on this environment. You need an invitation.",
+      "emailNotVerified": "Your address isn't confirmed yet. We've just sent you the link again: open it, then log back in.",
+      "tooManyAttempts": "Too many attempts. Wait a minute, then try again.",
+      "invalidEmail": "This email address isn't valid.",
+      "passwordTooShort": "This password is too short: {{min}} characters at least.",
+      "passwordTooLong": "This password is too long: {{max}} characters at most."
+    },
+    "verificationSent": {
+      "title": "Check your inbox",
+      "body": "An email has just been sent to {{email}}. Open the link inside, then log in.",
+      "resend": "Resend email",
+      "resending": "Sending…",
+      "resent": "Sent again. Remember to check your spam folder.",
+      "toLogin": "Go to log in"
+    }
+  },
   "exercise": {
     "metric": {
       "repetitions": "Reps",
@@ -34,6 +134,21 @@
       "bpm": "bpm",
       "degrees": "°"
     }
+  },
+  "nav": {
+    "dashboard": "Home",
+    "planning": "Schedule",
+    "sessions": "Sessions",
+    "messages": "Messages",
+    "profile": "Profile",
+    "invoices": "Invoices",
+    "notifications": "Alerts",
+    "space": {
+      "coach": "Coach",
+      "athlete": "Athlete"
+    },
+    "spaceUnread": "{{count}} unread in this space",
+    "spaceUnread_other": "{{count}} unread in this space"
   },
   "plan": {
     "rest": "Rest",
@@ -232,10 +347,485 @@
       "followEnded": "{{ended}}: replies can be read, no longer answered."
     }
   },
+  "messages": {
+    "placeholder": "Write a message…",
+    "send": "Send message",
+    "sendError": "Message not sent. Check your connection.",
+    "followEnded": "{{ended}}: this thread can be read, no longer written to.",
+    "empty": {
+      "title": "No messages",
+      "description": "Write the first message to {{names}}."
+    },
+    "older": {
+      "loading": "Loading earlier messages…",
+      "error": "Earlier messages couldn't be loaded."
+    },
+    "noCoach": {
+      "title": "Join a coach to write to them",
+      "description": "When a coach or a company invites you by email, accept the invitation in “My coaches”: you'll then be able to write to your coaches here.",
+      "action": "Go to “My coaches”"
+    },
+    "media": {
+      "uploading": "Uploading…",
+      "batchProgress": "Sending {{index}} / {{total}} — {{fileName}}",
+      "tooMany": "You can't send more than {{max}} files at once.",
+      "unnamedFile": "Unnamed file",
+      "uploadError": "The upload failed. Check your connection and try again.",
+      "permission": "cimavia needs access to your photos to attach them.",
+      "imageTooBig": "This image exceeds {{max}} MB.",
+      "videoTooBig": "This video exceeds {{max}} MB. Film a shorter clip or lower the quality.",
+      "videoTooLong": "This video exceeds {{max}} seconds.",
+      "videoFormat": "This video format isn't supported. Film from the camera.",
+      "audioTooBig": "This voice note exceeds {{max}} MB.",
+      "audioTooLong": "A voice note can't exceed {{max}} minutes.",
+      "unreadable": "This file can't be read.",
+      "storageUnreachable": "The media server can't be reached from your phone. Try again on another network.",
+      "storageRejected": "The server rejected this file. Try again; if it keeps happening, let your coach know.",
+      "unsupported": "Only PDFs can be attached.",
+      "fileTooBig": "This file exceeds {{max}} MB."
+    },
+    "audio": {
+      "permission": "cimavia needs the microphone to record a voice message.",
+      "recordError": "Recording failed. Try again.",
+      "foregroundOnly": "Notifications turned off: the note pauses when the screen is locked.",
+      "relayed": "Note {{index}} sent, recording continues.",
+      "limitReached": "Maximum length of {{max}} min reached: recording stopped.",
+      "record": "Record a voice note",
+      "discard": "Delete the recording",
+      "send": "Send the voice note"
+    },
+    "title": "Messages",
+    "search": {
+      "label": "Search for a conversation",
+      "placeholder": "Participant name…",
+      "noMatch": "No conversation matches “{{search}}”"
+    },
+    "noAthletes": {
+      "title": "No athletes yet",
+      "description": "Invite a first athlete from the home screen to start talking."
+    },
+    "preview": {
+      "IMAGE": "Photo",
+      "VIDEO": "Video",
+      "FILE": "File",
+      "AUDIO": "Voice note",
+      "FEEDBACK_CREATED": "Feedback submitted",
+      "FEEDBACK_UPDATED": "Feedback updated"
+    },
+    "feedback": {
+      "created": "Feedback submitted",
+      "updated": "Feedback updated"
+    },
+    "attachment": {
+      "session": "About: {{title}} · {{date}}",
+      "feedback": "About the feedback: {{title}} · {{date}}"
+    },
+    "noConversations": {
+      "title": "No conversations",
+      "coach": "Write to one or more of your athletes, or to the coaches of your companies, to get started.",
+      "athlete": "Write to one or more of your coaches to get started."
+    },
+    "newConversation": "New conversation",
+    "back": "Back to conversations",
+    "capability": {
+      "coach": "Coach",
+      "athlete": "Athlete"
+    },
+    "participantCount": "{{count}} participant",
+    "participantCount_other": "{{count}} participants",
+    "previewSelf": "You: {{preview}}",
+    "previewAuthor": "{{name}}: {{preview}}",
+    "readBy": "Read by {{names}}",
+    "and": "and",
+    "new": {
+      "athleteDescription": "Choose one or more of your coaches.",
+      "coachDescription": "Choose one or more of your athletes, or coaches of your companies.",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search for an athlete or a coach…",
+      "chosen": "Participants",
+      "myCoaches": "Your coaches",
+      "athletes": "Athletes",
+      "coachesOf": "{{organization}} coaches",
+      "colleagues": "Coaches of your companies",
+      "viaOrganizations": "Coach · via {{organizations}}",
+      "ofOrganizations": "Coach · {{organizations}}",
+      "noResult": "No one matches this search.",
+      "athletesWarning": "The athletes in this conversation will see each other's names and messages.",
+      "unfollowedWarning": "{{coach}} doesn't coach {{athletes}} and will see their messages.",
+      "unfollowedWarning_other": "{{coach}} doesn't coach {{athletes}} and will see their messages.",
+      "nor": "or",
+      "fixed": "Participants can't be changed after the conversation is created.",
+      "create": "Create",
+      "createError": "The conversation couldn't be created. Check your connection, then try again."
+    },
+    "attach": "Attach photos, videos or PDFs",
+    "attachChoice": {
+      "media": "Photo or video",
+      "file": "PDF file"
+    },
+    "file": {
+      "open": "Open {{fileName}}",
+      "offline": "This file isn't on your phone. Reconnect to open it.",
+      "openError": "This file couldn't be opened."
+    },
+    "unsupported": "This message can't be displayed in this version of the app. Update it to see it."
+  },
+  "coach": {
+    "title": "My coaches",
+    "since": "Coached since {{date}}",
+    "sinceUnknown": "Link date —",
+    "message": "Message",
+    "messageError": "The conversation couldn't open. Check your connection, then try again.",
+    "via": "via {{name}}",
+    "missing": {
+      "title": "You don't have a coach yet",
+      "description": "Your coach invites you by your email address: accept their invitation to receive your plans.",
+      "action": "Join a coach"
+    },
+    "invitation": {
+      "title": "{{name}} invites you to join them",
+      "expires": "Invitation valid until {{date}}",
+      "join": "Join {{name}}",
+      "joining": "Connecting…",
+      "joinError": "Couldn't join this coach. Check your connection.",
+      "decline": "Decline",
+      "declineConfirm": "Confirm declining",
+      "declineHint": "Declining can't be undone: your coach will have to invite you again.",
+      "declineError": "Couldn't decline this invitation. Check your connection.",
+      "fromOrganization": {
+        "title": "{{name}} invites you",
+        "coaches": "You'll be coached by",
+        "noCoach": "You'll be coached by its coaches as soon as they join.",
+        "accept": "Accept",
+        "acceptError": "Couldn't accept this invitation. Check your connection.",
+        "declineHint": "Declining can't be undone: {{name}} will have to invite you again."
+      }
+    },
+    "organizationInvitation": {
+      "title": "{{name}} invites you to join its team",
+      "description": "You'll coach {{name}}'s athletes",
+      "expires": "Expires on {{date}}",
+      "accept": "Accept",
+      "accepting": "Connecting…",
+      "decline": "Decline",
+      "declineConfirm": "Confirm declining",
+      "error": "Couldn't answer this invitation. Check your connection."
+    },
+    "join": {
+      "title": "No coach yet",
+      "description": "A coach invites you by your email address: their invitation will show up here, and you'll join them in one tap.",
+      "address": "The address a coach should invite you at"
+    },
+    "more": {
+      "description": "Another coach can coach you too: their invitation will be waiting for you here."
+    }
+  },
+  "invoice": {
+    "title": "My invoices",
+    "byCoach": "From {{name}}",
+    "periodLabel": "Period: {{period}}",
+    "dueLabel": "Due: {{date}}",
+    "paidAtLabel": "paid on {{date}}",
+    "status": {
+      "pending": "Due",
+      "paid": "Paid",
+      "overdue": "Overdue",
+      "cancelled": "Cancelled"
+    },
+    "empty": {
+      "title": "No invoices",
+      "description": "Your coach hasn't issued you an invoice yet."
+    },
+    "viewDocument": "View PDF",
+    "coach": {
+      "title": "Billing",
+      "empty": {
+        "title": "No invoices issued",
+        "description": "Invoices are issued when a cycle is published — billing is entered in the builder, on the web."
+      },
+      "markPaid": "Mark paid",
+      "reopen": "Mark unpaid",
+      "reopenConfirm": "Confirm",
+      "cancel": "Cancel invoice",
+      "cancelConfirm": "Cancel permanently",
+      "cancelHint": "A cancelled invoice can't be reverted.",
+      "summary": {
+        "athletes": "{{count}} athlete invoiced",
+        "athletes_other": "{{count}} athletes invoiced",
+        "overdue": "{{count}} overdue",
+        "overdue_other": "{{count}} overdue"
+      },
+      "situationFilter": {
+        "ALL": "All {{n}}",
+        "OVERDUE": "Overdue {{n}}",
+        "DUE": "Due {{n}}",
+        "UP_TO_DATE": "Up to date {{n}}"
+      },
+      "situation": {
+        "OVERDUE": "{{n}} overdue",
+        "DUE": "{{n}} due",
+        "UP_TO_DATE": "Up to date"
+      },
+      "rowSubtitle": {
+        "OVERDUE_SINCE": "For {{n}} days",
+        "NEXT_DUE": "On {{date}}",
+        "LAST_PAID": "Last on {{date}}"
+      },
+      "history": {
+        "paidOn": "Paid on {{date}}",
+        "overdueOn": "Due on {{date}}",
+        "range": "{{from}}–{{to}} of {{total}} invoices"
+      },
+      "noMatch": {
+        "title": "No athlete matches",
+        "description": "Go back to “All” to see all your billing again."
+      },
+      "sharedBy": "Shared by {{owner}} · {{right}}",
+      "rightRead": "Read",
+      "rightWrite": "Write",
+      "rightVia": "{{right}} via {{organization}}"
+    },
+    "panel": {
+      "dueDate": "Due date",
+      "paidAt": "Payment",
+      "plan": "Cycle",
+      "note": "Note",
+      "document": "Supporting document"
+    }
+  },
+  "reminder": {
+    "state": {
+      "overdue": "Overdue",
+      "pending": "Upcoming",
+      "done": "Done",
+      "dismissed": "Dismissed"
+    },
+    "target": {
+      "plan": "Cycle",
+      "invoice": "Invoice"
+    },
+    "title": "My reminders",
+    "dueLabel": "Due: {{date}}",
+    "targetLine": "{{kind}} — {{label}}",
+    "segment": {
+      "PENDING": "To handle ({{count}})",
+      "HANDLED": "Handled ({{count}})"
+    },
+    "segmentName": {
+      "PENDING": "To handle",
+      "HANDLED": "Handled"
+    },
+    "markDone": "Mark done",
+    "dismiss": "Dismiss",
+    "reopen": "Reopen",
+    "snooze": {
+      "label": "Snooze",
+      "TOMORROW": "Tomorrow",
+      "NEXT_WEEK": "In a week"
+    },
+    "empty": {
+      "PENDING": {
+        "title": "No reminders to handle",
+        "description": "Schedule a reminder from an invoice: it will show up here, and in your notifications on its due date."
+      },
+      "HANDLED": {
+        "title": "No handled reminders",
+        "description": "Reminders marked done or dismissed are filed here, without disappearing."
+      }
+    },
+    "schedule": "Schedule a reminder",
+    "form": {
+      "title": "Schedule a reminder",
+      "description": "About: {{target}}",
+      "dueAt": "Due date",
+      "note": "What to remember",
+      "notePlaceholder": "E.g. Follow up on the invoice before the end of the month",
+      "hint": "On the due date, the reminder shows up in your notifications. You can find it at any time in “My reminders”.",
+      "submit": "Schedule",
+      "submitting": "Saving…"
+    },
+    "reason": {
+      "planEnding": "The cycle is ending — offer a renewal",
+      "invoiceOverdue": "Invoice overdue — follow up"
+    },
+    "history": {
+      "next": {
+        "loading": "Loading more reminders…",
+        "error": "More reminders couldn't be loaded."
+      }
+    }
+  },
+  "notification": {
+    "title": "Notifications",
+    "markAllRead": "Mark all as read",
+    "someone": "Someone",
+    "empty": {
+      "title": "No notifications",
+      "description": "Cycle publications, session changes and your coach's messages will show up here.",
+      "category": "Nothing in this category yet."
+    },
+    "type": {
+      "planPublished": "New plan: “{{subject}}”",
+      "planUpdated": "Session changed: “{{subject}}”",
+      "planSessionAdded": "Session added: “{{subject}}”",
+      "planSessionRemoved": "Session removed: “{{subject}}”",
+      "planSessionsReordered": "Sessions reordered: {{subject}}",
+      "planRescheduled": "Cycle shifted: “{{subject}}”",
+      "feedbackReceived": "{{actor}} gave feedback on “{{subject}}”",
+      "messageReceived": "New message from {{actor}}",
+      "invoiceIssued": "New invoice received",
+      "invitationReceived": "{{actor}} invites you to join their space",
+      "invitationAccepted": "{{actor}} joined your space",
+      "invitationDeclined": "{{actor}} declined your invitation",
+      "organizationInvitationReceived": "{{actor}} invites you to join their team",
+      "organizationCoachJoined": "{{actor}} now coaches you, via {{subject}}",
+      "relationEndedByAthlete": "{{actor}} left your space",
+      "relationEndedByCoach": "{{actor}} ended your coaching",
+      "reminderDue": "Reminder: {{subject}}"
+    },
+    "setting": {
+      "title": "Email notifications",
+      "description": "Choose what you also want to receive by email, on top of the app's notifications. Nothing is sent until you turn something on.",
+      "type": {
+        "planPublished": "New cycle published",
+        "feedbackReceived": "Feedback received",
+        "messageReceived": "New message",
+        "invoiceIssued": "New invoice"
+      }
+    },
+    "category": {
+      "all": "All",
+      "planning": "Plans",
+      "feedback": "Feedback",
+      "message": "Messages",
+      "billing": "Billing",
+      "invitation": "Invitations",
+      "reminder": "Reminders"
+    }
+  },
+  "dashboard": {
+    "welcome": "Hi {{name}}",
+    "section": {
+      "todo": "To handle",
+      "overview": "Overview",
+      "athletes": "My athletes"
+    },
+    "tiles": {
+      "feedback": "Feedback to review",
+      "feedbackHint": "Feedback not opened yet.",
+      "overdueInvoices": "Overdue invoices",
+      "overdueInvoicesHint": "Past due, to follow up.",
+      "athletes": "Athletes coached",
+      "athletesHint": "Active relationships",
+      "invoices": "Invoices due",
+      "invoicesHint": "Issued, not past due yet.",
+      "reminders": "Reminders due",
+      "remindersHint": "Past due, to handle."
+    },
+    "row": {
+      "pending": "<feedbacks/> feedback · <messages/> unread message(s)"
+    }
+  },
+  "athlete": {
+    "empty": "No athletes yet. Invite one by their email address, above.",
+    "invite": {
+      "title": "Invite an athlete",
+      "description": "Enter your athlete's email address: the invitation will be waiting in their space, and will be emailed to them if they don't have an account yet.",
+      "action": "Send invitation",
+      "creating": "Sending…",
+      "pending": "Pending invitations",
+      "error": "Couldn't send the invitation. Check your connection.",
+      "emailLabel": "Athlete's email",
+      "emailPlaceholder": "E.g. lea@example.com",
+      "expires": "expires on {{date}}",
+      "revoke": "Withdraw",
+      "revokeConfirm": "Confirm withdrawal",
+      "revokeError": "Couldn't withdraw the invitation. Check your connection."
+    },
+    "sheet": {
+      "title": "Coaching note",
+      "private": "Private: your athlete never sees it.",
+      "since": "Coached since {{date}}",
+      "sinceUnknown": "Link date —",
+      "label": "Coaching note",
+      "placeholder": "Goals, things to watch, injuries…",
+      "empty": "No note yet.",
+      "add": "Add a note",
+      "edit": "Edit",
+      "save": "Save",
+      "saving": "Saving…",
+      "error": "Couldn't save the note. Check your connection.",
+      "stale": "This note was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
+      "followEnded": "{{ended}}: this profile can be read, no longer edited."
+    },
+    "self": "{{name}} (me)"
+  },
+  "account": {
+    "capabilities": {
+      "title": "What I do on cimavia",
+      "description": "Add or remove a role at any time. You can have both.",
+      "option": {
+        "coach": "Coach athletes",
+        "athlete": "Track my training"
+      },
+      "hint": {
+        "coach": "Build exercises and sessions, publish cycles, invoice.",
+        "athlete": "View my sessions, give feedback on them, talk with my coach."
+      },
+      "warnCoach": "Your library and cycles will be kept, but will disappear from your navigation. They'll come back if you turn this role back on. Your pending invitations, however, will be withdrawn and won't come back.",
+      "atLeastOne": "Keep at least one role.",
+      "blocked": {
+        "ACTIVE_ATHLETES": "Athletes are still linked to you: end their coaching from their profile, on the web, then you'll be able to stop coaching.",
+        "ACTIVE_COACH": "You're still linked to a coach: leave them from “My coaches”, then you'll be able to remove this role."
+      }
+    },
+    "about": {
+      "version": "cimavia · v{{version}}",
+      "unknown": "cimavia · —"
+    },
+    "coaches": {
+      "title": "My coaches",
+      "hint": "Those coaching you, and the invitations waiting for you."
+    },
+    "delete": {
+      "title": "Delete my account",
+      "warning": "Deletion is immediate and permanent: you won't be able to recover your account.",
+      "goneTitle": "What goes",
+      "gone": {
+        "coach": "Your cycles, exercises, sessions, messages and all your invoices. Your athletes lose them too, along with their feedback.",
+        "athlete": "Your cycles, sessions, feedback, media and messages. Your Coaches lose them too.",
+        "company": "Your company, its invitations and the access it shared. Your Coaches and their athletes keep their accounts, and their links carry on directly."
+      },
+      "keptTitle": "What stays",
+      "kept": {
+        "coach": "Coaches whose session cites one of your exercises keep a copy of it, without your name.",
+        "athlete": "Invoices already issued stay with your Coach, with your name: they are accounting records."
+      },
+      "backups": "Backups that keep a copy erase themselves as they are renewed.",
+      "submit": "Delete permanently",
+      "submitting": "Deleting…",
+      "failure": {
+        "wrongPassword": "Incorrect password.",
+        "tooManyAttempts": "Too many attempts. Try again later.",
+        "busy": "Your account was just used elsewhere. Try again in a moment.",
+        "refused": "The deletion was refused. Try again later.",
+        "generic": "Couldn't confirm the deletion. Check your connection, then try again."
+      },
+      "offline": "You need a connection to delete your account."
+    },
+    "deleted": {
+      "message": "Your account and the data attached to it have been deleted."
+    }
+  },
   "permission": {
     "ios": {
       "photoLibrary": "cimavia needs access to your photo library to attach photos and videos to a session feedback or a message.",
       "microphone": "cimavia uses the microphone to record your voice messages."
+    }
+  },
+  "company": {
+    "mobile": {
+      "title": "The Company space is on the web"
     }
   },
   "block": {
@@ -360,6 +950,33 @@
       "tooManyBlocks": "A session has at most {{count}} blocks: this one is one too many.",
       "tooManyExercises": "A block has at most {{count}} exercises.",
       "sessionFull": "A session has at most {{count}} exercises: this block goes over."
+    }
+  },
+  "legal": {
+    "title": "Legal information",
+    "privacy": "Privacy policy",
+    "legalNotice": "Legal notice",
+    "terms": "Terms of use",
+    "accountDeletion": "Account deletion"
+  },
+  "follow": {
+    "ended": "Coaching ended",
+    "endedOn": "Coaching ended on {{date}}",
+    "archive": {
+      "athletes": "Ended coaching ({{count}})",
+      "athletes_other": "Ended coaching ({{count}})",
+      "sheet": "View profile",
+      "thread": "Reread the thread",
+      "coaches": "Former coach ({{count}})",
+      "coaches_other": "Former coaches ({{count}})"
+    },
+    "end": {
+      "athlete": {
+        "action": "Leave this coach",
+        "confirm": "Confirm leaving",
+        "hint": "Your cycles, feedback and invoices stay readable, on both sides, and an invoice that's due stays due. No more sessions, feedback or messages with {{name}}.",
+        "error": "Leaving didn't go through. Check your connection, then try again."
+      }
     }
   }
 }
