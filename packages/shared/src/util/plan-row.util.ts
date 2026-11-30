@@ -1,3 +1,4 @@
+import type { AvatarDto } from "../dto/avatar.schema";
 import { PlanStatus } from "../dto/plan.schema";
 import {
   type AthletePlanSource,
@@ -35,6 +36,8 @@ import { searchMatcher } from "./search.util";
 export type PlanRowSource = AthletePlanSource & {
   /** `null` avec `athleteId` : les deux décrivent la même absence de destinataire (#144). */
   athleteName: string | null;
+  /** Sa pastille (#119), absente avec lui. */
+  athleteAvatar: AvatarDto | null;
 };
 
 /**
@@ -84,6 +87,7 @@ export type PlanConcurrency = {
 export type PlanAthleteRow<T extends PlanRowSource = PlanRowSource> = {
   athleteId: string;
   athleteName: string;
+  athleteAvatar: AvatarDto;
   /**
    * L'époque du cycle courant, qui EST la situation de l'athlète — `PlanPhase` et pas un second
    * vocabulaire : le tableau de bord (#113) range déjà ses athlètes avec, et deux échelles pour la
@@ -169,6 +173,8 @@ function toRow<T extends PlanRowSource>(
     athleteId,
     // Stryker disable next-line StringLiteral: message d'un invariant que rien n'atteint
     athleteName: required(first.athleteName, `cycle ${first.id} sans nom d'athlète`),
+    // Stryker disable next-line StringLiteral: message d'un invariant que rien n'atteint
+    athleteAvatar: required(first.athleteAvatar, `cycle ${first.id} sans pastille d'athlète`),
     situation: currentPlan?.phase ?? null,
     currentPlan,
     deadline: toDeadline(currentPlan, today),

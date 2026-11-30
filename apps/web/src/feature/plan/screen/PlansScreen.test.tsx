@@ -26,6 +26,7 @@ const existingPlan: PlanSummaryDto = {
   myAccess: { level: MyAccessLevel.OWNER, via: null },
   athleteId: "ath_lea",
   athleteName: "Léa Moreau",
+  athleteAvatar: { imageUrl: null, color: "sage" },
   athleteEmail: "lea@example.test",
   title: "Cycle bloc",
   description: null,
@@ -134,6 +135,7 @@ describe("PlansScreen — les brouillons sans destinataire", () => {
     id: "pln_orphan",
     athleteId: null,
     athleteName: null,
+    athleteAvatar: null,
     athleteEmail: null,
     title: "Trail — volume long",
   };

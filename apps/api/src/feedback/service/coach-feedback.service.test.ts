@@ -10,6 +10,11 @@ import { decodeCursor, encodeCursor } from "../../util/cursor-page.util";
 import { CoachFeedbackService } from "./coach-feedback.service";
 
 const ALL: FeedbackInboxQuery = { segment: "all", q: undefined, limit: 30 };
+// Une pastille distincte par compte : celle d'un autre sur le débrief se verrait (#119).
+const avatarOf = (id: string) => ({
+  imageUrl: `https://s3.test/${id}.jpg`,
+  color: "sage" as const,
+});
 
 const FEEDBACK = {
   id: "f1",
@@ -59,14 +64,18 @@ function build(messages: readonly Reply[], reads: readonly Read[] = []) {
     },
   } as unknown as TenantPrisma;
   const prisma = { message: { findMany: findMessages } } as unknown as PrismaService;
+  const names = new Map([
+    ["a1", "Léa"],
+    ["c1", "C"],
+    ["m1", "M"],
+  ]);
   const users = {
-    namesByIds: vi.fn().mockResolvedValue(
-      new Map([
-        ["a1", "Léa"],
-        ["c1", "C"],
-        ["m1", "M"],
-      ]),
-    ),
+    namesByIds: vi.fn().mockResolvedValue(names),
+    identitiesByIds: vi
+      .fn()
+      .mockResolvedValue(
+        new Map([...names].map(([id, name]) => [id, { name, avatar: avatarOf(id) }])),
+      ),
   } as unknown as UserDirectoryService;
   const cls = {
     get: (key: string) => (key === TENANT_CLS_KEY ? { userId: "c1" } : undefined),
@@ -218,6 +227,7 @@ describe("CoachFeedbackService.get (#201)", () => {
     expect(summary).toMatchObject({
       id: "f1",
       athleteName: "Léa",
+      athleteAvatar: avatarOf("a1"),
       sessionTitle: "Séance",
       scheduledDate: "2026-09-01",
       coachReadAt: null,

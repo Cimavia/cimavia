@@ -16,6 +16,7 @@ function feedback(overrides: Partial<CoachFeedbackSummaryDto>): CoachFeedbackSum
     planId: "p-1",
     athleteId: "a-1",
     athleteName: "Léa Moreau",
+    athleteAvatar: { imageUrl: null, color: "sage" },
     sessionTitle: "Voie & projet 7b",
     scheduledDate: "2026-10-16",
     content: "Bien tenu sur les deux premières voies",

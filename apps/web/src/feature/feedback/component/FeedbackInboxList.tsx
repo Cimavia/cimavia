@@ -211,7 +211,7 @@ function InboxRow({
         opened ? "bg-cmv-surface" : "hover:bg-cmv-surface",
       )}
     >
-      <CmvAvatar name={feedback.athleteName} />
+      <CmvAvatar name={feedback.athleteName} avatar={feedback.athleteAvatar} />
 
       <div className="flex min-w-0 flex-1 flex-col gap-cmv-xs">
         <div className="flex items-center gap-cmv-sm">

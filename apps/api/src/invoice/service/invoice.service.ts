@@ -31,7 +31,7 @@ import {
   toAccessView,
 } from "../../access/access.mapper";
 import { AccessService } from "../../access/service/access.service";
-import { UserDirectoryService } from "../../account/service/user-directory.service";
+import { type Identity, UserDirectoryService } from "../../account/service/user-directory.service";
 import { buildObjectKey } from "../../infra/storage/object-key";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { StorageService } from "../../infra/storage/storage.service";
@@ -488,19 +488,19 @@ export class InvoiceService {
   }
 
   private async toDtos(invoices: Invoice[], plan?: LoadedPlan | null): Promise<InvoiceDto[]> {
-    const [names, plans] = await Promise.all([
-      this.resolveNames(invoices),
+    const [identities, plans] = await Promise.all([
+      this.resolveIdentities(invoices),
       this.resolvePlans(invoices, plan),
     ]);
     return Promise.all(
       invoices.map((invoice) =>
-        toInvoiceDto(invoice, names, plans.titles, plans.accessOf(invoice), this.storage),
+        toInvoiceDto(invoice, identities, plans.titles, plans.accessOf(invoice), this.storage),
       ),
     );
   }
 
-  private resolveNames(invoices: Invoice[]): Promise<Map<string, string>> {
-    return this.users.namesByIds(invoices.flatMap((i) => [i.coachId, i.athleteId]));
+  private resolveIdentities(invoices: Invoice[]): Promise<Map<string, Identity>> {
+    return this.users.identitiesByIds(invoices.flatMap((i) => [i.coachId, i.athleteId]));
   }
 
   /**

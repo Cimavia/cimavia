@@ -3,6 +3,7 @@ import type { ClsService } from "nestjs-cls";
 import { describe, expect, it, vi } from "vitest";
 import type { AccessService } from "../../access/service/access.service";
 import type { ObjectPurgeService } from "../../infra/storage/object-purge.service";
+import type { StorageService } from "../../infra/storage/storage.service";
 import type { InvoiceService } from "../../invoice/service/invoice.service";
 import type { NotificationService } from "../../notification/notification.service";
 import type { ReminderService } from "../../reminder/service/reminder.service";
@@ -49,6 +50,7 @@ function build({
     {} as PlanAccessService,
     { deleteOrDefer } as unknown as ObjectPurgeService,
     {} as NotificationService,
+    {} as StorageService,
   );
   return { service, deleteOrDefer, tx };
 }

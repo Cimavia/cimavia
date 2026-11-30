@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TypesValuesOf } from "../type/generics.type";
+import { avatarDtoSchema } from "./avatar.schema";
 import {
   sessionBlockTrackingInputSchema,
   sessionBlockTrackingSchema,
@@ -258,6 +259,7 @@ export const coachFeedbackSummaryDtoSchema = z.object({
   planId: z.string(),
   athleteId: z.string(),
   athleteName: z.string(),
+  athleteAvatar: avatarDtoSchema,
   sessionTitle: z.string(),
   scheduledDate: z.iso.date(),
   content: z.string().nullable(),

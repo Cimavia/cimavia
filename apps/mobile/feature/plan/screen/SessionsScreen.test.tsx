@@ -45,6 +45,7 @@ const plan = (id: string, title: string, sessions: ScheduledSessionSummaryDto[])
   coachGrants: null,
   athleteId: "ath_1",
   athleteName: "Léa Moreau",
+  athleteAvatar: { imageUrl: null, color: "sage" },
   athleteEmail: "lea@example.test",
   title,
   description: null,

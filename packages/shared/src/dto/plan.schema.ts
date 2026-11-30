@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { TypesValuesOf } from "../type/generics.type";
 import { isMondayIsoDate } from "../util/date.util";
 import { accessGrantDtoSchema, coachGrantDtoSchema, myAccessSchema } from "./access.schema";
+import { avatarDtoSchema } from "./avatar.schema";
 import { exerciseDocumentDtoSchema } from "./exercise.schema";
 import { customMetricSchema } from "./exercise-metric.schema";
 import { expectedVersionSchema } from "./expected-version.schema";
@@ -332,10 +333,12 @@ export const planSummaryDtoSchema = z.object({
   /**
    * Le nom et l'adresse de l'athlète destinataire. Sans eux, un coach devant sa liste de cycles ne
    * sait pas à qui chacun s'adresse — l'identifiant ne se lit pas. `null` avec `athleteId` : les
-   * trois champs décrivent la même absence, il n'y a pas de cycle nommé sans destinataire.
+   * quatre champs décrivent la même absence, il n'y a pas de cycle nommé sans destinataire.
    */
   athleteName: z.string().nullable(),
   athleteEmail: z.string().nullable(),
+  // Sa pastille (#119), absente avec lui : `null` pour un brouillon sans destinataire (#144).
+  athleteAvatar: avatarDtoSchema.nullable(),
   title: z.string(),
   description: z.string().nullable(),
   startDate: z.iso.date(),

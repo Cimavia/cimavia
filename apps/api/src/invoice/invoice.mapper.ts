@@ -1,11 +1,12 @@
 import type { InvoiceCurrency, InvoiceDto, InvoiceStatusType, MyAccess } from "@cmv/shared";
 import { required } from "@cmv/shared";
 import type { Invoice } from "@prisma/client";
+import type { Identity } from "../account/service/user-directory.service";
 import type { StorageService } from "../infra/storage/storage.service";
 import { toIsoDate } from "../util/date.util";
 
 /**
- * Facture Prisma → DTO. Les noms (coach ET athlète) et le titre du cycle sont passés en argument :
+ * Facture Prisma → DTO. Les identités (coach ET athlète) et le titre du cycle sont passés en argument :
  * ils viennent de requêtes SCOPÉES à part (UserDirectoryService / Plan), jamais d'un `include`
  * imbriqué — qui échapperait au scope (piège n°2 du multi-tenant). Hors du service (règle archi).
  *
@@ -14,7 +15,7 @@ import { toIsoDate } from "../util/date.util";
  */
 export async function toInvoiceDto(
   invoice: Invoice,
-  names: Map<string, string>,
+  identities: Map<string, Identity>,
   planTitles: Map<string, string>,
   myAccess: MyAccess | null,
   storage: StorageService,
@@ -23,8 +24,9 @@ export async function toInvoiceDto(
   // est alors figé sur la facture. Sinon, une absence signale une incohérence de données, pas un
   // cas métier — on lève plutôt que d'afficher un trou (règle nullable).
   const missing = `[invoice] facture ${invoice.id} sans coach ou athlète résolu`;
-  const coachName = required(names.get(invoice.coachId), missing);
-  const athleteName = required(invoice.erasedAthleteName ?? names.get(invoice.athleteId), missing);
+  const coachName = required(identities.get(invoice.coachId)?.name, missing);
+  const athlete = identities.get(invoice.athleteId);
+  const athleteName = required(invoice.erasedAthleteName ?? athlete?.name, missing);
   return {
     id: invoice.id,
     coachId: invoice.coachId,
@@ -32,6 +34,7 @@ export async function toInvoiceDto(
     myAccess,
     athleteId: invoice.athleteId,
     athleteName,
+    athleteAvatar: athlete?.avatar ?? null,
     planId: invoice.planId,
     // null hors cycle : celui d'un athlète parti (#256), ou plus tard une facture isolée (v1.0).
     // Le cycle étant en cascade, un planId présent a toujours son titre.

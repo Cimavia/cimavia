@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { TypesValuesOf } from "../type/generics.type";
 import { myAccessSchema } from "./access.schema";
+import { avatarDtoSchema } from "./avatar.schema";
 import { uploadFileNameSchema } from "./upload.schema";
 
 export const INVOICE_NOTE_MAX_LENGTH = 2000;
@@ -126,6 +127,9 @@ export const invoiceDtoSchema = z.object({
   myAccess: myAccessSchema.nullable(),
   athleteId: z.string(),
   athleteName: z.string(),
+  // Sa pastille (#119). `null` : l'athlète est parti (#256) — la facture garde son nom, figé, mais
+  // plus de visage ni de couleur à lui prêter.
+  athleteAvatar: avatarDtoSchema.nullable(),
   // Cycle facturé (1:1). Nullable : le modèle reste ouvert à une facture hors-cycle (v1.0) ; en
   // MVP il est toujours renseigné. `planTitle` suit la même nullabilité.
   planId: z.string().nullable(),
