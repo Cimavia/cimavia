@@ -6,7 +6,7 @@ import {
   type UpdateAvatarColorInput,
   type UploadUrlDto,
 } from "@cmv/shared";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { ClsService } from "nestjs-cls";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
@@ -64,17 +64,21 @@ export class AvatarService {
    * dossier de CE compte (#293), et l'objet être celui que le ticket a signé (#468). La photo
    * précédente part ensuite — après l'écriture, et sans la faire échouer : un storage en panne la
    * confie à la file (#73).
+   *
+   * Perdue au profit d'un geste concurrent (409), la photo envoyée part aussi : rien ne la cite.
    */
   async attach(input: AttachAvatarInput): Promise<AvatarDto> {
     const { userId } = currentActor(this.cls);
     await this.storage.assertAttachable(avatarKeyPrefix(userId), input.storagePath, input);
 
     const previous = await this.readOwn();
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: { avatarPath: input.storagePath },
-      select: AVATAR_SELECT,
-    });
+    let updated: AvatarSource;
+    try {
+      updated = await this.swapPhoto(previous, input.storagePath);
+    } catch (error) {
+      if (error instanceof ConflictException) await this.purge.deleteOrDefer(input.storagePath);
+      throw error;
+    }
     if (previous.avatarPath != null && previous.avatarPath !== input.storagePath) {
       await this.purge.deleteOrDefer(previous.avatarPath);
     }
@@ -89,23 +93,40 @@ export class AvatarService {
     const current = await this.readOwn();
     if (current.avatarPath == null) return this.toDto(current);
 
-    const updated = await this.prisma.user.update({
-      where: { id: current.id },
-      data: { avatarPath: null },
-      select: AVATAR_SELECT,
-    });
+    const updated = await this.swapPhoto(current, null);
     await this.purge.deleteOrDefer(current.avatarPath);
     return this.toDto(updated);
   }
 
   async updateColor(input: UpdateAvatarColorInput): Promise<AvatarDto> {
     const { userId } = currentActor(this.cls);
-    const updated = await this.prisma.user.update({
+    // `updateMany` et non `update` : un compte effacé entre-temps (#256) ne lève pas P2025 (500),
+    // la relecture répond 404, comme les autres gestes.
+    await this.prisma.user.updateMany({
       where: { id: userId },
       data: { avatarColor: input.color },
-      select: AVATAR_SELECT,
     });
-    return this.toDto(updated);
+    return this.toDto(await this.readOwn());
+  }
+
+  /**
+   * Remplacer la photo LUE par `next`, à condition qu'elle soit toujours là. Sinon un geste
+   * concurrent du même compte (un retrait au téléphone pendant un envoi au web) s'écraserait sans
+   * bruit : la photo confirmée à l'un disparaîtrait, et l'objet de l'autre resterait orphelin.
+   * Le geste perdant répond 409 ; un compte effacé entre-temps, 404 (relecture).
+   */
+  private async swapPhoto(read: AvatarSource, next: string | null): Promise<AvatarSource> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: read.id, avatarPath: read.avatarPath },
+      data: { avatarPath: next },
+    });
+    if (count === 0) {
+      await this.readOwn();
+      throw new ConflictException(
+        "Ta photo de profil vient d'être changée depuis un autre appareil : vérifie-la, puis réessaie si besoin",
+      );
+    }
+    return { ...read, avatarPath: next };
   }
 
   private async readOwn(): Promise<AvatarSource> {

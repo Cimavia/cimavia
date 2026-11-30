@@ -1,5 +1,5 @@
 import { avatarColorOf } from "@cmv/shared";
-import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { ClsService } from "nestjs-cls";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../../infra/prisma/prisma.service";
@@ -17,11 +17,24 @@ const UUID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const OWN_KEY = `user/usr_a/avatar/${UUID}-moi.jpg`;
 const FILE = { fileName: "moi.jpg", mimeType: "image/jpeg" as const, size: 150_000 };
 
-function serviceWith(row: { avatarPath: string | null; avatarColor: string | null } | null) {
-  const stored = row == null ? null : { id: "usr_a", ...row };
+type Row = { id: string; avatarPath: string | null; avatarColor: string | null };
+type Where = { id: string; avatarPath?: string | null };
+
+/** La ligne `user` en mémoire : `updateMany` n'écrit que si son filtre la désigne encore. */
+function serviceWith(row: Omit<Row, "id"> | null) {
+  const db: { row: Row | null } = { row: row == null ? null : { id: "usr_a", ...row } };
   const user = {
-    findUnique: vi.fn().mockResolvedValue(stored),
-    update: vi.fn(async ({ data }: { data: object }) => ({ ...stored, ...data })),
+    findUnique: vi.fn(async () => (db.row == null ? null : { ...db.row })),
+    updateMany: vi.fn(async ({ where, data }: { where: Where; data: Partial<Row> }) => {
+      const current = db.row;
+      const matches =
+        current != null &&
+        current.id === where.id &&
+        (!("avatarPath" in where) || current.avatarPath === where.avatarPath);
+      if (!matches) return { count: 0 };
+      db.row = { ...current, ...data };
+      return { count: 1 };
+    }),
   };
   const storage = {
     createUploadUrl: vi.fn().mockResolvedValue("https://s3.test/put"),
@@ -43,7 +56,7 @@ function serviceWith(row: { avatarPath: string | null; avatarColor: string | nul
     storage as unknown as StorageService,
     purge as unknown as ObjectPurgeService,
   );
-  return { service, user, storage, purge };
+  return { service, user, storage, purge, db };
 }
 
 describe("AvatarService", () => {
@@ -92,11 +105,58 @@ describe("AvatarService", () => {
 
     const avatar = await service.attach({ ...FILE, storagePath: OWN_KEY });
 
-    expect(user.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "usr_a" }, data: { avatarPath: OWN_KEY } }),
-    );
+    // Sous la photo LUE : un geste concurrent qui l'a changée entre-temps fait échouer l'écriture.
+    expect(user.updateMany).toHaveBeenCalledWith({
+      where: { id: "usr_a", avatarPath: previous },
+      data: { avatarPath: OWN_KEY },
+    });
     expect(purge.deleteOrDefer).toHaveBeenCalledExactlyOnceWith(previous);
     expect(avatar.imageUrl).toBe(`https://s3.test/${OWN_KEY}`);
+  });
+
+  /**
+   * Un retrait au téléphone passe entre la lecture et l'écriture d'un envoi au web : l'envoi perd
+   * (409), sa photo part — rien ne la cite —, et le retrait reste ce que le compte voit.
+   */
+  it("refuse un rattachement que la photo a devancé, et purge la photo envoyée", async () => {
+    const previous = `user/usr_a/avatar/${UUID.replace("0f", "1a")}-avant.jpg`;
+    const { service, user, purge, db } = serviceWith({ avatarPath: previous, avatarColor: null });
+    user.findUnique.mockImplementationOnce(async () => {
+      const seen = { ...(db.row as Row) };
+      (db.row as Row).avatarPath = null;
+      return seen;
+    });
+
+    await expect(service.attach({ ...FILE, storagePath: OWN_KEY })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(db.row?.avatarPath).toBeNull();
+    expect(purge.deleteOrDefer).toHaveBeenCalledExactlyOnceWith(OWN_KEY);
+  });
+
+  it("refuse un retrait que la photo a devancé, sans rien purger", async () => {
+    const other = `user/usr_a/avatar/${UUID.replace("0f", "2b")}-web.jpg`;
+    const { service, user, purge, db } = serviceWith({ avatarPath: OWN_KEY, avatarColor: null });
+    user.findUnique.mockImplementationOnce(async () => {
+      const seen = { ...(db.row as Row) };
+      (db.row as Row).avatarPath = other;
+      return seen;
+    });
+
+    await expect(service.remove()).rejects.toBeInstanceOf(ConflictException);
+    expect(db.row?.avatarPath).toBe(other);
+    expect(purge.deleteOrDefer).not.toHaveBeenCalled();
+  });
+
+  it("répond introuvable pour un compte effacé entre la lecture et l'écriture", async () => {
+    const { service, user, db } = serviceWith({ avatarPath: OWN_KEY, avatarColor: null });
+    user.findUnique.mockImplementationOnce(async () => {
+      const seen = { ...(db.row as Row) };
+      db.row = null;
+      return seen;
+    });
+
+    await expect(service.remove()).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it("ne purge rien quand la même photo est rattachée deux fois", async () => {
@@ -113,7 +173,7 @@ describe("AvatarService", () => {
     await expect(
       service.attach({ ...FILE, storagePath: `user/usr_b/avatar/${UUID}-moi.jpg` }),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(user.update).not.toHaveBeenCalled();
+    expect(user.updateMany).not.toHaveBeenCalled();
     expect(purge.deleteOrDefer).not.toHaveBeenCalled();
   });
 
@@ -129,7 +189,7 @@ describe("AvatarService", () => {
 
     await service.remove();
 
-    expect(user.update).not.toHaveBeenCalled();
+    expect(user.updateMany).not.toHaveBeenCalled();
     expect(purge.deleteOrDefer).not.toHaveBeenCalled();
   });
 
@@ -140,8 +200,16 @@ describe("AvatarService", () => {
       imageUrl: null,
       color: "olive",
     });
-    expect(user.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "usr_a" }, data: { avatarColor: "olive" } }),
-    );
+    expect(user.updateMany).toHaveBeenCalledWith({
+      where: { id: "usr_a" },
+      data: { avatarColor: "olive" },
+    });
+  });
+
+  // Effacé pendant la requête (#256) : 404 comme les autres gestes, pas un P2025 en 500.
+  it("répond introuvable quand le compte est parti avant le changement de couleur", async () => {
+    const { service } = serviceWith(null);
+
+    await expect(service.updateColor({ color: "olive" })).rejects.toBeInstanceOf(NotFoundException);
   });
 });
