@@ -4,6 +4,7 @@ import type {
   NotificationEntityTypeType,
   PersistedNotificationType,
   PushPayload,
+  ReminderReason,
 } from "@cmv/shared";
 import {
   EMAILABLE_NOTIFICATION_TYPES,
@@ -16,6 +17,7 @@ import { ConfigService } from "@nestjs/config";
 import { Expo, type ExpoPushMessage, type ExpoPushTicket } from "expo-server-sdk";
 import { ClsService } from "nestjs-cls";
 import { InjectPinoLogger, type PinoLogger } from "nestjs-pino";
+import { type PushStrings, type PushText, pushStringsFor } from "../infra/mail/mail.catalog";
 import { NotificationMailer } from "../infra/mail/notification.mailer";
 import { PrismaService } from "../infra/prisma/prisma.service";
 import { TENANT_CLS_KEY, type TenantContext } from "../tenancy/tenant-context.type";
@@ -139,16 +141,18 @@ export type ReminderDueEvent = {
   coachId: string;
   reminderId: string;
   /**
-   * Le texte du push, DÉJÀ composé par l'appelant : sa note, ou le libellé français de son motif.
-   * Rendu côté serveur, contrairement à tout le reste du centre — c'est l'exception assumée du
-   * push, qui n'a pas de client pour traduire au moment de la livraison (cf. #63).
+   * Ce que dit le push : la note du coach, ou à défaut son motif — que le catalogue traduit dans la
+   * langue du coach (#937). L'un ou l'autre, jamais aucun : sans texte, le tick ne pousse pas.
    */
-  label: string;
+  label: { note: string } | { reason: ReminderReason };
 };
 
-/** Le texte d'un push. Ses données — de quoi router à l'ouverture — se déduisent du type (#351). */
-type PushText = { title: string; body: string };
-type PushContent = PushText & { data: PushPayload };
+/**
+ * Le texte d'un push, composé dans la langue du DESTINATAIRE (#937) : l'émetteur dit quoi écrire,
+ * `push` choisit la langue au moment de l'envoi. Ses données — de quoi router à l'ouverture — se
+ * déduisent du type (#351).
+ */
+type PushTextOf = (strings: PushStrings) => PushText;
 
 /**
  * Les canaux d'une émission (#537). Ils ne suivent pas le même rythme : le push part à chaque
@@ -248,10 +252,9 @@ export class NotificationService implements OnModuleDestroy {
 
   async notifyPlanPublished(event: PlanPublishedEvent): Promise<void> {
     this.logger.info({ event: "plan.published", ...event }, "Planification diffusée à l'athlète");
-    await this.emitPlanChange(NotificationType.PLAN_PUBLISHED, event, event.planTitle, {
-      title: "Nouvelle planification",
-      body: `Ton coach a diffusé « ${event.planTitle} ».`,
-    });
+    await this.emitPlanChange(NotificationType.PLAN_PUBLISHED, event, event.planTitle, (push) =>
+      push.planPublished(event.planTitle),
+    );
   }
 
   // Ajustement en cours de cycle (CDC §5.7) : sans notification, l'athlète s'entraînerait sur
@@ -259,10 +262,9 @@ export class NotificationService implements OnModuleDestroy {
   // d'ajustement ci-dessous sont distinctes parce que l'athlète n'a pas le même geste à faire.
   async notifyPlanUpdated(event: PlanSessionEvent): Promise<void> {
     this.logger.info({ event: "plan.updated", ...event }, "Planification ajustée par le coach");
-    await this.emitPlanChange(NotificationType.PLAN_UPDATED, event, event.sessionTitle, {
-      title: "Séance modifiée",
-      body: `Ton coach a ajusté « ${event.sessionTitle} ».`,
-    });
+    await this.emitPlanChange(NotificationType.PLAN_UPDATED, event, event.sessionTitle, (push) =>
+      push.planUpdated(event.sessionTitle),
+    );
   }
 
   /**
@@ -276,38 +278,36 @@ export class NotificationService implements OnModuleDestroy {
       { event: "plan.sessions.reordered", ...event },
       "Journée réordonnée par le coach",
     );
-    await this.emitPlanChange(NotificationType.PLAN_SESSIONS_REORDERED, event, event.isoDate, {
-      title: "Séances réordonnées",
-      body: "Ton coach a changé l'ordre de tes séances de la journée.",
-    });
+    await this.emitPlanChange(
+      NotificationType.PLAN_SESSIONS_REORDERED,
+      event,
+      event.isoDate,
+      (push) => push.planSessionsReordered,
+    );
   }
 
   /**
    * Les séances du cycle ont glissé (#231). Le push dit de combien et depuis où, pour que l'athlète
    * sache quoi relire sans ouvrir l'app ; le centre n'en garde que le cycle, comme ses voisines.
    *
-   * Pas de date dans la phrase : l'API ne met en forme aucune date, la langue de l'athlète n'étant
-   * pas la sienne. Le rang d'une semaine se lit dans toutes.
+   * Pas de date dans la phrase : l'API ne connaît pas le fuseau de l'athlète, et ne met donc en
+   * forme aucune date. Le rang d'une semaine se lit sans lui.
    */
   async notifyPlanRescheduled(event: PlanRescheduledEvent): Promise<void> {
     this.logger.info({ event: "plan.rescheduled", ...event }, "Cycle diffusé décalé par le coach");
-    const shift = event.weeks === 1 ? "d'une semaine" : `de ${event.weeks} semaines`;
-    const body =
-      event.fromWeekNumber === 1
-        ? `Ton coach a reporté « ${event.planTitle} » ${shift}.`
-        : `Ton coach a décalé « ${event.planTitle} » ${shift} à partir de la semaine ${event.fromWeekNumber}.`;
-    await this.emitPlanChange(NotificationType.PLAN_RESCHEDULED, event, event.planTitle, {
-      title: "Cycle décalé",
-      body,
-    });
+    await this.emitPlanChange(NotificationType.PLAN_RESCHEDULED, event, event.planTitle, (push) =>
+      push.planRescheduled(event),
+    );
   }
 
   async notifyPlanSessionAdded(event: PlanSessionEvent): Promise<void> {
     this.logger.info({ event: "plan.session.added", ...event }, "Séance ajoutée au cycle diffusé");
-    await this.emitPlanChange(NotificationType.PLAN_SESSION_ADDED, event, event.sessionTitle, {
-      title: "Séance ajoutée",
-      body: `Ton coach a ajouté « ${event.sessionTitle} » à ton cycle.`,
-    });
+    await this.emitPlanChange(
+      NotificationType.PLAN_SESSION_ADDED,
+      event,
+      event.sessionTitle,
+      (push) => push.planSessionAdded(event.sessionTitle),
+    );
   }
 
   // Le titre de la séance retirée est la SEULE trace qu'il en restera : la ligne est supprimée en
@@ -317,10 +317,12 @@ export class NotificationService implements OnModuleDestroy {
       { event: "plan.session.removed", ...event },
       "Séance retirée du cycle diffusé",
     );
-    await this.emitPlanChange(NotificationType.PLAN_SESSION_REMOVED, event, event.sessionTitle, {
-      title: "Séance retirée",
-      body: `Ton coach a retiré « ${event.sessionTitle} » de ton cycle.`,
-    });
+    await this.emitPlanChange(
+      NotificationType.PLAN_SESSION_REMOVED,
+      event,
+      event.sessionTitle,
+      (push) => push.planSessionRemoved(event.sessionTitle),
+    );
   }
 
   /**
@@ -332,7 +334,7 @@ export class NotificationService implements OnModuleDestroy {
     type: PlanChangeType,
     event: { athleteId: string; planId: string },
     subjectLabel: string,
-    text: PushText,
+    text: PushTextOf,
   ): Promise<void> {
     await this.emit(
       {
@@ -348,10 +350,7 @@ export class NotificationService implements OnModuleDestroy {
 
   async notifyFeedbackReceived(event: FeedbackReceivedEvent): Promise<void> {
     this.logger.info({ event: "feedback.received", ...event }, "Débrief reçu par le coach");
-    await this.emitFeedback(event, ALL_CHANNELS, (athleteName) => ({
-      title: "Nouveau débrief",
-      body: `${athleteName} a débriefé « ${event.sessionTitle} ».`,
-    }));
+    await this.emitFeedback(event, ALL_CHANNELS, (push) => push.feedbackReceived);
   }
 
   /**
@@ -365,10 +364,7 @@ export class NotificationService implements OnModuleDestroy {
    */
   async notifyFeedbackCompleted(event: FeedbackReceivedEvent): Promise<void> {
     this.logger.info({ event: "feedback.completed", ...event }, "Débrief complété par l'athlète");
-    await this.emitFeedback(event, PUSH_ONLY, (athleteName) => ({
-      title: "Débrief complété",
-      body: `${athleteName} a complété son débrief de « ${event.sessionTitle} ».`,
-    }));
+    await this.emitFeedback(event, PUSH_ONLY, (push) => push.feedbackCompleted);
   }
 
   /**
@@ -380,7 +376,7 @@ export class NotificationService implements OnModuleDestroy {
   private async emitFeedback(
     event: FeedbackReceivedEvent,
     channels: NotificationChannels,
-    text: (athleteName: string) => PushText,
+    text: (push: PushStrings) => PushStrings["feedbackReceived"],
   ): Promise<void> {
     const athleteName = await this.userName(event.athleteId);
     await this.emit(
@@ -391,7 +387,7 @@ export class NotificationService implements OnModuleDestroy {
         actorName: athleteName,
         subjectLabel: event.sessionTitle,
       },
-      text(athleteName ?? "Un de tes athlètes"),
+      (push) => text(push)({ athleteName, sessionTitle: event.sessionTitle }),
       channels,
     );
   }
@@ -416,12 +412,9 @@ export class NotificationService implements OnModuleDestroy {
         actorName: senderName,
         subjectLabel: null,
       },
-      {
-        // Le nom de l'expéditeur en titre : un coach suit N athlètes, l'athlète a 1 coach — dans
-        // les deux cas c'est l'info utile. Corps générique (le média n'a pas de texte à montrer).
-        title: senderName ?? "Nouveau message",
-        body: "Tu as reçu un nouveau message.",
-      },
+      // Le nom de l'expéditeur en titre : un coach suit N athlètes, l'athlète a 1 coach — dans les
+      // deux cas c'est l'info utile. Corps générique (le média n'a pas de texte à montrer).
+      (push) => push.messageReceived(senderName),
       channels,
     );
   }
@@ -438,7 +431,7 @@ export class NotificationService implements OnModuleDestroy {
         actorName: null,
         subjectLabel: null,
       },
-      { title: "Nouvelle facture", body: "Ton coach t'a émis une facture." },
+      (push) => push.invoiceIssued,
     );
   }
 
@@ -461,12 +454,9 @@ export class NotificationService implements OnModuleDestroy {
         actorName: inviterName,
         subjectLabel: null,
       },
-      {
-        title: "Invitation",
-        // Le nom EST l'information : un athlète non lié n'a aucun contexte qui dise de qui vient
-        // cette invitation, contrairement à un cycle diffusé par le coach qu'il a déjà.
-        body: `${inviterName ?? "Un coach"} t'invite à rejoindre son espace.`,
-      },
+      // Le nom EST l'information : un athlète non lié n'a aucun contexte qui dise de qui vient
+      // cette invitation, contrairement à un cycle diffusé par le coach qu'il a déjà.
+      (push) => push.invitationReceived(inviterName),
     );
   }
 
@@ -491,10 +481,7 @@ export class NotificationService implements OnModuleDestroy {
         actorName: organizationName,
         subjectLabel: null,
       },
-      {
-        title: "Invitation",
-        body: `${organizationName ?? "Une entreprise"} t'invite à rejoindre son équipe.`,
-      },
+      (push) => push.organizationInvitationReceived(organizationName),
     );
   }
 
@@ -519,10 +506,7 @@ export class NotificationService implements OnModuleDestroy {
         actorName: coachName,
         subjectLabel: organizationName,
       },
-      {
-        title: "Nouveau coach",
-        body: `${coachName ?? "Un coach"} te suit désormais, via ${organizationName ?? "ton entreprise"}.`,
-      },
+      (push) => push.organizationCoachJoined({ coachName, organizationName }),
     );
   }
 
@@ -545,19 +529,19 @@ export class NotificationService implements OnModuleDestroy {
         actorName,
         subjectLabel: null,
       },
-      byCoach
-        ? { title: "Suivi terminé", body: `${actorName ?? "Ton coach"} a mis fin à ton suivi.` }
-        : { title: "Suivi terminé", body: `${actorName ?? "Un athlète"} a quitté ton espace.` },
+      (push) =>
+        byCoach ? push.relationEndedByCoach(actorName) : push.relationEndedByAthlete(actorName),
     );
   }
 
   // L'athlète a rejoint : le coach le verra apparaître dans son tableau de suivi.
   async notifyInvitationAccepted(event: InvitationAnsweredEvent): Promise<void> {
     this.logger.info({ event: "invitation.accepted", ...event }, "Invitation acceptée");
-    await this.emitInvitationAnswer(NotificationType.INVITATION_ACCEPTED, event, (athleteName) => ({
-      title: "Invitation acceptée",
-      body: `${athleteName} a rejoint ton espace.`,
-    }));
+    await this.emitInvitationAnswer(
+      NotificationType.INVITATION_ACCEPTED,
+      event,
+      (push) => push.invitationAccepted,
+    );
   }
 
   /**
@@ -567,17 +551,18 @@ export class NotificationService implements OnModuleDestroy {
    */
   async notifyInvitationDeclined(event: InvitationAnsweredEvent): Promise<void> {
     this.logger.info({ event: "invitation.declined", ...event }, "Invitation refusée");
-    await this.emitInvitationAnswer(NotificationType.INVITATION_DECLINED, event, (athleteName) => ({
-      title: "Invitation refusée",
-      body: `${athleteName} a refusé ton invitation.`,
-    }));
+    await this.emitInvitationAnswer(
+      NotificationType.INVITATION_DECLINED,
+      event,
+      (push) => push.invitationDeclined,
+    );
   }
 
   /** La réponse d'un athlète, remontée au coach qui l'a invité : seul le sens de la réponse change. */
   private async emitInvitationAnswer(
     type: typeof NotificationType.INVITATION_ACCEPTED | typeof NotificationType.INVITATION_DECLINED,
     event: InvitationAnsweredEvent,
-    text: (athleteName: string) => PushText,
+    text: (push: PushStrings) => PushStrings["invitationAccepted"],
   ): Promise<void> {
     const athleteName = await this.userName(event.athleteId);
     await this.emit(
@@ -588,7 +573,7 @@ export class NotificationService implements OnModuleDestroy {
         actorName: athleteName,
         subjectLabel: null,
       },
-      text(athleteName ?? "Un athlète"),
+      (push) => text(push)(athleteName),
     );
   }
 
@@ -611,13 +596,17 @@ export class NotificationService implements OnModuleDestroy {
       { event: "reminder.due", coachId: event.coachId, reminderId: event.reminderId },
       "Rappel arrivé à échéance",
     );
-    await this.push(event.coachId, {
+    const { label } = event;
+    await this.push(
+      event.coachId,
       // Titre générique, contenu dans le corps : la note du coach EST le rappel, la mettre en titre
-      // la tronquerait sur la plupart des appareils.
-      title: "Rappel",
-      body: event.label,
-      data: { type: NotificationType.REMINDER_DUE, reminderId: event.reminderId },
-    });
+      // la tronquerait sur la plupart des appareils. La note part telle qu'écrite, le motif traduit.
+      ({ reminder }) => ({
+        title: reminder.title,
+        body: "note" in label ? label.note : reminder.reason[label.reason],
+      }),
+      { type: NotificationType.REMINDER_DUE, reminderId: event.reminderId },
+    );
   }
 
   /**
@@ -633,7 +622,7 @@ export class NotificationService implements OnModuleDestroy {
    */
   private async emit(
     event: NotificationEvent,
-    text: PushText,
+    text: PushTextOf,
     channels: NotificationChannels = ALL_CHANNELS,
   ): Promise<void> {
     // On ne s'annonce pas à soi-même ce qu'on vient de faire (#14). En auto-coaching, l'émetteur
@@ -663,7 +652,7 @@ export class NotificationService implements OnModuleDestroy {
     if (channels.trace) await this.persist(record);
     if (channels.push) {
       this.deliverLater(
-        this.push(event.recipientId, { ...text, data: pushPayloadOf(event.type, event.entityId) }),
+        this.push(event.recipientId, text, pushPayloadOf(event.type, event.entityId)),
       );
     }
     if (channels.trace) this.deliverLater(this.email(record));
@@ -703,7 +692,7 @@ export class NotificationService implements OnModuleDestroy {
    * plus que ce qu'avait une requête en vol à l'arrêt avant #350.
    */
   async settled(): Promise<void> {
-    await Promise.all([...this.deliveries]);
+    await Promise.all(this.deliveries);
   }
 
   /**
@@ -804,20 +793,24 @@ export class NotificationService implements OnModuleDestroy {
    * Envoie à tous les appareils du destinataire. Sans appareil enregistré (compte web-only,
    * permission refusée, e2e), il n'y a rien à livrer — l'événement reste journalisé, et depuis
    * #48 il reste surtout consultable dans le centre de notifications.
+   *
+   * Le texte est composé ICI, dans la langue du destinataire (#937) — lue à l'envoi, et seulement
+   * quand un appareil attend : le cas courant d'un compte sans appareil ne coûte pas de lecture.
    */
-  private async push(userId: string, content: PushContent): Promise<void> {
+  private async push(userId: string, text: PushTextOf, data: PushPayload): Promise<void> {
     try {
       const tokens = await this.prisma.pushToken.findMany({ where: { userId } });
       // Un token stocké peut avoir été invalidé côté Expo depuis : on filtre avant l'envoi.
       const valid = tokens.filter((row) => Expo.isExpoPushToken(row.token));
       if (valid.length === 0) return;
 
+      const { title, body } = text(pushStringsFor(await this.recipientLocale(userId)));
       const messages: ExpoPushMessage[] = valid.map((row) => ({
         to: row.token,
         sound: "default",
-        title: content.title,
-        body: content.body,
-        data: content.data,
+        title,
+        body,
+        data,
       }));
 
       // Expo impose de découper les envois en lots ; le SDK s'en charge.
@@ -830,6 +823,24 @@ export class NotificationService implements OnModuleDestroy {
     } catch (error) {
       // Règle 2 : on journalise et on rend la main — l'action métier a déjà réussi.
       this.logger.error({ err: error, userId }, "Échec d'envoi de la notification push");
+    }
+  }
+
+  /**
+   * La langue du destinataire d'un push (#937), ou `null` si elle ne se lit pas — le push part
+   * alors en français (`pushStringsFor`). Même parti que `userName` : une lecture en échec ne doit
+   * pas coûter la notification entière, que le français suffit à porter.
+   */
+  private async recipientLocale(userId: string): Promise<string | null> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { locale: true },
+      });
+      return user?.locale ?? null;
+    } catch (error) {
+      this.logger.error({ err: error, userId }, "Lecture de la langue du destinataire impossible");
+      return null;
     }
   }
 

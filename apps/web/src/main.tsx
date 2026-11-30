@@ -4,10 +4,11 @@
 import "./instrument";
 
 import "./index.css";
-import "./shared/lib/i18n";
-
+import { resolveLocale } from "@cmv/shared";
+import * as Sentry from "@sentry/react";
 import { createRoot } from "react-dom/client";
 import { CmvCrashScreen } from "./shared/component/CmvCrashScreen";
+import { changeLocale } from "./shared/lib/i18n";
 import { missingRuntimeConfig, runtimeConfig } from "./shared/lib/runtime-config";
 
 const rootElement = document.getElementById("root");
@@ -23,13 +24,23 @@ const root = createRoot(rootElement);
  * L'app n'est importée qu'ensuite, et DYNAMIQUEMENT (`app.tsx`) : ses clients `api` et `auth` se
  * construisent à l'import avec l'URL. Contrepartie assumée, un chunk de plus au chargement. Son
  * échec (chunk introuvable après un déploiement, #290) tombe sur le même écran.
+ *
+ * Le catalogue de la langue du navigateur se charge en même temps (#88), et l'app ne monte qu'une
+ * fois les deux là : un navigateur anglais ne voit jamais l'écran de connexion passer du français
+ * à l'anglais sous ses yeux. Son échec, lui, ne coûte pas l'app : elle monte dans la langue du
+ * bundle, le français, et l'erreur part à Sentry.
  */
 const missing = missingRuntimeConfig(runtimeConfig());
 if (missing.length > 0) {
   root.render(<CmvCrashScreen error={new Error(`config.js incomplet : ${missing.join(", ")}`)} />);
 } else {
   try {
-    const { mountApp } = await import("./app");
+    const [{ mountApp }] = await Promise.all([
+      import("./app"),
+      changeLocale(resolveLocale(null, navigator.languages)).catch((error: unknown) =>
+        Sentry.captureException(error),
+      ),
+    ]);
     mountApp(root);
   } catch (error: unknown) {
     root.render(<CmvCrashScreen error={error} />);

@@ -3,8 +3,12 @@ import {
   formatIsoDate,
   formatIsoDateRange,
   formatIsoDateTime,
+  formatIsoDayLabel,
+  formatIsoDayNumber,
+  formatIsoFullDay,
   formatIsoInstantDate,
   formatIsoLongDay,
+  formatIsoWeekday,
   formatRelativeOrDateTime,
   relativeTimeFrom,
 } from "./date-format.util";
@@ -139,9 +143,43 @@ describe("formatIsoDateRange", () => {
     expect(formatIsoDateRange("2026-10-05", "2027-10-07", "fr")).toBe("5 oct. 2026 – 7 oct. 2027");
   });
 
+  // En anglais, le mois précède le jour : c'est au DÉBUT qu'il s'écrit une fois, pas à la fin —
+  // « 12 – Oct 18 » se lisait comme deux dates mal coupées (#89).
+  it("place le mois partagé du côté où la langue l'écrit", () => {
+    expect(formatIsoDateRange("2026-10-12", "2026-10-18", "en")).toBe("Oct 12 – 18");
+    expect(formatIsoDateRange("2026-09-28", "2026-10-04", "en")).toBe("Sep 28 – Oct 4");
+    expect(formatIsoDateRange("2026-12-28", "2027-01-03", "en")).toBe("Dec 28, 2026 – Jan 3, 2027");
+  });
+
   it("lève sur une borne illisible, comme les autres formateurs", () => {
     expect(() => formatIsoDateRange("2026-09-28", "2026-10-40", "fr")).toThrow(
       "[date] date civile illisible : 2026-10-40",
     );
+  });
+});
+
+/**
+ * En anglais (#89). Les apps passent `i18n.language`, soit `en` et non `en-US` : c'est donc `en`
+ * qu'on vérifie. L'ordre change (le mois avant le jour), la virgule apparaît, l'heure passe sur
+ * douze heures — rien de tout ça ne se relit à l'œil dans un catalogue.
+ */
+describe("en anglais", () => {
+  it("met le mois avant le jour, et l'année après une virgule", () => {
+    expect(formatIsoDate("2026-10-14", "en")).toBe("Oct 14, 2026");
+    expect(formatIsoFullDay("2026-10-14", "en")).toBe("Wed, Oct 14");
+    expect(formatIsoLongDay("2026-10-26", "en")).toBe("Monday, October 26");
+  });
+
+  // « 14 Wed », et non « Wed 14 » : c'est le motif de l'anglais dans CLDR (`Ed` = `d E`), que
+  // suit Intl. Le contourner demanderait une table de langues tenue à la main.
+  it("garde les colonnes de jour de la vue semaine", () => {
+    expect(formatIsoDayLabel("2026-10-14", "en")).toBe("14 Wed");
+    expect(formatIsoWeekday("2026-10-14", "en")).toBe("WED");
+    expect(formatIsoDayNumber("2026-10-14", "en")).toBe("14");
+  });
+
+  it("rend un instant sur douze heures, et son jour dans le fuseau du lecteur", () => {
+    expect(formatIsoDateTime("2026-07-20T12:35:00.000Z", "en")).toBe("Jul 20, 2026, 02:35 PM");
+    expect(formatIsoInstantDate("2026-09-13T22:30:00.000Z", "en")).toBe("Sep 14, 2026");
   });
 });

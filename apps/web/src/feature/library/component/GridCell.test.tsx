@@ -1,6 +1,5 @@
 import {
   FRENCH_CLIMBING_SCALE,
-  formatDecimal,
   type GridMetric,
   METRIC_TEXT_VALUE_MAX_LENGTH,
   MetricKey,
@@ -56,7 +55,7 @@ function Controlled({
   );
 }
 
-function setup(metric: GridMetric, initial: MetricValue = null) {
+function setup(metric: GridMetric, initial: MetricValue = null, language?: string) {
   const onChange = vi.fn();
   const onCommitLine = vi.fn();
   const view = renderWithProviders(
@@ -66,13 +65,14 @@ function setup(metric: GridMetric, initial: MetricValue = null) {
       onChange={onChange}
       onCommitLine={onCommitLine}
     />,
+    { language },
   );
   return { ...view, onChange, onCommitLine };
 }
 
 /** Les cellules à saisie libre : un champ texte. */
-function setupInput(metric: GridMetric, initial: MetricValue = null) {
-  const view = setup(metric, initial);
+function setupInput(metric: GridMetric, initial: MetricValue = null, language?: string) {
+  const view = setup(metric, initial, language);
   return { ...view, input: view.getByRole("textbox") };
 }
 
@@ -102,9 +102,7 @@ describe("GridCell — nombre", () => {
     await user.type(input, "12.5");
     await user.tab();
 
-    // Comparé au formateur et non à « 12,5 » : la langue des tests est `cimode`, qu'`Intl`
-    // résout selon la machine.
-    expect(input).toHaveValue(formatDecimal(12.5, "cimode"));
+    expect(input).toHaveValue("12,5");
   });
 
   it("vaut null, jamais zéro, quand on vide le champ", async () => {
@@ -127,6 +125,22 @@ describe("GridCell — nombre", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveValue("abc");
     expect(input).toHaveAccessibleDescription("library.builder.grid.numberInvalid");
+  });
+
+  // Un anglophone qui tape « 1,500 » veut 1 500 m : la cellule le refuse plutôt que d'enregistrer
+  // 1,5 (#89). C'est la langue de l'interface qui décide, pas une langue figée.
+  it("refuse « 1,500 » sous une interface anglaise, et le lit 1,5 sous une française", async () => {
+    const english = setupInput(load, null, "en");
+    await english.user.type(english.input, "1,500");
+    await english.user.tab();
+    expect(english.onChange).not.toHaveBeenCalled();
+    expect(english.input).toHaveAttribute("aria-invalid", "true");
+    english.unmount();
+
+    const french = setupInput(load, null, "fr");
+    await french.user.type(french.input, "1,500");
+    await french.user.tab();
+    expect(french.onChange).toHaveBeenCalledWith(1.5);
   });
 
   /**

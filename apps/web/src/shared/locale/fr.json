@@ -1807,6 +1807,15 @@
         "ACTIVE_COACH": "Tu es encore rattaché à un coach : quitte-le depuis « Mes coachs », puis tu pourras retirer cette casquette."
       }
     },
+    "language": {
+      "title": "Langue",
+      "description": "Celle de l'app, de tes e-mails et de tes notifications.",
+      "option": {
+        "fr": "Français",
+        "en": "English"
+      },
+      "error": "La langue n'a pas pu être changée. Vérifie ta connexion, puis réessaie."
+    },
     "about": {
       "version": "cimavia · v{{version}}",
       "unknown": "cimavia · —"

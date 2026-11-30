@@ -2,6 +2,7 @@ import type { AccountType, TrainingCapability } from "@cmv/shared";
 import {
   ACCOUNT_TYPES,
   PASSWORD_BOUNDS,
+  resolveLocale,
   SELECTABLE_CAPABILITIES,
   signUpCapabilities,
   signUpErrorKey,
@@ -31,7 +32,7 @@ const CHOICE_ON = "border-cmv-accent bg-cmv-accent-soft";
 const CHOICE_OFF = "border-cmv-border bg-cmv-surface";
 
 export function RegisterScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const capabilities = useCapabilities();
@@ -78,6 +79,11 @@ export function RegisterScreen() {
         password,
         name,
         ...signUp,
+        // La langue dans laquelle on lit ce formulaire devient celle du compte (#88) : ses e-mails,
+        // à commencer par le lien de vérification, partent dans cette langue. Repassée par
+        // `resolveLocale` pour n'envoyer qu'une langue que l'API accepte — un refus ici coûterait
+        // l'inscription pour une question de langue.
+        locale: resolveLocale(null, [i18n.language]),
       });
       if (signUpError != null) {
         setError(t(signUpErrorKey(signUpError), PASSWORD_BOUNDS));

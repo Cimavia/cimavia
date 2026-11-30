@@ -2,7 +2,7 @@ import { type Account, PASSWORD, Seed } from "@cmv/e2e/seed";
 import { test as base } from "@playwright/test";
 import { linkApiPort } from "./device";
 import { API_URL } from "./env";
-import { label } from "./i18n";
+import { beforeLoginLabel, label } from "./i18n";
 import { runFlow } from "./maestro";
 
 /** Joue un flux de `e2e/flows/` sur l'appareil, avec ses variables. */
@@ -40,13 +40,16 @@ export const test = base.extend<{ seed: Seed; flow: Flow }>({
 
 export { expect } from "@playwright/test";
 
-/** Ce que le sous-flux `common/login.yaml` attend : le compte, et les libellés de l'écran. */
+/**
+ * Ce que le sous-flux `common/login.yaml` attend : le compte, et les libellés de l'écran — dans la
+ * langue de l'appareil, celle d'avant connexion (#88).
+ */
 export function loginVars(account: Account): Record<string, string> {
   return {
     EMAIL: account.email,
     PASSWORD,
-    EMAIL_LABEL: label("common.email"),
-    PASSWORD_LABEL: label("common.password"),
-    LOGIN_SUBMIT: label("auth.login.submit"),
+    EMAIL_LABEL: beforeLoginLabel("common.email"),
+    PASSWORD_LABEL: beforeLoginLabel("common.password"),
+    LOGIN_SUBMIT: beforeLoginLabel("auth.login.submit"),
   };
 }

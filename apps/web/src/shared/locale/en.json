@@ -1,0 +1,2071 @@
+{
+  "common": {
+    "appName": "cimavia",
+    "email": "Email address",
+    "password": "Password",
+    "loading": "Loading…",
+    "error": "Something went wrong. Try again.",
+    "rateLimited": "Too many requests in a row. Wait a moment, then try again.",
+    "cancel": "Cancel",
+    "and": "and",
+    "requiredLegend": "* required fields",
+    "charCount": "{{length, number}} / {{max, number}}",
+    "crash": {
+      "title": "The app ran into a problem",
+      "description": "The incident has been reported to us. Reload the page to pick up where you left off.",
+      "reload": "Reload page"
+    },
+    "confirmDelete": "Confirm deletion",
+    "close": "Close",
+    "mediaUnavailable": "Can't play this right now. Check your connection and try again.",
+    "logout": "Log out",
+    "errorTitle": "Couldn't load",
+    "errorDescription": "The data couldn't be retrieved. Check your connection, then try again.",
+    "retry": "Try again",
+    "resize": {
+      "width": "Adjust panel width",
+      "size": "Adjust panel size",
+      "widthValue": "{{width}} px wide",
+      "sizeValue": "{{width}} × {{height}} px"
+    },
+    "staleReload": "Reload",
+    "staleReloadFailed": "The latest version couldn't be loaded. Your input is still shown: try again in a moment.",
+    "staleWrite": "Changed in the meantime by another coach: reload the page, then start again.",
+    "update": {
+      "available": "A new version of cimavia is live. Reload the page to get it.",
+      "reload": "Reload"
+    },
+    "relativeTime": {
+      "now": "just now",
+      "minute": "{{count}} min ago",
+      "minute_other": "{{count}} min ago",
+      "hour": "{{count}} h ago",
+      "hour_other": "{{count}} h ago",
+      "day": "{{count}} day ago",
+      "day_other": "{{count}} days ago"
+    },
+    "durationInvalid": "Duration not understood. E.g. 1'30, 45 s, or 90 (in seconds).",
+    "durationOutOfBounds": "Between {{min}} and {{max}}.",
+    "durationRequired": "Enter a duration.",
+    "countOutOfBounds": "A whole number, from {{min}} to {{max}}.",
+    "save": "Save",
+    "saving": "Saving…",
+    "leave": {
+      "title": "Save changes?",
+      "body": "If you don't save them, they'll be lost.",
+      "save": "Save",
+      "discard": "Don't save",
+      "cancel": "Cancel"
+    },
+    "composition": {
+      "blocks": "{{count}} block",
+      "blocks_other": "{{count}} blocks",
+      "exercises": "{{count}} exercise",
+      "exercises_other": "{{count}} exercises"
+    },
+    "fileSize": {
+      "kilobytes": "{{value, number}} KB",
+      "megabytes": "{{value, number}} MB"
+    }
+  },
+  "auth": {
+    "brand": {
+      "title": "Every session counts.",
+      "lead": "Create your account in under a minute. Coach, athlete or company, it all starts here.",
+      "coach": "Coach",
+      "coachText": "— build your sessions and plans",
+      "athlete": "Athlete",
+      "athleteText": "— view your sessions and give feedback on them",
+      "company": "Company",
+      "companyText": "— add your coaches and invite your athletes"
+    },
+    "login": {
+      "title": "Log in",
+      "submit": "Log in",
+      "submitting": "Logging in…",
+      "forgot": "Forgot your password?",
+      "noAccount": "No account yet?",
+      "toRegister": "Create an account"
+    },
+    "register": {
+      "title": "Create an account",
+      "lead": "First, tell us who you are.",
+      "name": "Full name",
+      "companyName": "Company name",
+      "capabilityCoach": "I coach",
+      "capabilityAthlete": "I train",
+      "submit": "Create my account",
+      "submitting": "Creating…",
+      "toLogin": "I already have an account",
+      "type": {
+        "training": "Coach and/or athlete",
+        "trainingHint": "I coach, I train, or both.",
+        "company": "Company",
+        "companyHint": "A company neither coaches nor trains: it adds its coaches and invites athletes."
+      },
+      "consent": "By creating your account, you accept the <terms>terms of use</terms>. What Cimavia does with your data is described in the <privacy>privacy policy</privacy>."
+    },
+    "forgot": {
+      "title": "Forgot password",
+      "description": "Enter your email to receive a reset link.",
+      "submit": "Send the link",
+      "submitting": "Sending…",
+      "sent": "If an account exists, a reset link has just been sent.",
+      "back": "Back to log in"
+    },
+    "reset": {
+      "title": "New password",
+      "newPassword": "New password",
+      "submit": "Reset",
+      "submitting": "Resetting…",
+      "success": "Password reset. You can log in.",
+      "invalidToken": "This link has expired or has already been used. Request a new email to choose your password.",
+      "missingToken": "To choose a new password, open the link you received by email. If it has expired or has already been used, request a new one.",
+      "toForgotPassword": "Get a new link",
+      "toLogin": "Go to log in"
+    },
+    "reauth": {
+      "title": "Your session has ended",
+      "body": "Log back in to pick up where you left off: what you entered is still there.",
+      "account": "Account:",
+      "submit": "Log back in",
+      "switchAccount": "Switch account",
+      "saveFirst": "Log back in to save your changes: you'll switch accounts right after.",
+      "restored": "Welcome back: you can pick up where you left off.",
+      "switchAbandoned": "You're logged back in, without switching accounts: fix your input, then save it before leaving."
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "invalidCredentials": "Incorrect email or password.",
+      "noCapability": "Check at least one box: “I coach”, “I train” or both.",
+      "signupClosed": "Sign-ups are closed on this environment. You need an invitation.",
+      "emailNotVerified": "Your address isn't confirmed yet. We've just sent you the link again: open it, then log back in.",
+      "tooManyAttempts": "Too many attempts. Wait a minute, then try again.",
+      "invalidEmail": "This email address isn't valid.",
+      "passwordTooShort": "This password is too short: {{min}} characters at least.",
+      "passwordTooLong": "This password is too long: {{max}} characters at most."
+    },
+    "verificationSent": {
+      "title": "Check your inbox",
+      "body": "An email has just been sent to {{email}}. Open the link inside, then log in.",
+      "resend": "Resend email",
+      "resending": "Sending…",
+      "resent": "Sent again. Remember to check your spam folder.",
+      "toLogin": "Go to log in"
+    },
+    "verifyEmail": {
+      "title": "Address confirmation",
+      "success": "Your address is confirmed. Log in to get started, here or in the app.",
+      "invalid": "This link is invalid or has expired. Log in: if your address isn't confirmed yet, we'll send you a new one.",
+      "toLogin": "Go to log in",
+      "passwordRequired": "This link can no longer confirm your address: your account has no password. Choose one, and the address will be confirmed at the same time.",
+      "toForgotPassword": "Choose a password"
+    }
+  },
+  "exercise": {
+    "metric": {
+      "repetitions": "Reps",
+      "effortDuration": "Work duration",
+      "distance": "Distance",
+      "rounds": "Rounds",
+      "load": "Load",
+      "percentRm": "% RM",
+      "rpe": "RPE",
+      "heartRate": "Heart rate",
+      "pace": "Pace",
+      "grade": "Climbing grade (FR)",
+      "incline": "Incline",
+      "restBetweenSets": "Rest between sets",
+      "restBetweenRounds": "Rest between rounds",
+      "tempo": "Tempo",
+      "passCount": "Number of passes",
+      "label": "Label",
+      "note": "Note"
+    },
+    "unit": {
+      "none": "No unit",
+      "reps": "reps",
+      "repsPerSide": "reps per side",
+      "rounds": "rounds",
+      "meters": "m",
+      "kilometers": "km",
+      "kilograms": "kg",
+      "kilogramsAdded": "kg added",
+      "percent": "%",
+      "percentBodyweight": "% bodyweight",
+      "percentHrMax": "% HRmax",
+      "bpm": "bpm",
+      "degrees": "°"
+    }
+  },
+  "library": {
+    "title": "Library",
+    "subtitle": "Your reusable exercises, sessions and structures.",
+    "newExercise": "New exercise",
+    "searchLabel": "Search",
+    "searchExercise": "Search for an exercise…",
+    "searchSession": "Search for a session…",
+    "tabs": {
+      "exercises": "Exercises",
+      "sessions": "Sessions",
+      "structures": "Structures"
+    },
+    "newSession": "New session",
+    "newStructure": "New structure",
+    "empty": {
+      "title": "No exercises",
+      "description": "Create your first exercise: you'll be able to reuse it in all your sessions."
+    },
+    "session": {
+      "createTitle": "New session",
+      "stale": "This session was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
+      "staleDelete": "This session has changed since you opened it: reload it to see its latest version before deleting it.",
+      "titleLabel": "Title",
+      "titlePlaceholder": "E.g. Upper body strength, Endurance…",
+      "notesLabel": "Session notes",
+      "notesPlaceholder": "What applies to the whole session…",
+      "composition": "Blocks",
+      "pickerTitle": "Add an exercise",
+      "emptyTitle": "Build your session",
+      "emptyDescription": "Add an exercise from your library, or a block from one of your structures, just below.",
+      "listEmpty": {
+        "title": "No sessions",
+        "description": "Build your first session from your exercises: you'll be able to reuse it in all your plans."
+      },
+      "noMatch": "No session matches “{{search}}”",
+      "submitCreate": "Create session",
+      "submitEdit": "Save session",
+      "deleteSession": "Delete session",
+      "noteLabel": "Note",
+      "notePlaceholder": "E.g. Sensitive shoulder, take it easy…",
+      "loadingTitle": "Session",
+      "ofOwner": "{{owner}}'s session · {{right}} · {{composition}}",
+      "readOnly": "Read only: {{owner}}'s session. You can use it in your plans, not edit it.",
+      "readOnlyEmpty": "This session has no exercises yet.",
+      "titleRequired": "A title is required to save the session.",
+      "pickerSearch": "Search your library…",
+      "previewEmpty": "The preview fills in here.",
+      "saved": "Session saved.",
+      "saveFailed": "Saving failed.",
+      "variantSuffix": "(variant)",
+      "savedBeforeExercise": "Session saved before creating the exercise.",
+      "addCreatedFailed": "The new exercise couldn't be added to the session: add it from your library.",
+      "blocks": {
+        "unfoldAll": "Expand all",
+        "foldAll": "Collapse all",
+        "foldBlock": "Collapse block {{block}}",
+        "unfoldBlock": "Expand block {{block}}",
+        "foldExercise": "Collapse {{exercise}}",
+        "unfoldExercise": "Expand {{exercise}}",
+        "addExercise": "Add an exercise",
+        "addBlock": "Add a block",
+        "addTo": "Add an exercise to block {{block}}",
+        "arriving": "will land as {{code}}",
+        "newSeriesBlock": "It will land in a new Sets block, at the end of the session.",
+        "inBlock": "In block {{block}}.",
+        "replaceTitle": "Replace the exercise",
+        "empty": "This block is empty: add an exercise to it, or delete it before saving.",
+        "noStructure": "No structure matches.",
+        "blockMenu": "Block {{block}} actions",
+        "exerciseMenu": "{{title}} actions",
+        "moveBlock": "Move block {{block}}",
+        "moveExercise": "Move {{exercise}}",
+        "changeStructure": "Change structure",
+        "changeStructureOf": "Change the structure of block {{block}}",
+        "changeStructureHint": "The exercises and their values stay, and so do your instructions. Rows beyond the new rounds will be flagged.",
+        "saveAsStructure": "Save as a structure",
+        "saveAsFrom": "Based on {{origin}}. The block will take the new structure.",
+        "origin": "block {{block}} of “{{session}}”",
+        "duplicateBlock": "Duplicate block",
+        "duplicateBlockHint": "The copy lands right after {{block}}.",
+        "deleteBlock": "Delete block",
+        "moveTo": "Move to block {{block}}",
+        "detach": "Move to its own block",
+        "detachHint": "A new block right after {{block}}, same settings.",
+        "replace": "Replace",
+        "duplicateExercise": "Duplicate in the block",
+        "removeExercise": "Remove from the block",
+        "beyondNotice": "{{exercise}}: {{count}} row beyond the rounds, removed on save.",
+        "beyondNotice_other": "{{exercise}}: {{count}} rows beyond the rounds, removed on save.",
+        "issuesBlockSave": "A block is preventing the save: see the message on its card.",
+        "legacyBlocksSave": "This session is still built exercise by exercise: saving it here would erase its exercises.",
+        "legacyTitle": "Pre-block composition",
+        "legacyDescription": "This session is still built exercise by exercise, and this builder can't take it over. Saving it here would erase its exercises: it stays as it is.",
+        "applyRefused": "A field rejects its input: fix it to apply.",
+        "refusedExercise": "{{exercise}}: {{detail}}",
+        "settingsOf": "Block {{number}} settings",
+        "settingsOfLabel": "“{{label}}” settings",
+        "settingsHint": "These settings only apply to this block: the structure in your library doesn't change.",
+        "customizedFrom": "{{name}} · adjusted",
+        "revertTo": "Revert to {{name}}",
+        "apply": "Apply to block",
+        "label": "Label",
+        "labelPlaceholder": "E.g. Warm-up — without a label, the block gets a number",
+        "order": "The block's exercises",
+        "orderAll": "All of them each round",
+        "orderOne": "Only one per round",
+        "instructions": "Block instructions",
+        "instructionsPlaceholder": "E.g. Keep your core tight, control the descent…",
+        "noMetric": "No values to enter: add a metric if the athlete should track one.",
+        "round": "Round",
+        "removeColumn": "Remove column",
+        "emptyCell": "An empty cell isn't prescribed: the athlete doesn't see it.",
+        "beyond": "not performed, removed on save",
+        "previewTitle": "Athlete preview — the whole session"
+      }
+    },
+    "filterAllTags": "All",
+    "filterTags": "Filter by tags",
+    "frozen": {
+      "badge": "Frozen copy",
+      "badgeFrom": "Frozen copy — from {{owner}}",
+      "since": "Copy kept on {{date}}: the original exercise was deleted, or your access was closed."
+    },
+    "tags": {
+      "label": "Tags",
+      "placeholder": "Add a tag — e.g. strength, endurance, technique…",
+      "remove": "Remove tag"
+    },
+    "builder": {
+      "createTitle": "New exercise",
+      "editTitle": "Edit exercise",
+      "loadingTitle": "Exercise",
+      "subtitle": "Reusable in all your sessions.",
+      "ofOwner": "{{owner}}'s exercise · {{right}}",
+      "ofOwnerUsed": "{{owner}}'s exercise · {{right}} · {{used}}",
+      "readOnly": "Read only: {{owner}}'s exercise. You can use it in your sessions, not edit it.",
+      "usedInSessions": "Used in {{count}} session.",
+      "usedInSessions_other": "Used in {{count}} sessions.",
+      "duplicate": "Duplicate as a variant",
+      "duplicateDirty": "Save or cancel your changes: the variant starts from the saved exercise.",
+      "deleteKeepsCopies": "{{count}} session from another coach will keep a copy of this exercise.",
+      "deleteKeepsCopies_other": "{{count}} sessions from other coaches will keep a copy of this exercise.",
+      "titleLabel": "Title",
+      "titlePlaceholder": "E.g. Weighted pull-ups, Plank 3×30 s…",
+      "previewTitle": "Athlete preview — live",
+      "previewEmpty": "The preview shows up once the title is filled in.",
+      "cancel": "Cancel",
+      "submitCreate": "Create exercise",
+      "refusedBlocksSave": "A field rejects its input: fix it to save.",
+      "submitEdit": "Save",
+      "saving": "Saving…",
+      "instructions": "Instructions",
+      "instructionsTooLong": "The instructions exceed {{max, number}} characters: shorten them to save.",
+      "tool": {
+        "bold": "Bold",
+        "italic": "Italic",
+        "underline": "Underline",
+        "heading": "Section heading",
+        "bulletList": "Bulleted list",
+        "orderedList": "Numbered list",
+        "callout": "Callout",
+        "link": "Link",
+        "linkUrl": "Link address",
+        "linkApply": "Apply link",
+        "linkCancel": "Cancel link",
+        "image": "Image"
+      },
+      "image": {
+        "caption": "Image caption",
+        "captionPlaceholder": "Caption (optional)",
+        "remove": "Remove image",
+        "missing": "Image unavailable",
+        "uploading": "Uploading… {{percent}}%",
+        "errorType": "Format not accepted: PNG, JPEG or WebP.",
+        "errorSize": "{{size, number}} MB — exceeds the {{limit, number}} MB limit.",
+        "width": "Image width"
+      },
+      "grid": {
+        "rowActions": "Actions",
+        "moveRow": "Move row",
+        "removeRow": "Remove row",
+        "emptyValue": "—",
+        "durationInvalid": "Duration not understood. E.g. 1'30",
+        "numberInvalid": "Number not understood. E.g. 12.5"
+      },
+      "column": {
+        "unit": "Column unit",
+        "fill": "Fill column",
+        "fillSame": "Same value everywhere",
+        "fillStep": "Steady progression",
+        "fillScaleStep": "Progression along the scale",
+        "fillMirror": "Mirror",
+        "stepLabel": "Step",
+        "needsRow": "Enter a first row to be able to fill the column."
+      },
+      "metrics": {
+        "title": "Exercise metrics",
+        "edit": "Edit metrics",
+        "chosen": "Selected, in order",
+        "orderHint": "The order of the selected columns is the grid's order — drag to reorder.",
+        "moveColumn": "Move column",
+        "removeColumn": "Remove column",
+        "done": "Done"
+      },
+      "family": {
+        "VOLUME": "Volume",
+        "INTENSITY": "Intensity",
+        "RECOVERY": "Recovery",
+        "EXECUTION": "Execution",
+        "MARKER": "Markers",
+        "SPECIFIC": "Specific"
+      },
+      "custom": {
+        "title": "Custom metric",
+        "mine": "My metrics",
+        "ofOwner": "{{owner}}'s metrics",
+        "none": "No custom metrics yet.",
+        "unavailable": "Custom metrics unavailable right now.",
+        "label": "Name",
+        "labelPlaceholder": "E.g. House grade",
+        "unit": "Unit",
+        "unitPlaceholder": "E.g. pts, mm…",
+        "valueType": "Value type",
+        "submit": "Add metric",
+        "editTitle": "Edit metric",
+        "update": "Update metric",
+        "edit": "Edit",
+        "remove": "Delete metric"
+      },
+      "valueType": {
+        "NUMBER": "Number",
+        "DURATION": "Duration",
+        "TEXT": "Text",
+        "SCALE": "Ordered scale"
+      },
+      "scale": {
+        "title": "Levels, in order",
+        "hint": "This order is what makes “progression along the scale” possible.",
+        "stepLabel": "Level",
+        "stepPlaceholder": "Level",
+        "addStep": "Add",
+        "removeStep": "Remove level",
+        "moveStep": "Move level"
+      },
+      "titleRequired": "A title is required to save the exercise.",
+      "deleteExercise": "Delete exercise",
+      "attachment": {
+        "title": "Attachments and links",
+        "none": "No attachments.",
+        "add": "Add a file",
+        "hint": "PDF, PNG, JPEG, WebP · {{max, number}} MB max",
+        "file": "File",
+        "link": "Link",
+        "remove": "Remove",
+        "uploading": "Uploading…",
+        "addLink": "Add a link",
+        "addLinkAction": "Add",
+        "linkPlaceholder": "https://…",
+        "errorType": "Format not accepted: PDF, PNG, JPEG or WebP.",
+        "errorSize": "File too large: {{max, number}} MB max.",
+        "failed": "“{{fileName}}” couldn't be attached. The exercise is saved: save again to retry.",
+        "refused": "“{{fileName}}” wasn't attached: {{reason}}. The exercise itself is saved.",
+        "errorLink": "Link not recognized: paste the full address, with https://.",
+        "errorLinkTooLong": "Link too long: {{max}} characters at most."
+      },
+      "saved": "Exercise saved.",
+      "saveFailed": "Saving failed.",
+      "stale": "This exercise was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
+      "staleDelete": "This exercise has changed since you opened it: reload it to see its latest version before deleting it.",
+      "imageWidth": {
+        "SMALL": "Small",
+        "MEDIUM": "Medium",
+        "FULL": "Full width"
+      },
+      "suggested": {
+        "title": "Suggested metrics",
+        "hint": "They become the exercise's columns when you add it to a session block. Values are entered in the session.",
+        "none": "No suggested metrics.",
+        "orphan": "Custom metric deleted since: remove it to stop suggesting it.",
+        "unitOf": "{{metric}} unit"
+      }
+    },
+    "noMatch": {
+      "title": "No exercise matches “{{search}}”",
+      "create": "Create “{{search}}”"
+    },
+    "access": {
+      "title": "Access",
+      "private": "Private",
+      "grant": "{{name}} · {{level}}",
+      "sharedBy": "Shared by {{owner}} · {{level}}",
+      "me": "Me",
+      "level": {
+        "NONE": "None",
+        "READ": "Read",
+        "WRITE": "Write"
+      },
+      "via": "{{level}} via {{organization}}",
+      "mixed": "Mixed",
+      "inherited": "Inherited",
+      "coachOf": "Coach at {{organizations}}",
+      "organizations": "Companies",
+      "organizationCoaches": "Company · {{coaches}} and you",
+      "organizationCoaches_zero": "Company · just you",
+      "organizationCoaches_other": "Company · {{coaches}} and you",
+      "ownerOnly": "Deleting and managing access remain the owner's alone.",
+      "owner": "Owner",
+      "myRight": "Your access",
+      "save": "Save",
+      "saved": "Access saved.",
+      "exercise": {
+        "mine": "Exercise · yours",
+        "ofOwner": "{{owner}}'s exercise",
+        "count": "{{count}} exercise",
+        "count_other": "{{count}} exercises",
+        "applyTo": "Apply to the exercise",
+        "applyTo_other": "Apply to the {{count}} exercises",
+        "readMeans": "See the exercise and use it in their sessions and plans.",
+        "writeMeans": "See the exercise, use it in their sessions and plans, and edit its content.",
+        "open": "Open exercise",
+        "canRead": "You can see this exercise and use it in your sessions and plans.",
+        "canWrite": "You can see this exercise, use it in your sessions and plans, and edit its content.",
+        "selected": "{{count}} exercise selected",
+        "selected_other": "{{count}} exercises selected",
+        "sharedEmpty": "No exercises are shared with you yet.",
+        "inheritsMixed": "Follows {{organizations}}'s row on each exercise"
+      },
+      "session": {
+        "mine": "Session · yours",
+        "ofOwner": "{{owner}}'s session",
+        "count": "{{count}} session",
+        "count_other": "{{count}} sessions",
+        "applyTo": "Apply to the session",
+        "applyTo_other": "Apply to the {{count}} sessions",
+        "readMeans": "See the session and use it in their plans.",
+        "writeMeans": "See the session, use it in their plans, and edit its content.",
+        "open": "Open session",
+        "canRead": "You can see this session and use it in your plans.",
+        "canWrite": "You can see this session, use it in your plans, and edit its content.",
+        "selected": "{{count}} session selected",
+        "selected_other": "{{count}} sessions selected",
+        "sharedEmpty": "No sessions are shared with you yet.",
+        "inheritsMixed": "Follows {{organizations}}'s row on each session"
+      }
+    },
+    "noFilterMatch": "Nothing matches these filters.",
+    "scope": {
+      "all": "All",
+      "mine": "Mine",
+      "shared": "Shared with me"
+    },
+    "scopeLabel": "Source",
+    "picker": {
+      "shown": "Exercises offered",
+      "shared": "Shared",
+      "lastShown": "At least one source stays shown."
+    },
+    "table": {
+      "title": "Title",
+      "tags": "Tags",
+      "owner": "Owner",
+      "access": "Access",
+      "composition": "Composition",
+      "metrics": "Metrics",
+      "updatedAt": "Updated on",
+      "select": "Select “{{title}}”",
+      "selectAll": "Select all",
+      "clearSelection": "Deselect",
+      "tooMany": "{{max}} at most at once: deselect a few.",
+      "editAccess": "Edit access ({{count}})"
+    },
+    "structure": {
+      "search": "Search for a structure…",
+      "noMatch": "No structure matches “{{search}}”",
+      "create": "Create a structure",
+      "presets": {
+        "title": "Ready-made structures",
+        "hint": "They can't be edited. Duplicate one to adapt it.",
+        "single": "The flow counts in rounds: in a single-exercise block, the athlete reads “sets” instead.",
+        "noTags": "Ready-made structures have no tags. Duplicate one to give it some."
+      },
+      "mine": {
+        "title": "My structures",
+        "results": "{{count}} result",
+        "results_other": "{{count}} results",
+        "clearFilter": "Clear filter"
+      },
+      "empty": {
+        "title": "No structures of your own yet",
+        "description": "Duplicate a ready-made structure or create your own."
+      },
+      "footer": "Your structures are personal. A session copies the structure when you add it.",
+      "table": {
+        "name": "Name",
+        "flow": "Flow",
+        "sessions": "Sessions",
+        "updatedAt": "Updated on",
+        "actions": "Actions"
+      },
+      "duplicate": "Duplicate to adapt",
+      "duplicateNamed": "Duplicate “{{name}}”",
+      "deleteNamed": "Delete “{{name}}”",
+      "deleteKeepsCopies": "Its session keeps its copy.",
+      "deleteKeepsCopies_other": "Its {{count}} sessions keep their copy.",
+      "copyName": "{{name}} (copy)",
+      "copyNameNth": "{{name}} (copy {{n}})",
+      "loadingTitle": "Structure",
+      "createTitle": "New structure",
+      "createFrom": "New structure based on {{name}}",
+      "mineSubtitle": "My structure",
+      "mineUsed": "My structure · used in {{count}} session",
+      "mineUsed_other": "My structure · used in {{count}} sessions",
+      "sessionsUnchanged": "The sessions using it don't change.",
+      "points": "{{count}} point to sort out",
+      "points_other": "{{count}} points to sort out",
+      "delete": "Delete structure",
+      "submitCreate": "Create structure",
+      "submitEdit": "Save",
+      "saved": "Structure saved.",
+      "saveFailed": "Saving the structure failed.",
+      "savedWhere": "Once saved, it joins My structures, in the library's Structures tab: you'll be able to add it to any of your sessions.",
+      "stale": "This structure was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
+      "staleDelete": "This structure has changed since you opened it: reload it to see its latest version before deleting it.",
+      "nameLabel": "Name",
+      "namePlaceholder": "E.g. 4-min starts",
+      "nameRequired": "Give the structure a name.",
+      "nameTaken": "You already have a structure called “{{name}}”.",
+      "nameTakenSave": "This name is already taken by one of your structures.",
+      "noteLabel": "Note to self",
+      "notePlaceholder": "When to use it, what to watch out for…",
+      "noteHint": "Never shown to the athlete.",
+      "instructionsLabel": "Instructions for the athlete",
+      "instructionsPlaceholder": "What the athlete reads at the top of the block…",
+      "instructionsHint": "Copied into the block when you add the structure.",
+      "form": {
+        "advance": "When do you move on?",
+        "athlete": "When the athlete is done",
+        "athleteSub": "No clock: they move on at their own pace.",
+        "beep": "On each beep",
+        "beepSub": "A beep at regular intervals. The remaining time serves as rest.",
+        "every": "every",
+        "cycle": "Fixed work then rest",
+        "cycleSub": "A work period, a rest period, on a loop.",
+        "work": "work",
+        "rest": "rest",
+        "repeat": "How many times?",
+        "rounds": "A number of rounds",
+        "roundsSub": "A fixed number of rounds, then the block is over.",
+        "roundsLabel": "Number of rounds",
+        "roundsUnit": "round",
+        "roundsUnit_other": "rounds",
+        "max": "As many as possible",
+        "maxSub": "As many rounds as possible in the given time.",
+        "capIn": "in",
+        "once": "Just once",
+        "onceSub": "Each exercise once, from first to last.",
+        "restAndLimit": "Rest and time limit",
+        "restBetweenExercises": "Rest between exercises",
+        "restBetweenExercisesSub": "A break between two exercises.",
+        "restBetweenRounds": "Rest between rounds",
+        "restBetweenRoundsSub": "A break between two rounds.",
+        "limit": "Time limit",
+        "limitSub": "A clock counts up and stops the block.",
+        "defaults": "Every block you add this structure to starts from these values: you can adjust them in the block without touching the structure."
+      },
+      "preview": {
+        "reads": "What the athlete reads",
+        "phrase": "“{{phrase}}.”",
+        "duration": "Block duration",
+        "durationWhy": "derived: {{count}} × {{unit}}",
+        "timeline": "Flow",
+        "beep": "a beep {{every}}",
+        "work": "work {{duration}}",
+        "rest": "rest {{duration}}",
+        "ownPace": "one round, at your own pace",
+        "roundsDuring": "rounds for {{duration}}"
+      }
+    }
+  },
+  "plan": {
+    "title": "Plans",
+    "subtitle": "Your athletes' cycles: build, adjust, publish.",
+    "unassigned": "Athlete to be chosen",
+    "athlete": {
+      "sessionFallbackTitle": "Session",
+      "notes": "Coach's instructions",
+      "document": "Document",
+      "exerciseCount": "{{count}} exercise(s)",
+      "sessionStatus": {
+        "PLANNED": "To do",
+        "DONE": "Done",
+        "SKIPPED": "Skipped"
+      },
+      "title": "My schedule",
+      "today": "Today",
+      "rest": "Rest",
+      "doneCount": "{{done}}/{{total}} sessions done",
+      "outOfCycle": "This week isn't part of any of your cycles.",
+      "week": {
+        "previous": "Previous week",
+        "today": "Today",
+        "next": "Next week"
+      },
+      "weekType": {
+        "TRAINING": "Training",
+        "DELOAD": "Deload"
+      },
+      "empty": {
+        "title": "No published plan",
+        "description": "Your coaches haven't published any plan yet. As soon as a cycle is published, your sessions for the week will show up here."
+      },
+      "sessions": {
+        "title": "My sessions",
+        "upcoming": "Upcoming",
+        "past": "Past",
+        "periodLabel": "Period",
+        "empty": "No sessions",
+        "emptyHint": "Nothing to show in this period.",
+        "cycleCount": "{{count}} ongoing cycle",
+        "cycleCount_other": "{{count}} ongoing cycles"
+      },
+      "backToPlanning": "My schedule",
+      "showInstructions": "Show instructions",
+      "hideInstructions": "Hide instructions",
+      "contactCoach": "Write to {{name}}",
+      "followEnded": "{{ended}}: this session can be read, but no longer given feedback.",
+      "emptyTitle": "No detailed breakdown",
+      "emptyDescription": "This session has no exercises listed. You can still give feedback on it.",
+      "emptyDescriptionClosed": "This session has no exercises listed.",
+      "cycle": {
+        "week": "W{{number}}/{{total}} · {{type}}",
+        "coach": "by {{name}}"
+      },
+      "blocks": {
+        "title": "Blocks",
+        "count": "{{count}} block",
+        "count_other": "{{count}} blocks",
+        "tracking": "My tracking",
+        "choose": "Choose a block to check off what you've done.",
+        "blockDone": "Block done",
+        "sent": "What you've checked off goes with your feedback."
+      }
+    },
+    "new": "New plan",
+    "creating": "Creating…",
+    "defaultTitle": "New cycle",
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published"
+    },
+    "weekType": {
+      "TRAINING": "Training",
+      "DELOAD": "Deload"
+    },
+    "empty": {
+      "title": "No plans",
+      "description": "Create a cycle for one of your athletes: weeks, sessions, then publish."
+    },
+    "card": {
+      "counts": "{{weeks}} week(s) · {{sessions}} session(s)"
+    },
+    "header": {
+      "title": "The cycle",
+      "hint": "Title, recipient, start and description can be edited while the cycle is a draft. Once published, it can still be postponed, as long as no session is done.",
+      "lockedPublished": "This cycle is published: its athlete trains on it, its header can no longer be rewritten.",
+      "lockedPublishedMovable": "This cycle is published: its title, description and recipient can no longer be rewritten. Its start can still be postponed, as long as no session is done.",
+      "lockedPublishedStarted": "This cycle is published and a session is already done: its header can no longer be rewritten. To shift what follows, insert a week.",
+      "lockedReadOnly": "This cycle is open to you read-only: its header can be viewed, not edited.",
+      "lockedFollowEnded": "Coaching for this cycle has ended: its header can be read, no longer rewritten.",
+      "stale": "This cycle was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
+      "titleLabel": "Cycle title",
+      "titlePlaceholder": "E.g. Strength cycle — autumn",
+      "athlete": "Recipient",
+      "athletePlaceholder": "To be chosen later",
+      "athleteLockedPublished": "The recipient of a published cycle can't change anymore: they've already been notified.",
+      "athleteLockedDocument": "A supporting document is attached to the billing: remove it before changing the recipient.",
+      "athleteOwnerOnly": "Only the cycle's owner chooses its recipient.",
+      "descriptionLabel": "Cycle description",
+      "descriptionPlaceholder": "E.g. Progressive build-up, then a deload in the last week.",
+      "startDate": "Cycle start",
+      "startDateHint": "A cycle starts on a Monday.",
+      "startDateSnapped": "A cycle starts on a Monday: the start was moved to {{date}}.",
+      "startDateShiftDays": "by one day",
+      "startDateShiftDays_other": "by {{count}} days",
+      "startDateShiftLater": "You changed the cycle's start date. The cycle's session will be pushed back {{shift}} on save.",
+      "startDateShiftLater_other": "You changed the cycle's start date. The cycle's {{count}} sessions will be pushed back {{shift}} on save.",
+      "startDateShiftLaterPublished": "The cycle will be postponed: its session will be pushed back {{shift}}, and the athlete will be notified. The invoice due date doesn't move.",
+      "startDateShiftLaterPublished_other": "The cycle will be postponed: its {{count}} sessions will be pushed back {{shift}}, and the athlete will be notified. The invoice due date doesn't move.",
+      "startDateShiftEarlier": "You changed the cycle's start date. The cycle's session will be brought forward {{shift}} on save.",
+      "startDateShiftEarlier_other": "You changed the cycle's start date. The cycle's {{count}} sessions will be brought forward {{shift}} on save.",
+      "startDateEarlierPublished": "A published cycle can't be brought forward, only postponed: choose a later date.",
+      "startDateSettledPublished": "A session in this cycle is already done: it can no longer be postponed as a whole. To shift what follows, insert a week.",
+      "submit": "Save",
+      "submitting": "Saving…",
+      "titleRequired": "A title is required to save the cycle.",
+      "startDateRequired": "The cycle start is required to save it."
+    },
+    "week": {
+      "number": "Week {{number}}",
+      "typeLabel": "Week type",
+      "sessionCount": "{{count}} session(s)",
+      "addSession": "+ Session",
+      "moveSession": "Move session",
+      "delete": "Delete week",
+      "deleteDisabledPublished": "A published cycle can't lose a week.",
+      "insertBefore": "Insert a week before",
+      "insertConfirm": "Insert and shift what follows",
+      "insertHint": "Week {{number}} and the following ones will slide by one week, sessions included.",
+      "insertHintPublished": "Week {{number}} and the following ones will slide by one week, sessions included. The athlete will be notified.",
+      "insertDisabledSettled": "A session in this week or a later one is already done: what's done doesn't move.",
+      "insertDisabledFull": "A cycle has at most {{max}} weeks.",
+      "copy": "Copy",
+      "paste": "Paste here",
+      "pasteConfirm": "Replace {{count}} session(s)",
+      "pasteDisabledPublished": "A published cycle can't receive a copy."
+    },
+    "session": {
+      "createTitle": "Add a session",
+      "editTitle": "Scheduled session",
+      "staleDelete": "This session has changed since you opened it: reload it to see its latest version before deleting it.",
+      "panelDescription": "This session is a copy: editing it doesn't touch your library.",
+      "readOnlyDescription": "This cycle is open to you read-only: the session can be viewed, not edited.",
+      "day": "Day",
+      "template": "Template session",
+      "templateNone": "Choose a template session",
+      "templateHint": "The title, instructions, exercises and their documents will be copied from the template.",
+      "dayOutsideCycle": "This day is no longer part of the cycle: choose another one.",
+      "titleLabel": "Session title",
+      "titlePlaceholder": "E.g. Max strength",
+      "notesLabel": "Coach's instructions",
+      "notesPlaceholder": "E.g. Warm up the shoulders well before the attempts.",
+      "pickerTitle": "Exercise library",
+      "delete": "Delete session",
+      "deleteNamed": "Delete “{{title}}”",
+      "deleteDisabledDebriefed": "The athlete has given feedback on this session: it can no longer be deleted. It can still be edited.",
+      "deleteHintPublished": "The athlete will be notified of the removal.",
+      "submit": "Save",
+      "submitting": "Saving…",
+      "dosage": {
+        "theAthlete": "the athlete"
+      },
+      "templateRequired": "Choose a template session to add it to the cycle."
+    },
+    "builder": {
+      "back": "Plans",
+      "fallbackTitle": "Cycle",
+      "addWeek": "Add a week",
+      "publish": "Publish cycle",
+      "published": "Cycle published",
+      "delete": "Delete cycle",
+      "emptyWeeks": "No weeks",
+      "emptyWeeksHint": "Add a week to start placing sessions.",
+      "athleteRequired": "Choose this cycle's recipient to be able to publish it.",
+      "billingRequired": "Fill in the billing below to be able to publish.",
+      "headerUnsaved": "Save the cycle header first: publishing sends what's saved.",
+      "billingUnsaved": "Save the billing first: the invoice issued is the saved one.",
+      "deleteDisabledPublished": "A published cycle can't be deleted.",
+      "readOnly": "Read only: {{owner}}'s plan ({{right}}). You can view it and copy its weeks, not edit it.",
+      "sharedWrite": "{{owner}}'s plan ({{right}}). You can edit and publish it; deleting it, managing its access or reassigning it remain {{owner}}'s.",
+      "followEnded": "{{ended}}: this cycle can be read, nothing can be written to it anymore — neither by you, nor by those it's open to.",
+      "titleWithAthlete": "{{title}} — {{name}}",
+      "audience": {
+        "VISIBLE_UPCOMING": "Your athlete sees this cycle. It starts on {{date}}.",
+        "VISIBLE_ALONE": "Your athlete sees this cycle. Your adjustments are visible to them right away.",
+        "VISIBLE_WITH": "Your athlete sees this cycle, and is following “{{others}}” alongside it.",
+        "ENDED_SUPERSEDED": "This cycle is over. Your athlete now follows “{{instead}}”.",
+        "ENDED_LAST": "This cycle is over. It's the last one your athlete received."
+      }
+    },
+    "duplicate": {
+      "action": "Duplicate",
+      "pending": "Duplicating…",
+      "suffix": "(copy)",
+      "hint": "Creates a draft with no athlete, starting after this cycle ends",
+      "unsaved": "Save or cancel your input before duplicating: the copy starts from what's saved"
+    },
+    "access": {
+      "mine": "Plan · yours",
+      "ofOwner": "{{owner}}'s plan",
+      "count": "{{count}} plan",
+      "count_other": "{{count}} plans",
+      "applyTo": "Apply to the plan",
+      "applyTo_other": "Apply to the {{count}} plans",
+      "readMeans": "See the plan and what depends on it: weeks, sessions, feedback, invoice.",
+      "writeMeans": "Edit its content, publishing included.",
+      "open": "Open plan",
+      "canRead": "You can see this plan and what depends on it: weeks, sessions, feedback, invoice.",
+      "canWrite": "You can see this plan and edit its content, publishing included.",
+      "selected": "{{count}} plan selected",
+      "selected_other": "{{count}} plans selected",
+      "ownerOnly": "Deleting, managing access and reassigning the plan to another athlete remain the owner's alone.",
+      "followedAlone": "{{athlete}}'s plan · coached by you alone",
+      "followedWith": "{{athlete}}'s plan · coached by you and {{coaches}} via {{organizations}}",
+      "coachesOf": "{{athlete}}'s coaches",
+      "scope": "Only {{athlete}}'s coaches can access this plan.",
+      "defaultWrite": "By default, the plan of an athlete at {{organization}} is open for writing to {{organization}}.",
+      "empty": "Only {{athlete}}'s coaches can access it, and you're their only coach.",
+      "stale": "None of their coaches coaches {{athlete}} anymore: this access no longer opens anything, you can remove it.",
+      "staleCoach": "No longer coaches {{athlete}}: this access no longer opens anything, you can remove it.",
+      "inheritsMixed": "Follows {{organizations}}'s row on each plan",
+      "emptyUnassigned": "You have no company to open this plan to."
+    },
+    "toast": {
+      "created": "Cycle “{{title}}” created",
+      "duplicated": "Copy “{{title}}” created: choose its athlete and check its start",
+      "published": "Cycle “{{title}}” published to the athlete (plan + billing)",
+      "deleted": "Cycle deleted",
+      "weekAdded": "Week added",
+      "weekUpdated": "Week updated",
+      "weekDeleted": "Week deleted",
+      "weekInserted": "Week inserted: what follows slid by one week",
+      "sessionCreated": "Session added to the cycle",
+      "sessionSaved": "Session saved",
+      "sessionDeleted": "Session deleted",
+      "weekPasted": "Week pasted — {{count}} session(s)",
+      "headerSaved": "Cycle saved",
+      "weekPastedPlain": "Week pasted",
+      "stale": "The cycle changed in the meantime: it has just been reloaded. Redo your action if needed.",
+      "planStale": "The cycle has changed since you opened it: it has just been reloaded. Check it before trying again.",
+      "compositionSaved": "Composition updated",
+      "compositionReset": "Template session's composition restored",
+      "dosageSaved": "Dosage saved"
+    },
+    "clipboard": {
+      "banner": "Week {{number}} of “{{plan}}” copied — choose where to paste it.",
+      "clear": "Cancel copy"
+    },
+    "searchLabel": "Search for an athlete",
+    "searchPlaceholder": "First or last name",
+    "stateLabel": "Status",
+    "stateFilter": {
+      "ALL": "All {{n}}",
+      "ONGOING": "Ongoing {{n}}",
+      "UPCOMING": "Upcoming {{n}}",
+      "ENDED": "Ended {{n}}"
+    },
+    "table": {
+      "columns": {
+        "athlete": "Athlete",
+        "plan": "Cycle",
+        "deadline": "Deadline"
+      }
+    },
+    "history": {
+      "columns": {
+        "plan": "Cycle",
+        "weeks": "Weeks",
+        "startDate": "Start"
+      },
+      "weeks": "{{n}} wk",
+      "range": "{{from}}–{{to}} of {{total}} cycles"
+    },
+    "state": {
+      "DRAFT": "Draft",
+      "UPCOMING": "Upcoming",
+      "ONGOING": "Ongoing · W{{week}}",
+      "ENDED": "Ended"
+    },
+    "row": {
+      "week": "W{{week}}/{{total}}"
+    },
+    "deadline": {
+      "ENDS_THIS_WEEK": "Ends this week",
+      "ENDS_IN": "Ends in {{count}} week",
+      "ENDS_IN_other": "Ends in {{count}} weeks",
+      "ENDED_THIS_WEEK": "Ended this week",
+      "ENDED_SINCE": "Ended {{count}} week ago",
+      "ENDED_SINCE_other": "Ended {{count}} weeks ago",
+      "STARTS_ON": "Starts on {{date}}"
+    },
+    "noMatch": {
+      "title": "No athlete matches",
+      "description": "Change your search or go back to “All”."
+    },
+    "drafts": {
+      "title": "Drafts without a recipient",
+      "hint": "You build them before knowing who they're for",
+      "startsOn": "Starts {{date}}"
+    },
+    "concurrency": {
+      "flag": "{{n}} cycles at once",
+      "notice": "Your athlete is following “{{titles}}” alongside it from {{from}} to {{to}}."
+    },
+    "composition": {
+      "changes": "{{count}} change for {{name}}",
+      "changes_other": "{{count}} changes for {{name}}",
+      "fromSessionType": "Template session's composition",
+      "resetAll": "Reset everything",
+      "resetConfirm": "Reset",
+      "resetWarning": "This week takes back the template session's composition. The other weeks don't change.",
+      "viewSessionType": "View template session",
+      "noBlock": "The template session has no blocks: there's nothing to compose here. To add exercises, compose the template session in the library, then schedule it again.",
+      "readOnlySettings": "Structures and exercise order are read-only. Settings are changed in the template session.",
+      "willSeeUpdate": "{{name}} will see their session updated.",
+      "stale": "This session has changed since you opened it. Nothing was written: reload it to compose on its latest version.",
+      "add": "Add an exercise for {{name}}",
+      "arrivesAt": "will land as {{code}}",
+      "replace": "Replace",
+      "remove": "Remove",
+      "removeBlock": "Remove the block for {{name}}",
+      "change": {
+        "ADD": "added for {{name}}",
+        "REPLACE": "replaced for {{name}}",
+        "REMOVE": "removed for {{name}}",
+        "REMOVE_BLOCK": "block removed for {{name}}"
+      },
+      "inWeeks": "in {{weeks}}",
+      "allWeeks": "every week",
+      "week": "W{{number}}",
+      "sessionType": "template session: {{title}}",
+      "metrics": "Metrics:",
+      "backToSessionType": "Back to the template session",
+      "noSource": "Exercise removed from the library",
+      "pick": {
+        "addTitle": "Add at the end of block {{block}}",
+        "replaceTitle": "Replace {{exercise}}",
+        "cancel": "Cancel"
+      },
+      "dialog": {
+        "title": "For which weeks?",
+        "all": "All",
+        "here": "this panel",
+        "what": {
+          "ADD": "Add {{exercise}} at the end of block {{block}}.",
+          "REPLACE": "Replace {{was}} with {{exercise}}.",
+          "REMOVE": "Remove {{was}}.",
+          "REMOVE_BLOCK": "Remove block {{block}}."
+        },
+        "comesBack": "{{exercise}} comes back in {{weeks}}",
+        "noLonger": "{{exercise}} is no longer in {{weeks}}",
+        "blockComesBack": "block {{block}} comes back in {{weeks}}",
+        "removesBlock": "Block {{block}} will have no exercises left: it will be removed for {{name}}.",
+        "validate": "Confirm",
+        "cancelChange": "Cancel this change",
+        "cancel": "Cancel",
+        "refusal": {
+          "DEBRIEFED": "Feedback already given on this session: its composition no longer changes.",
+          "NO_BLOCK": "This block doesn't exist in this session.",
+          "ABSENT": "This exercise isn't in this session.",
+          "NOT_IN_LIBRARY": "The exercise is no longer in your library.",
+          "LAST_BLOCK": "The session would have no blocks left.",
+          "BLOCK_REMOVED": "This block is removed in this session: restore it first.",
+          "BLOCK_FULL": "The block already has the maximum number of exercises.",
+          "SESSION_FULL": "The session already has the maximum number of exercises.",
+          "ROUNDS": "The block's rounds would no longer split across its exercises.",
+          "KEY_TAKEN": "Another change already takes this spot."
+        }
+      }
+    },
+    "dosage": {
+      "title": "Dosage",
+      "subtitle": "{{name}}'s values, week by week",
+      "back": "Back to the cycle",
+      "sessionType": "Template session",
+      "empty": {
+        "title": "Nothing to dose",
+        "description": "No block-based session is placed in this cycle. Place a template session from the cycle: its values will be set here, week by week."
+      },
+      "save": "Save",
+      "saved": "Saved",
+      "stale": "One of these weeks has changed since you opened it. Reload to start from its latest version — your input will be lost.",
+      "roundsIssue": "{{week}}, block {{block}}: {{reason}}",
+      "value": "Value",
+      "notPlaced": "Session not placed",
+      "deloadDay": "{{day}} · deload",
+      "adjusted": "{{count}} adjusted value",
+      "adjusted_other": "{{count}} adjusted values",
+      "adjusted_zero": "Same as the template session",
+      "debriefed": "Feedback given: read-only",
+      "columnActions": "{{week}} actions",
+      "compose": "Compose this session",
+      "roundsNote": "as many rows as rounds",
+      "setsNote": "as many rows as sets",
+      "added": "added",
+      "replacement": "replacement",
+      "replaces": "replaces {{code}}",
+      "editCell": "Set the value",
+      "sessionTypeValue": "Template session: {{value}}",
+      "series": "Set {{number}}",
+      "sameEverywhere": "Same value everywhere",
+      "missing": "{{label}}: —",
+      "setting": {
+        "ROUNDS": "Rounds",
+        "SETS": "Sets",
+        "REST_BETWEEN_SETS": "Rest between sets",
+        "CAP": "Time cap",
+        "EVERY": "Every",
+        "WORK": "Work",
+        "REST": "Rest",
+        "REST_BETWEEN_EXERCISES": "Rest between exercises",
+        "REST_BETWEEN_ROUNDS": "Rest between rounds",
+        "LIMIT": "Time limit"
+      },
+      "off": {
+        "REPLACED": "replaced",
+        "REMOVED": "removed",
+        "NOT_THIS_WEEK": "not this week",
+        "BLOCK_REMOVED": "block removed",
+        "NONE": "—"
+      },
+      "weekOnDay": "{{week}} · {{day}}",
+      "rowActions": "{{name}} actions",
+      "reset": "Reset",
+      "progression": {
+        "open": "Progression…",
+        "direction": "Each week",
+        "add": "Add",
+        "remove": "Subtract",
+        "step": "Step",
+        "grades": "levels",
+        "placeholder": {
+          "decimal": "2.5",
+          "duration": "15 s",
+          "count": "1"
+        },
+        "invalidStep": "Enter a step greater than 0, a whole number for rounds or levels.",
+        "from": "from {{week}} · {{value}}",
+        "overwrites": "Replaces {{count}} adjusted value ({{weeks}})",
+        "overwrites_other": "Replaces {{count}} adjusted values ({{weeks}})",
+        "apply": "Apply",
+        "start": "start",
+        "skipped": "skipped",
+        "unchanged": "unchanged",
+        "debriefed": "feedback given"
+      }
+    }
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "library": "Library",
+    "plans": "Plans",
+    "feedbacks": "Feedback",
+    "messages": "Messages",
+    "invoices": "Billing",
+    "reminders": "Reminders",
+    "myInvoices": "Invoices",
+    "myCoaches": "My coaches",
+    "planning": "Schedule",
+    "sessions": "Sessions",
+    "myMessages": "Messages",
+    "companyCoaches": "Coaches",
+    "companyAthletes": "Athletes",
+    "space": {
+      "coach": "Coach",
+      "athlete": "Athlete"
+    },
+    "spaceTitle": {
+      "coach": "Coach space",
+      "athlete": "Athlete space",
+      "company": "Company space"
+    },
+    "spaceUnread": "{{count}} unread in this space",
+    "spaceUnread_other": "{{count}} unread in this space"
+  },
+  "reminder": {
+    "title": "My reminders",
+    "subtitle": "What you promised yourself to do: renewals, follow-ups, deadlines.",
+    "dueLabel": "Due: {{date}}",
+    "targetLine": "{{kind}} — {{label}}",
+    "target": {
+      "plan": "Cycle",
+      "invoice": "Invoice"
+    },
+    "state": {
+      "overdue": "Overdue",
+      "pending": "Upcoming",
+      "done": "Done",
+      "dismissed": "Dismissed"
+    },
+    "segment": {
+      "PENDING": "To handle ({{count}})",
+      "HANDLED": "Handled ({{count}})"
+    },
+    "segmentName": {
+      "PENDING": "To handle",
+      "HANDLED": "Handled"
+    },
+    "segmentLabel": "Reminders shown",
+    "markDone": "Mark done",
+    "dismiss": "Dismiss",
+    "reopen": "Reopen",
+    "snooze": {
+      "label": "Snooze",
+      "TOMORROW": "Tomorrow",
+      "NEXT_WEEK": "In a week"
+    },
+    "schedule": "Schedule a reminder",
+    "form": {
+      "title": "Schedule a reminder",
+      "description": "About: {{target}}",
+      "dueAt": "Due date",
+      "note": "What to remember",
+      "notePlaceholder": "E.g. Offer to renew the cycle before the last week",
+      "hint": "On the due date, the reminder shows up in your notifications. You can also find it at any time in “Reminders”.",
+      "submit": "Schedule",
+      "submitting": "Saving…"
+    },
+    "empty": {
+      "PENDING": {
+        "title": "No reminders to handle",
+        "description": "Schedule a reminder from a cycle or an invoice: it will show up here, and in your notifications on its due date."
+      },
+      "HANDLED": {
+        "title": "No handled reminders",
+        "description": "Reminders marked done or dismissed are filed here, without disappearing."
+      }
+    },
+    "toast": {
+      "created": "Reminder scheduled",
+      "DONE": "Reminder marked done",
+      "DISMISSED": "Reminder dismissed",
+      "PENDING": "Reminder reopened",
+      "snoozed": "Reminder snoozed to {{date}}"
+    },
+    "reason": {
+      "planEnding": "The cycle is ending — offer a renewal",
+      "invoiceOverdue": "Invoice overdue — follow up"
+    },
+    "history": {
+      "next": {
+        "loading": "Loading more reminders…",
+        "error": "More reminders couldn't be loaded."
+      }
+    }
+  },
+  "messages": {
+    "title": "Messages",
+    "subtitle": "Talk with your athletes and the coaches of your companies.",
+    "placeholder": "Write a message…",
+    "send": "Send",
+    "attach": "Attach photos, videos or PDFs",
+    "record": "Record a voice message",
+    "loadError": "Couldn't load the conversation.",
+    "older": {
+      "loading": "Loading earlier messages…",
+      "error": "Earlier messages couldn't be loaded."
+    },
+    "followEnded": "{{ended}}: this thread can be read, no longer written to.",
+    "media": {
+      "uploading": "Uploading… {{percent}}%",
+      "retrying": "Connection lost — retrying {{attempt}}/{{max}}…",
+      "batchProgress": "Sending {{index}} / {{total}} — {{fileName}}",
+      "tooMany": "You can't send more than {{max}} files at once.",
+      "unsupported": "This file type isn't supported.",
+      "imageFormat": "This image format isn't supported (JPEG, PNG or WEBP).",
+      "imageTooBig": "This image exceeds {{max}} MB.",
+      "videoFormat": "This video format isn't supported (MP4 or MOV).",
+      "videoTooBig": "This video exceeds {{max}} MB.",
+      "videoTooLong": "This video exceeds {{max}} seconds.",
+      "audioFormat": "This audio format isn't supported by your browser.",
+      "audioTooBig": "This voice note exceeds {{max}} MB.",
+      "audioTooLong": "A voice note can't exceed {{max}} minutes.",
+      "unreadable": "This file can't be read.",
+      "fileTooBig": "This file exceeds {{max}} MB."
+    },
+    "audio": {
+      "permission": "Allow microphone access to record a voice message.",
+      "unsupported": "Your browser can't record in a supported format.",
+      "limitReached": "Maximum length of {{max}} min reached: recording stopped."
+    },
+    "empty": {
+      "title": "No messages",
+      "description": "Write the first message to {{names}}."
+    },
+    "pickThread": {
+      "title": "No conversation selected"
+    },
+    "search": {
+      "label": "Search for a conversation",
+      "placeholder": "Participant name…",
+      "noMatch": "No conversation matches “{{search}}”"
+    },
+    "noAthletes": {
+      "title": "No athletes",
+      "description": "Invite a first athlete from the dashboard to be able to write to them."
+    },
+    "preview": {
+      "AUDIO": "🎤 Voice message",
+      "IMAGE": "📷 Photo",
+      "VIDEO": "🎥 Video",
+      "FILE": "📄 File",
+      "FEEDBACK_CREATED": "📝 Feedback submitted",
+      "FEEDBACK_UPDATED": "📝 Feedback updated"
+    },
+    "athlete": {
+      "subtitle": "Talk with your coaches.",
+      "noCoach": {
+        "title": "Join a coach to write to them",
+        "description": "When a coach or a company invites you by email, accept the invitation in “My coaches”: you'll then be able to write to your coaches here.",
+        "action": "Go to “My coaches”"
+      }
+    },
+    "feedback": {
+      "created": "Feedback submitted",
+      "updated": "Feedback updated"
+    },
+    "attachment": {
+      "session": "About: {{title}} · {{date}}",
+      "feedback": "About the feedback: {{title}} · {{date}}"
+    },
+    "noConversations": {
+      "title": "No conversations",
+      "coach": "Write to one or more of your athletes, or to the coaches of your companies, to get started.",
+      "athlete": "Write to one or more of your coaches to get started."
+    },
+    "newConversation": "New conversation",
+    "capability": {
+      "coach": "Coach",
+      "athlete": "Athlete"
+    },
+    "participantCount": "{{count}} participant",
+    "participantCount_other": "{{count}} participants",
+    "newMessages": "{{count}} new message",
+    "newMessages_other": "{{count}} new messages",
+    "previewSelf": "You: {{preview}}",
+    "previewAuthor": "{{name}}: {{preview}}",
+    "readBy": "Read by {{names}}",
+    "and": "and",
+    "new": {
+      "title": "New conversation",
+      "athleteDescription": "Choose one or more of your coaches.",
+      "coachDescription": "Choose one or more of your athletes, or coaches of your companies.",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search for an athlete or a coach…",
+      "chosen": "Participants",
+      "myCoaches": "Your coaches",
+      "athletes": "Athletes",
+      "coachesOf": "{{organization}} coaches",
+      "colleagues": "Coaches of your companies",
+      "viaOrganizations": "Coach · via {{organizations}}",
+      "ofOrganizations": "Coach · {{organizations}}",
+      "noResult": "No one matches this search.",
+      "athletesWarning": "The athletes in this conversation will see each other's names and messages.",
+      "unfollowedWarning": "{{coach}} doesn't coach {{athletes}} and will see their messages.",
+      "unfollowedWarning_other": "{{coach}} doesn't coach {{athletes}} and will see their messages.",
+      "nor": "or",
+      "fixed": "Participants can't be changed after the conversation is created.",
+      "create": "Create"
+    },
+    "unsupported": "This message can't be displayed in this version of the app.",
+    "file": {
+      "open": "Open {{fileName}}",
+      "openError": "This file won't open right now. Try again in a moment.",
+      "popupBlocked": "Your browser blocked the file's tab. Allow pop-ups for Cimavia, then try again."
+    }
+  },
+  "athlete": {
+    "invite": "Invite an athlete",
+    "invitationStatus": {
+      "PENDING": "Pending",
+      "ACCEPTED": "Accepted",
+      "DECLINED": "Declined",
+      "REVOKED": "Revoked"
+    },
+    "empty": {
+      "title": "No athletes",
+      "description": "Invite an athlete by their email address: they'll join your space by accepting your invitation."
+    },
+    "invitation": {
+      "title": "Invite an athlete",
+      "description": "Enter your athlete's email address: the invitation will be waiting in their space, and will be emailed to them if they don't have an account yet.",
+      "emailLabel": "Athlete's email",
+      "emailPlaceholder": "E.g. lea@example.com",
+      "submit": "Send invitation",
+      "submitting": "Sending…",
+      "pending": "Pending invitations",
+      "emptyPending": "No pending invitations",
+      "declined": "Declined invitations",
+      "sentOn": "issued on {{date}}",
+      "resend": "Reissue",
+      "delete": "Clear",
+      "deleteConfirm": "Confirm",
+      "revoke": "Withdraw",
+      "revokeConfirm": "Confirm withdrawal",
+      "expires": "expires on {{date}}"
+    },
+    "sheet": {
+      "description": "Free-form field, visible to you only: goals, strengths, coaching notes.",
+      "label": "Notes",
+      "placeholder": "E.g. Goal: 8a indoors by June. Sensitive right shoulder — watch pull-up volume.",
+      "stale": "This profile was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
+      "followEnded": "{{ended}}: this profile can be read, no longer edited.",
+      "submit": "Save profile",
+      "submitting": "Saving…"
+    },
+    "toast": {
+      "invitationCreated": "Invitation sent",
+      "invitationDeleted": "Invitation cleared",
+      "invitationRevoked": "Invitation withdrawn",
+      "sheetSaved": "Athlete profile saved"
+    },
+    "self": "{{name}} (me)"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Hi {{name}}",
+    "section": {
+      "todo": "To handle",
+      "overview": "Overview",
+      "athletes": "My athletes"
+    },
+    "table": {
+      "columns": {
+        "athlete": "Athlete",
+        "plan": "Plan",
+        "feedbacks": "Feedback",
+        "messages": "Messages",
+        "invoice": "Billing"
+      },
+      "weekProgress": "W{{current}}/{{total}}",
+      "createPlan": "Create a cycle",
+      "openSheet": "Profile",
+      "planEnded": "Ended on {{date}}",
+      "planUpcoming": "Starts on {{date}}",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search for an athlete…",
+      "filter": {
+        "ALL": "All",
+        "ENDED_PLAN": "Cycle ended",
+        "NO_PLAN": "No plan"
+      },
+      "filterLabel": "Filter by cycle",
+      "matchCount": "{{count}} athlete",
+      "matchCount_other": "{{count}} athletes",
+      "noMatch": {
+        "title": "No athlete matches",
+        "description": "Change your search, or go back to “All” to see all your athletes again.",
+        "reset": "Reset"
+      }
+    },
+    "error": {
+      "title": "Some data couldn't be loaded",
+      "description": "The affected tiles show “—” rather than a wrong number. The others stay up to date."
+    },
+    "tiles": {
+      "athletes": "Athletes coached",
+      "athletesHint": "Active relationships",
+      "plans": "Plans",
+      "plansHint": "Drafts and published cycles",
+      "feedback": "Feedback to review",
+      "feedbackHint": "Feedback not opened yet.",
+      "remindersDue": "Reminders due",
+      "remindersDueHint": "Past due, still to handle.",
+      "overdueInvoices": "Overdue invoices",
+      "overdueInvoicesHint": "Past due, to follow up.",
+      "invoices": "Invoices due",
+      "invoicesHint": "Issued, not past due yet.",
+      "notifications": "Unread notifications",
+      "notificationsHint": "The details are in the bell, top right."
+    }
+  },
+  "feedback": {
+    "title": "Session feedback",
+    "subtitle": "Your coach sees your feedback right away.",
+    "open": "Give feedback on the session",
+    "unread": "To review",
+    "mediaCount": "{{count}} media",
+    "detail": {
+      "content": "Athlete's feedback",
+      "media": "Media ({{count}})",
+      "openFull": "Open full size",
+      "tracking": "What the athlete checked off",
+      "openSheet": "View athlete profile"
+    },
+    "openDone": "View / edit my feedback",
+    "openRead": "Reread my feedback",
+    "followEnded": "{{ended}}: this feedback can be read, no longer added to.",
+    "followEndedEmpty": "No feedback was given on this session before the coaching ended.",
+    "contentLabel": "Feedback on the session",
+    "contentPlaceholder": "How it felt, difficulties, what worked…",
+    "contentHint": "You can add to your feedback later.",
+    "saving": "Saving…",
+    "saved": "Feedback saved.",
+    "saveError": "Couldn't save the feedback. Check your connection.",
+    "media": {
+      "title": "Photos, videos and voice notes",
+      "addFile": "Add photos or videos",
+      "addAudio": "Voice note",
+      "stopRecording": "Stop ({{seconds}} s)",
+      "limitReached": "Maximum length of {{max}} min reached: recording stopped.",
+      "remaining": "{{photos}} photo(s), {{videos}} video(s) and {{audios}} voice note(s) left.",
+      "remove": "Remove",
+      "openFull": "Open full size",
+      "uploading": "Uploading… {{percent}}%",
+      "retrying": "Connection lost — retrying {{attempt}}/{{max}}…",
+      "uploadProgress": "Upload progress",
+      "batchProgress": "Sending {{index}} / {{total}} — {{fileName}}",
+      "recapTitle": "These files weren't attached:",
+      "noSlotImage": "No room left for a photo in this feedback.",
+      "noSlotVideo": "No room left for a video in this feedback.",
+      "uploadError": "The upload failed. Check your connection and try again.",
+      "permission": "Allow microphone access to record a voice note.",
+      "recorderUnsupported": "Your browser can't record a voice note in a format your coach can play. Try Safari or Chrome, or attach a video.",
+      "unsupported": "This file type isn't supported.",
+      "imageFormat": "This image format isn't supported (JPEG, PNG or WEBP).",
+      "imageTooBig": "This photo exceeds {{max}} MB.",
+      "videoFormat": "This video format isn't supported (MP4 or MOV).",
+      "videoTooBig": "This video exceeds {{max}} MB.",
+      "videoTooLong": "This video exceeds {{max}} seconds.",
+      "audioFormat": "This audio format isn't accepted for feedback.",
+      "audioTooBig": "This voice note exceeds {{max}} MB.",
+      "audioTooLong": "A voice note can't exceed {{max}} minutes.",
+      "unreadable": "This file can't be read."
+    },
+    "backToSession": "Back to the session",
+    "tracking": {
+      "title": "What you checked off",
+      "edit": "Correct the count for {{exercise}}",
+      "untracked": "no count",
+      "hint": "Read-only — correctable in one click. It informs your feedback, it doesn't fill it in."
+    },
+    "submit": {
+      "title": "What your coach will see",
+      "filled": "Your text, your files, and the count as shown alongside.",
+      "empty": "Session done, no comment, no count.",
+      "action": "Send my feedback"
+    },
+    "inbox": {
+      "title": "Feedback",
+      "subtitle": "Your athletes' feedback, newest first.",
+      "toProcessCount": "{{count}} to handle",
+      "pick": "Select a feedback to read it.",
+      "gone": {
+        "title": "This feedback is no longer available",
+        "description": "It was deleted, or you no longer have access to it."
+      },
+      "filter": {
+        "todo": "To handle",
+        "unread": "Unread",
+        "all": "All"
+      },
+      "filterLabel": "Feedback shown",
+      "allDone": {
+        "title": "All handled!",
+        "description": "Nothing is waiting for you to read or reply. New feedback from your athletes will arrive here."
+      },
+      "allRead": {
+        "title": "All read!",
+        "description": "No pending feedback. New feedback from your athletes will show up here."
+      },
+      "searchLabel": "Search for an athlete",
+      "searchPlaceholder": "Athlete's name…",
+      "noMatch": {
+        "title": "No athlete found",
+        "description": "No feedback from an athlete whose name contains “{{query}}”."
+      },
+      "next": {
+        "loading": "Loading more feedback…",
+        "error": "More feedback couldn't be loaded."
+      },
+      "empty": {
+        "title": "No feedback",
+        "description": "As soon as an athlete gives feedback on a session, it will show up here."
+      }
+    },
+    "replied": "Replied",
+    "repliedBy": "Replied by {{name}}",
+    "reply": {
+      "title": "Replies",
+      "threadError": "Couldn't open the conversation. Try again in a moment.",
+      "self": "This feedback is your own: there's no one to reply to.",
+      "followEnded": "{{ended}}: replies can be read, no longer answered."
+    }
+  },
+  "invoice": {
+    "title": "Billing",
+    "subtitle": "Track payment of the invoices issued.",
+    "byCoach": "From {{name}}",
+    "athlete": {
+      "title": "My invoices",
+      "subtitle": "The invoices issued by your coaches.",
+      "empty": {
+        "title": "No invoices",
+        "description": "When one of your coaches issues an invoice, it will show up here."
+      }
+    },
+    "markPaid": "Mark paid",
+    "reopen": "Mark unpaid",
+    "reopenConfirm": "Confirm",
+    "cancel": "Cancel invoice",
+    "cancelConfirm": "Cancel permanently",
+    "cancelHint": "A cancelled invoice can't be reverted.",
+    "summary": {
+      "athletes": "{{count}} athlete invoiced",
+      "athletes_other": "{{count}} athletes invoiced",
+      "overdue": "{{count}} overdue",
+      "overdue_other": "{{count}} overdue"
+    },
+    "searchLabel": "Search for an athlete",
+    "searchPlaceholder": "First or last name",
+    "situationLabel": "Status",
+    "situationFilter": {
+      "ALL": "All {{n}}",
+      "OVERDUE": "Overdue {{n}}",
+      "DUE": "Due {{n}}",
+      "UP_TO_DATE": "Up to date {{n}}"
+    },
+    "situation": {
+      "OVERDUE": "{{n}} overdue",
+      "DUE": "{{n}} due",
+      "UP_TO_DATE": "Up to date"
+    },
+    "rowSubtitle": {
+      "OVERDUE_SINCE": "For {{n}} days",
+      "NEXT_DUE": "On {{date}}",
+      "LAST_PAID": "Last on {{date}}"
+    },
+    "table": {
+      "columns": {
+        "athlete": "Athlete",
+        "situation": "Status",
+        "amountDue": "Amount due"
+      }
+    },
+    "history": {
+      "columns": {
+        "period": "Period",
+        "amount": "Amount",
+        "dueDate": "Due date"
+      },
+      "paidOn": "Paid on {{date}}",
+      "overdueOn": "Due on {{date}}",
+      "range": "{{from}}–{{to}} of {{total}} invoices"
+    },
+    "noMatch": {
+      "title": "No athlete matches",
+      "description": "Change your search or go back to “All”."
+    },
+    "panel": {
+      "dueDate": "Due date",
+      "paidAt": "Payment",
+      "plan": "Cycle",
+      "note": "Note",
+      "document": "Supporting document"
+    },
+    "dueLabel": "Due: {{date}}",
+    "status": {
+      "pending": "Due",
+      "paid": "Paid",
+      "overdue": "Overdue",
+      "cancelled": "Cancelled"
+    },
+    "empty": {
+      "title": "No invoices issued",
+      "description": "Invoices are issued when a cycle is published — billing is entered in the plan builder."
+    },
+    "billing": {
+      "title": "Cycle billing",
+      "hint": "Required to publish. The amount and due date are invoiced to the athlete when the cycle is published.",
+      "readOnlyHint": "This cycle is open to you read-only: its billing can be viewed, not edited.",
+      "amount": "Amount (€)",
+      "amountPlaceholder": "E.g. 49.90",
+      "dueDate": "Due date",
+      "note": "Note",
+      "notePlaceholder": "Details about the service (optional)",
+      "save": "Save billing",
+      "saving": "Saving…",
+      "athleteRequired": "First choose the cycle's recipient, at the top of the page: an invoice is addressed to someone.",
+      "issuedHint": "The invoice was issued when the cycle was published.",
+      "trackLink": "Track in Billing",
+      "document": "Supporting document (PDF)",
+      "documentAfterSave": "Save the billing above to be able to attach a PDF.",
+      "incomplete": "The amount and due date are required to save the billing.",
+      "documentNone": "No supporting document attached.",
+      "documentAdd": "Attach a PDF",
+      "documentReplace": "Replace",
+      "documentRemove": "Remove",
+      "documentUploading": "Uploading…",
+      "documentHint": "PDF, {{max}} MB max. Sent to the athlete with the invoice.",
+      "documentPdfOnly": "Only PDFs are accepted.",
+      "documentTooBig": "File too large ({{max}} MB max)."
+    },
+    "toast": {
+      "billingSaved": "Billing saved.",
+      "paid": "Invoice marked paid.",
+      "reopened": "Invoice reopened (unpaid).",
+      "cancelled": "Invoice cancelled.",
+      "documentAttached": "Supporting document attached.",
+      "documentRemoved": "Supporting document removed."
+    },
+    "viewDocument": "View PDF"
+  },
+  "notification": {
+    "title": "Notifications",
+    "open": "Open notifications",
+    "empty": "No notifications yet.",
+    "emptyCategory": "No notifications in this category.",
+    "markAllRead": "Mark all as read",
+    "layout": {
+      "side": "Open as a side panel",
+      "popover": "Back to the compact panel"
+    },
+    "someone": "Someone",
+    "type": {
+      "planPublished": "New plan: “{{subject}}”",
+      "planUpdated": "Session changed: “{{subject}}”",
+      "planSessionAdded": "Session added: “{{subject}}”",
+      "planSessionRemoved": "Session removed: “{{subject}}”",
+      "planSessionsReordered": "Sessions reordered: {{subject}}",
+      "planRescheduled": "Cycle shifted: “{{subject}}”",
+      "feedbackReceived": "{{actor}} gave feedback on “{{subject}}”",
+      "messageReceived": "New message from {{actor}}",
+      "invoiceIssued": "New invoice received",
+      "invitationReceived": "{{actor}} invites you to join their space",
+      "invitationAccepted": "{{actor}} joined your space",
+      "invitationDeclined": "{{actor}} declined your invitation",
+      "organizationInvitationReceived": "{{actor}} invites you to join their team",
+      "organizationCoachJoined": "{{actor}} now coaches you, via {{subject}}",
+      "relationEndedByAthlete": "{{actor}} left your space",
+      "relationEndedByCoach": "{{actor}} ended your coaching",
+      "reminderDue": "Reminder: {{subject}}"
+    },
+    "setting": {
+      "title": "Email notifications",
+      "description": "Choose what you also want to receive by email, on top of the app's notifications. Nothing is sent until you turn something on.",
+      "type": {
+        "planPublished": "New cycle published",
+        "feedbackReceived": "Feedback received",
+        "messageReceived": "New message",
+        "invoiceIssued": "New invoice"
+      }
+    },
+    "category": {
+      "legend": "Filter notifications",
+      "all": "All",
+      "planning": "Plans",
+      "feedback": "Feedback",
+      "message": "Messages",
+      "billing": "Billing",
+      "invitation": "Invitations",
+      "reminder": "Reminders"
+    }
+  },
+  "coach": {
+    "title": "My coaches",
+    "subtitle": "The people coaching you.",
+    "table": {
+      "columns": {
+        "coach": "Coach",
+        "origin": "Source",
+        "since": "Coached since"
+      },
+      "via": "via {{name}}"
+    },
+    "linked": {
+      "message": "Message",
+      "messageTo": "Write to {{name}}"
+    },
+    "invitation": {
+      "title": "{{name}} invites you to join them",
+      "expires": "Invitation valid until {{date}}",
+      "join": "Join {{name}}",
+      "joining": "Connecting…",
+      "decline": "Decline",
+      "declineConfirm": "Confirm declining",
+      "declineHint": "Declining can't be undone: your coach will have to invite you again.",
+      "fromOrganization": {
+        "title": "{{name}} invites you",
+        "coaches": "You'll be coached by",
+        "noCoach": "You'll be coached by its coaches as soon as they join.",
+        "accept": "Accept",
+        "declineHint": "Declining can't be undone: {{name}} will have to invite you again."
+      },
+      "toast": {
+        "declined": "Invitation declined"
+      }
+    },
+    "organizationInvitation": {
+      "title": "{{name}} invites you to join its team",
+      "description": "You'll coach {{name}}'s athletes",
+      "expires": "Expires on {{date}}",
+      "accept": "Accept",
+      "accepting": "Connecting…",
+      "decline": "Decline",
+      "declineConfirm": "Confirm declining",
+      "toast": {
+        "accepted": "You joined the team",
+        "declined": "Invitation declined"
+      }
+    },
+    "missing": {
+      "title": "No coach yet",
+      "description": "A coach invites you by your email address: their invitation will be waiting for you in “My coaches”.",
+      "address": "The address your coach should invite you at"
+    },
+    "more": {
+      "description": "Another coach can coach you too: their invitation will be waiting for you here."
+    }
+  },
+  "account": {
+    "title": "My account",
+    "capabilities": {
+      "title": "What I do on cimavia",
+      "description": "Add or remove a role at any time. You can have both.",
+      "option": {
+        "coach": "Coach athletes",
+        "athlete": "Track my training"
+      },
+      "hint": {
+        "coach": "Build exercises and sessions, publish cycles, invoice.",
+        "athlete": "View my sessions, give feedback on them, talk with my coach."
+      },
+      "warnCoach": "Your library and cycles will be kept, but will disappear from your navigation. They'll come back if you turn this role back on. Your pending invitations, however, will be withdrawn and won't come back.",
+      "atLeastOne": "Keep at least one role.",
+      "blocked": {
+        "ACTIVE_ATHLETES": "Athletes are still linked to you: end their coaching from their profile, then you'll be able to stop coaching.",
+        "ACTIVE_COACH": "You're still linked to a coach: leave them from “My coaches”, then you'll be able to remove this role."
+      }
+    },
+    "language": {
+      "title": "Language",
+      "description": "The language of the app, your emails and your notifications.",
+      "option": {
+        "fr": "Français",
+        "en": "English"
+      },
+      "error": "The language couldn't be changed. Check your connection, then try again."
+    },
+    "about": {
+      "version": "cimavia · v{{version}}",
+      "unknown": "cimavia · —"
+    },
+    "legal": {
+      "description": "What Cimavia does with your data, who publishes it, and the rules of the service."
+    },
+    "delete": {
+      "title": "Delete my account",
+      "entry": "Permanently delete your account and the data attached to it.",
+      "warning": "Deletion is immediate and permanent: you won't be able to recover your account.",
+      "goneTitle": "What goes",
+      "gone": {
+        "coach": "Your cycles, exercises, sessions, messages and all your invoices. Your athletes lose them too, along with their feedback.",
+        "athlete": "Your cycles, sessions, feedback, media and messages. Your Coaches lose them too.",
+        "company": "Your company, its invitations and the access it shared. Your Coaches and their athletes keep their accounts, and their links carry on directly."
+      },
+      "keptTitle": "What stays",
+      "kept": {
+        "coach": "Coaches whose session cites one of your exercises keep a copy of it, without your name.",
+        "athlete": "Invoices already issued stay with your Coach, with your name: they are accounting records."
+      },
+      "backups": "Backups that keep a copy erase themselves as they are renewed.",
+      "submit": "Delete permanently",
+      "submitting": "Deleting…",
+      "failure": {
+        "wrongPassword": "Incorrect password.",
+        "tooManyAttempts": "Too many attempts. Try again later.",
+        "busy": "Your account was just used elsewhere. Try again in a moment."
+      }
+    },
+    "deleted": {
+      "title": "Account deleted",
+      "message": "Your account and the data attached to it have been deleted.",
+      "toLogin": "Back to log in"
+    }
+  },
+  "company": {
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "since": "Member since",
+      "coaches": "Coaches",
+      "sentOn": "Sent on",
+      "expiresOn": "Expires on"
+    },
+    "invitations": {
+      "pending": "Pending invitations",
+      "pendingCount": "{{count}} pending invitation",
+      "pendingCount_other": "{{count}} pending invitations",
+      "emptyPending": "No pending invitations.",
+      "declined": "Declined",
+      "revoke": "Revoke",
+      "revokeConfirm": "Confirm withdrawal",
+      "delete": "Clear",
+      "deleteConfirm": "Confirm clearing",
+      "panel": {
+        "emailLabel": "Email address",
+        "emailPlaceholder": "name@example.com",
+        "submit": "Send invitation",
+        "submitting": "Sending…"
+      },
+      "toast": {
+        "invited": "Invitation sent",
+        "revoked": "Invitation withdrawn",
+        "deleted": "Invitation cleared"
+      }
+    },
+    "coaches": {
+      "title": "Coaches",
+      "add": "Add a coach",
+      "count": "{{count}} coach",
+      "count_other": "{{count}} coaches",
+      "empty": "No coaches yet.",
+      "first": {
+        "title": "Add your first coach",
+        "description": "The coach receives an invitation by email."
+      },
+      "hint": "The coach receives an invitation by email. Without an account, they create one from that link. Once a member, they coach all of {{name}}'s athletes."
+    },
+    "athletes": {
+      "title": "Athletes",
+      "add": "Invite an athlete",
+      "none": "No athletes",
+      "summary": "{{count}} athlete · coached by {{coaches}}",
+      "summary_other": "{{count}} athletes · coached by {{coaches}}",
+      "empty": "No athletes yet.",
+      "noCoach": "Coached by its coaches as soon as they join",
+      "first": {
+        "title": "Invite your first athlete"
+      },
+      "hint": "The athlete will be coached by all of {{name}}'s coaches."
+    }
+  },
+  "block": {
+    "preset": {
+      "series": "Sets",
+      "emom": "EMOM",
+      "amrap": "AMRAP",
+      "tabata": "Tabata",
+      "forTime": "For time",
+      "free": "Free"
+    },
+    "disabled": {
+      "roundsWithBeep": "With a beep, set a number of rounds.",
+      "roundsWithCycle": "With fixed work and rest, set a number of rounds.",
+      "beepIsRest": "The time before the beep already serves as rest.",
+      "includedInCycle": "Already included in the fixed rest.",
+      "singlePass": "A single pass: choose a number of rounds.",
+      "clockRuns": "The clock is running: the athlete rests on their own time.",
+      "capAlready": "Not needed: the block already lasts {{cap}}.",
+      "durationDerived": "Not needed: the duration is computed ({{count}} × {{unit}} = {{total}})."
+    },
+    "settings": {
+      "tooFewBeeps": "At least {{count}} beeps for {{count}} exercises.",
+      "tooFewIntervals": "At least {{count}} intervals for {{count}} exercises."
+    },
+    "every": {
+      "second": "every second",
+      "minute": "every minute",
+      "hour": "every hour",
+      "interval": "every {{duration}}"
+    },
+    "count": {
+      "sets": "{{count}} set",
+      "sets_other": "{{count}} sets",
+      "rounds": "{{count}} round",
+      "rounds_other": "{{count}} rounds",
+      "beeps": "{{count}} beep",
+      "beeps_other": "{{count}} beeps",
+      "intervals": "{{count}} interval",
+      "intervals_other": "{{count}} intervals"
+    },
+    "pace": {
+      "ownPace": "at your own pace",
+      "fastest": "as fast as possible"
+    },
+    "phrase": {
+      "once": "Once, {{pace}}",
+      "onceEach": "Each exercise once, {{pace}}",
+      "max": "As many rounds as possible in {{cap}}",
+      "rounds": "{{rounds}} {{pace}}",
+      "roundsBeep": "{{rounds}}, a beep {{every}}",
+      "roundsCycle": "{{rounds}}: {{work}} work, {{rest}} rest",
+      "restBetweenExercises": "{{rest}} between exercises",
+      "restBetweenSets": "{{rest}} rest between sets",
+      "restBetweenRounds": "{{rest}} rest between rounds",
+      "limit": "{{limit}} max",
+      "separator": ", ",
+      "beepsEvery": "{{beeps}}, {{every}}",
+      "intervalsCycle": "{{intervals}}, {{work}} work and {{rest}} rest",
+      "alternating": "{{names}} alternating",
+      "eachInTurn": "one exercise each time",
+      "oneByOne": "{{what}}: {{who}}, {{times}}",
+      "timesEach": "{{count}}× each",
+      "timesFirst": "{{times}}× for the first",
+      "timesFirst_other": "{{times}}× for the first {{count}}",
+      "timesOthers": "{{times}} for the others",
+      "timesOther": "{{times}} for the other",
+      "timesLast": "{{times}} for the last",
+      "timesUneven": "{{first}}, {{rest}}"
+    },
+    "grid": {
+      "eachSet": "Each set: ",
+      "eachRound": "Each round: ",
+      "eachBeep": "Each beep: ",
+      "eachInterval": "Each interval: ",
+      "set": "Set {{index}}",
+      "round": "Round {{index}}",
+      "pass": "Pass {{index}}",
+      "emptyCell": "{{metric}} —",
+      "repetitions": "{{value}} rep",
+      "repetitions_other": "{{value}} reps",
+      "repetitionsPerSide": "{{value}} rep per side",
+      "repetitionsPerSide_other": "{{value}} reps per side",
+      "effort": "{{value}} work",
+      "value": "{{value}}",
+      "valueWithUnit": "{{value}} {{unit}}",
+      "joinAt": " at ",
+      "joinComma": ", "
+    },
+    "flow": "{{labels}} back to back, then start again.",
+    "counter": {
+      "set": "Set {{index}} / {{total}}",
+      "round": "Round {{index}} / {{total}}",
+      "beep": "Beep {{index}} / {{total}}",
+      "interval": "Interval {{index}} / {{total}}",
+      "beepNamed": "Beep {{index}} / {{total}} · {{name}}",
+      "intervalNamed": "Interval {{index}} / {{total}} · {{name}}"
+    },
+    "checks": {
+      "beep": "Beep {{index}}",
+      "interval": "Interval {{index}}"
+    },
+    "tally": {
+      "done": "Done",
+      "firstRoundInProgress": "Round 1 in progress",
+      "exercises": "{{count}} exercise of {{total}}",
+      "exercises_other": "{{count}} exercises of {{total}}",
+      "beeps": "{{count}} beep of {{total}}",
+      "beeps_other": "{{count}} beeps of {{total}}",
+      "intervals": "{{count}} interval of {{total}}",
+      "intervals_other": "{{count}} intervals of {{total}}",
+      "sets": "{{count}} set of {{total}}",
+      "sets_other": "{{count}} sets of {{total}}",
+      "rounds": "{{count}} round of {{total}}",
+      "rounds_other": "{{count}} rounds of {{total}}",
+      "noteRound": "A round counts once its {{count}} boxes are checked. You can always uncheck.",
+      "noteNoRounds": "The number of rounds isn't recorded. You can always uncheck.",
+      "note": "You can always uncheck."
+    },
+    "issue": {
+      "empty": "This block is empty.",
+      "tooManyBlocks": "A session has at most {{count}} blocks: this one is one too many.",
+      "tooManyExercises": "A block has at most {{count}} exercises.",
+      "sessionFull": "A session has at most {{count}} exercises: this block goes over."
+    }
+  },
+  "legal": {
+    "title": "Legal information",
+    "privacy": "Privacy policy",
+    "legalNotice": "Legal notice",
+    "terms": "Terms of use",
+    "accountDeletion": "Account deletion"
+  },
+  "follow": {
+    "ended": "Coaching ended",
+    "endedOn": "Coaching ended on {{date}}",
+    "archive": {
+      "athletes": "Ended coaching ({{count}})",
+      "athletes_other": "Ended coaching ({{count}})",
+      "thread": "Reread the thread",
+      "coaches": "Former coach ({{count}})",
+      "coaches_other": "Former coaches ({{count}})"
+    },
+    "end": {
+      "coach": {
+        "description": "Ending the coaching moves this athlete to your ended coaching.",
+        "unsavedSheet": "Your profile input isn't saved: save it before ending the coaching.",
+        "action": "End coaching",
+        "confirm": "Confirm end of coaching",
+        "hint": "Their cycles, feedback and invoices stay readable, on both sides, and an invoice that's due stays due. No more publishing, feedback or messages with {{name}}.",
+        "done": "Coaching of {{name}} ended"
+      },
+      "athlete": {
+        "action": "Leave",
+        "confirm": "Confirm leaving",
+        "hint": "Your cycles, feedback and invoices stay readable, on both sides, and an invoice that's due stays due. No more sessions, feedback or messages with {{name}}.",
+        "done": "You left {{name}}"
+      }
+    }
+  }
+}

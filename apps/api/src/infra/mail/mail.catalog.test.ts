@@ -3,11 +3,18 @@ import {
   InvitationRole,
   Locale,
   NotificationType,
+  ReminderReason,
 } from "@cmv/shared";
 import { describe, expect, it } from "vitest";
 import { en } from "./locale/en";
 import { fr } from "./locale/fr";
-import { mailCatalog, mailStringsFor } from "./mail.catalog";
+import {
+  mailCatalog,
+  mailStringsFor,
+  type PushStrings,
+  type PushText,
+  pushStringsFor,
+} from "./mail.catalog";
 
 // Une URL Better Auth réaliste : le `&` entre les paramètres est le caractère qui casse un href
 // mal échappé, et le jeton qui arriverait tronqué ferait échouer la réinitialisation.
@@ -25,8 +32,8 @@ describe("mailStringsFor — choix de la langue", () => {
     expect(mailStringsFor(locale)).toBe(fr);
   });
 
-  // `Object.hasOwn` et non `in` : sans ça, une propriété du prototype passerait pour une langue
-  // et `STRINGS["toString"]` rendrait une fonction là où on attend des textes.
+  // La garde compare aux valeurs de `Locale`, pas aux clés de `STRINGS` : une propriété du
+  // prototype passerait sinon pour une langue, et `STRINGS["toString"]` rendrait une fonction.
   it("ne prend pas une propriété héritée pour une langue", () => {
     expect(mailStringsFor("toString")).toBe(fr);
     expect(mailStringsFor("constructor")).toBe(fr);
@@ -84,6 +91,79 @@ describe("catalogues — parité des deux langues", () => {
     expect(fr.common.linkExpiry(3)).toContain("3 heures");
     expect(en.common.linkExpiry(1)).toContain("one hour");
     expect(en.common.linkExpiry(3)).toContain("3 hours");
+  });
+});
+
+/**
+ * Chaque push d'une langue, rendu avec ou sans les noms qu'il cite : un nom introuvable a sa propre
+ * formule (#937), qui doit exister et être traduite comme le reste.
+ */
+function everyPush(push: PushStrings, name: string | null): PushText[] {
+  const debrief = { athleteName: name, sessionTitle: "Bloc force" };
+  return [
+    push.planPublished("Cycle hiver"),
+    push.planUpdated("Bloc force"),
+    push.planSessionsReordered,
+    push.planRescheduled({ planTitle: "Cycle hiver", weeks: 1, fromWeekNumber: 1 }),
+    push.planRescheduled({ planTitle: "Cycle hiver", weeks: 2, fromWeekNumber: 3 }),
+    push.planSessionAdded("Bloc force"),
+    push.planSessionRemoved("Bloc force"),
+    push.feedbackReceived(debrief),
+    push.feedbackCompleted(debrief),
+    push.messageReceived(name),
+    push.invoiceIssued,
+    push.invitationReceived(name),
+    push.organizationInvitationReceived(name),
+    push.organizationCoachJoined({ coachName: name, organizationName: name }),
+    push.relationEndedByCoach(name),
+    push.relationEndedByAthlete(name),
+    push.invitationAccepted(name),
+    push.invitationDeclined(name),
+    ...Object.values(ReminderReason).map((reason) => ({
+      title: push.reminder.title,
+      body: push.reminder.reason[reason],
+    })),
+  ];
+}
+
+describe("catalogues — les push (#937)", () => {
+  it("rend les textes de push de la langue demandée, français par défaut", () => {
+    expect(pushStringsFor(Locale.EN)).toBe(en.push);
+    expect(pushStringsFor(null)).toBe(fr.push);
+    expect(pushStringsFor("es")).toBe(fr.push);
+  });
+
+  it.each([
+    ["avec les noms", "Noa"],
+    ["sans les noms", null],
+  ])("traduit chaque push, %s", (_case, name) => {
+    const french = everyPush(fr.push, name);
+    const english = everyPush(en.push, name);
+    for (const [index, text] of english.entries()) {
+      expect(text.title.length).toBeGreaterThan(0);
+      expect(text.body.length).toBeGreaterThan(0);
+      // Le push entier, pas chaque champ : « Invitation » s'écrit pareil dans les deux langues, et
+      // le titre d'un message est le nom de son expéditeur.
+      expect(text).not.toEqual(french[index]);
+    }
+  });
+
+  // Une semaine au singulier, plusieurs au pluriel, et le point de départ quand ce n'est pas la 1re.
+  it("accorde le décalage d'un cycle, dans les deux langues", () => {
+    const once = { planTitle: "Cycle hiver", weeks: 1, fromWeekNumber: 1 };
+    const later = { planTitle: "Cycle hiver", weeks: 2, fromWeekNumber: 3 };
+    expect(fr.push.planRescheduled(once).body).toBe(
+      "Ton coach a reporté « Cycle hiver » d'une semaine.",
+    );
+    expect(fr.push.planRescheduled(later).body).toBe(
+      "Ton coach a décalé « Cycle hiver » de 2 semaines à partir de la semaine 3.",
+    );
+    expect(en.push.planRescheduled(once).body).toBe(
+      'Your coach postponed "Cycle hiver" by one week.',
+    );
+    expect(en.push.planRescheduled(later).body).toBe(
+      'Your coach shifted "Cycle hiver" by 2 weeks, starting from week 3.',
+    );
   });
 });
 

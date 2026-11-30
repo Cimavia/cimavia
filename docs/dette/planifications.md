@@ -1044,9 +1044,7 @@ liste des domaines vivent dans l'index.
 
 ## Post-MVP — Plage d'une semaine à cheval sur deux mois ([#322](https://github.com/Cimavia/cimavia/issues/322))
 
-| # | Dette | Statut | Suivi |
-|---|---|---|---|
-| DR-1 | **L'ordre jour/mois de la plage est pensé pour le français** : `formatIsoDateRange` (`@cmv/shared`) pose les deux bornes côte à côte, chacune formatée seule. En `en-US`, une semaine dans un seul mois rendrait « 12 – Oct 18 » au lieu de « Oct 12 – 18 ». Antérieur à #322, qui ne l'aggrave pas. | 🟢 | — *(déclencheur : un catalogue d'interface anglais — même déclencheur que **L-1**)* |
+*Résolues, à l'[archive](archive.md) : DR-1.*
 
 > **Tranché en [#322](https://github.com/Cimavia/cimavia/issues/322)** (la plage compose ses
 > bornes, sans `formatRange`) : l'en-tête du planning affichait « 28 – 4 oct. » pour la semaine du

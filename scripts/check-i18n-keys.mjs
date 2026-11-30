@@ -21,6 +21,8 @@
  *      `SessionBuilder` / `ScheduledSessionPanel`).
  *   E. Clés mortes — présentes au catalogue, mentionnées nulle part (non bloquant sans `--strict`).
  *   F. Registre — aucun vouvoiement, ni au catalogue français ni dans les chaînes de l'API.
+ *   G. Traduction — `en.json` porte chaque clé de `fr.json` et rien de plus, avec les mêmes
+ *      variables et balises, et un pluriel complet partout où le français en a un (#87).
  *
  * CE QU'IL NE PEUT PAS VÉRIFIER : les valeurs derrière `${x}` en B, qui viennent d'un enum au
  * runtime. B garantit que le nœud parent existe ; C et D vont plus loin quand la forme le permet.
@@ -40,10 +42,16 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SHARED = "packages/shared/src";
 
 const TARGETS = [
-  { app: "web", catalog: "apps/web/src/shared/locale/fr.json", sources: ["apps/web/src", SHARED] },
+  {
+    app: "web",
+    catalog: "apps/web/src/shared/locale/fr.json",
+    translation: "apps/web/src/shared/locale/en.json",
+    sources: ["apps/web/src", SHARED],
+  },
   {
     app: "mobile",
     catalog: "apps/mobile/shared/locale/fr.json",
+    translation: "apps/mobile/shared/locale/en.json",
     sources: ["apps/mobile/app", "apps/mobile/feature", "apps/mobile/shared", SHARED],
   },
 ];
@@ -359,6 +367,110 @@ function checkApiRegistre() {
   return errors;
 }
 
+// ── Traduction (contrôle G) ──────────────────────────────────────────────────
+
+/**
+ * `fallbackLng: "fr"` rend une clé oubliée en anglais INVISIBLE : i18next sert le français, sans
+ * erreur ni avertissement, et l'écran mélange les deux langues. Aucun test ne le voit — ils
+ * tournent en français. Ce contrôle est le seul à lire `en.json`.
+ *
+ * On compare des FAMILLES et non des clés : une famille est une clé débarrassée de son suffixe de
+ * pluriel. L'anglais a le droit de pluraliser une phrase que le français écrit en une forme
+ * (« {{count}} à traiter »), et `_zero` n'existe que là où une langue le veut ; exiger les mêmes
+ * clés à l'identique refuserait une bonne traduction. Il garde alors la clé NUE en plus : un appel
+ * sans `count` la cherche telle quelle, et sans elle `fallbackLng` servirait le français. Le
+ * contrôle ne sait pas si chaque appel passe un `count` : il exige la clé nue dès que le français
+ * l'a, même quand `_one` suffirait. Plus strict que nécessaire, mais sans coût — le singulier
+ * anglais s'écrit sous la clé nue, comme le français, et i18next l'y trouve pour `count: 1`.
+ *
+ * Les variables (`{{count}}`) et les balises de `<Trans>` (`<terms>`, `<feedbacks/>`) se comparent
+ * sur l'union de la famille : une variable perdue s'affiche vide, une balise renommée casse le lien
+ * qu'elle portait — dans les deux cas sans erreur.
+ */
+const JETON = /\{\{\s*(\w+)[^}]*\}\}|<\/?(\w+)\s*\/?>/g;
+
+function familyOf(key) {
+  const plural = PLURAL_SUFFIXES.find((suffix) => key.endsWith(suffix));
+  return plural == null ? key : key.slice(0, -plural.length);
+}
+
+// famille → clés présentes (avec leur suffixe éventuel).
+function families(catalog) {
+  const out = new Map();
+  for (const key of leafKeys(catalog)) {
+    const family = familyOf(key);
+    if (!out.has(family)) out.set(family, []);
+    out.get(family).push(key);
+  }
+  return out;
+}
+
+function tokensOf(catalog, keys) {
+  const tokens = new Set();
+  for (const key of keys) {
+    for (const [, variable, tag] of nodeAt(catalog, key).matchAll(JETON))
+      tokens.add(variable ?? tag);
+  }
+  return tokens;
+}
+
+const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+const listed = (set) => [...set].sort((a, b) => a.localeCompare(b)).join(", ") || "∅";
+
+// Le français pluralise : l'anglais doit porter `_other` et une forme singulière (la clé nue, que
+// i18next prend pour `_one`, ou `_one` lui-même).
+function pluralGap(frKeys, enKeys) {
+  if (frKeys.every((key) => familyOf(key) === key)) return null;
+  const has = (suffix) => enKeys.some((key) => key.endsWith(suffix));
+  if (!has("_other")) return "_other";
+  if (!has("_one") && !enKeys.some((key) => familyOf(key) === key)) return "_one";
+  return null;
+}
+
+// Les formes qu'une famille doit porter en anglais : le pluriel complet, et la clé nue quand le
+// français l'a — un appel sans `count` la demande, et i18next ne la déduit pas de `_one`.
+function formErrors(family, frKeys, enKeys) {
+  const errors = [];
+  const gap = pluralGap(frKeys, enKeys);
+  if (gap != null) errors.push(`[G] pluriel incomplet : ${family} (il manque ${gap})`);
+  if (frKeys.includes(family) && !enKeys.includes(family)) {
+    errors.push(
+      `[G] clé nue absente : ${family} (l'anglais ne l'a qu'au pluriel : y écrire le singulier)`,
+    );
+  }
+  return errors;
+}
+
+function checkTranslation(catalog, translation) {
+  const errors = [];
+  const fr = families(catalog);
+  const en = families(translation);
+
+  for (const [family, frKeys] of fr) {
+    const enKeys = en.get(family);
+    if (enKeys == null) {
+      errors.push(`[G] traduction absente : ${family}`);
+      continue;
+    }
+    for (const key of enKeys) {
+      if (nodeAt(translation, key).trim() === "") errors.push(`[G] traduction vide : ${key}`);
+    }
+    const frTokens = tokensOf(catalog, frKeys);
+    const enTokens = tokensOf(translation, enKeys);
+    if (!sameSet(frTokens, enTokens)) {
+      errors.push(
+        `[G] jetons différents : ${family} (fr : ${listed(frTokens)} ; en : ${listed(enTokens)})`,
+      );
+    }
+    errors.push(...formErrors(family, frKeys, enKeys));
+  }
+
+  for (const family of en.keys()) {
+    if (!fr.has(family)) errors.push(`[G] clé sans source française : ${family}`);
+  }
+  return errors;
+}
+
 // ── Contrôles ────────────────────────────────────────────────────────────────
 
 function checkLiterals(catalog, literals, errors) {
@@ -440,8 +552,10 @@ function findDeadKeys(catalog, reachable) {
   });
 }
 
-function check({ app, catalog: catalogPath, sources }) {
-  const catalog = JSON.parse(readFileSync(resolve(ROOT, catalogPath), "utf8"));
+const readCatalog = (path) => JSON.parse(readFileSync(resolve(ROOT, path), "utf8"));
+
+function check({ app, catalog: catalogPath, translation, sources }) {
+  const catalog = readCatalog(catalogPath);
   const found = extract(sourceFiles(sources));
   const errors = [];
   const reachable = new Set([...found.literals, ...found.mentioned]);
@@ -455,7 +569,9 @@ function check({ app, catalog: catalogPath, sources }) {
   // Le registre ne concerne que le français : `en.json` (#87) n'a pas de vouvoiement à trouver.
   const registre = catalogPath.endsWith("fr.json") ? checkRegistre(catalog) : [];
 
-  return { app, errors, registre, dead: findDeadKeys(catalog, reachable), unverified };
+  const traduction = checkTranslation(catalog, readCatalog(translation));
+
+  return { app, errors, registre, traduction, dead: findDeadKeys(catalog, reachable), unverified };
 }
 
 // ── Rapport ──────────────────────────────────────────────────────────────────
@@ -464,7 +580,7 @@ const strict = process.argv.includes("--strict");
 let failed = false;
 
 for (const target of TARGETS) {
-  const { app, errors, registre, dead, unverified } = check(target);
+  const { app, errors, registre, traduction, dead, unverified } = check(target);
   console.log(`\n=== ${app} ===`);
 
   if (errors.length === 0) {
@@ -479,6 +595,13 @@ for (const target of TARGETS) {
   } else {
     failed = true;
     for (const error of registre) console.log(`❌ ${error}`);
+  }
+
+  if (traduction.length === 0) {
+    console.log("traduction : en.json aligné sur fr.json ✅");
+  } else {
+    failed = true;
+    for (const error of traduction) console.log(`❌ ${error}`);
   }
 
   if (dead.length > 0) {

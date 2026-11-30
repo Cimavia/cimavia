@@ -1,10 +1,10 @@
-import { InvitationRole, Locale, NotificationType } from "@cmv/shared";
+import { InvitationRole, Locale, NotificationType, ReminderReason } from "@cmv/shared";
 import type { MailStrings } from "../mail.catalog";
 
 /**
- * Textes anglais, DORMANTS tant qu'aucun compte ne porte `locale: "en"` (les deux apps forcent
- * encore `lng: "fr"` — cf. épic #71). Ils sont écrits maintenant parce que le `satisfies` en fait
- * une obligation de compilation : le jour où l'anglais s'active, il n'y a rien à rattraper.
+ * Textes anglais des e-mails et des push, pour tout compte dont `User.locale` vaut `en` : celle de
+ * l'appareil à l'inscription, ou celle choisie sur l'écran de compte (#88). Le `satisfies` en fait
+ * une obligation de compilation : un texte ajouté en français ne compile pas sans son anglais.
  */
 export const en = {
   code: Locale.EN,
@@ -128,5 +128,85 @@ export const en = {
       heading: "An invoice is waiting for you",
       body: "Your coach issued an invoice. You can review it in the app.",
     }),
+  },
+  push: {
+    planPublished: (planTitle) => ({
+      title: "New training plan",
+      body: `Your coach published "${planTitle}".`,
+    }),
+    planUpdated: (sessionTitle) => ({
+      title: "Session updated",
+      body: `Your coach adjusted "${sessionTitle}".`,
+    }),
+    planSessionsReordered: {
+      title: "Sessions reordered",
+      body: "Your coach changed the order of your sessions for the day.",
+    },
+    planRescheduled: ({ planTitle, weeks, fromWeekNumber }) => {
+      const shift = weeks === 1 ? "one week" : `${weeks} weeks`;
+      return {
+        title: "Cycle shifted",
+        body:
+          fromWeekNumber === 1
+            ? `Your coach postponed "${planTitle}" by ${shift}.`
+            : `Your coach shifted "${planTitle}" by ${shift}, starting from week ${fromWeekNumber}.`,
+      };
+    },
+    planSessionAdded: (sessionTitle) => ({
+      title: "Session added",
+      body: `Your coach added "${sessionTitle}" to your cycle.`,
+    }),
+    planSessionRemoved: (sessionTitle) => ({
+      title: "Session removed",
+      body: `Your coach removed "${sessionTitle}" from your cycle.`,
+    }),
+    feedbackReceived: ({ athleteName, sessionTitle }) => ({
+      title: "New debrief",
+      body: `${athleteName ?? "One of your athletes"} debriefed "${sessionTitle}".`,
+    }),
+    feedbackCompleted: ({ athleteName, sessionTitle }) => ({
+      title: "Debrief updated",
+      body: `${athleteName ?? "One of your athletes"} added to their debrief of "${sessionTitle}".`,
+    }),
+    messageReceived: (senderName) => ({
+      title: senderName ?? "New message",
+      body: "You have a new message.",
+    }),
+    invoiceIssued: { title: "New invoice", body: "Your coach issued you an invoice." },
+    invitationReceived: (inviterName) => ({
+      title: "Invitation",
+      body: `${inviterName ?? "A coach"} invited you to join their space.`,
+    }),
+    organizationInvitationReceived: (organizationName) => ({
+      title: "Invitation",
+      body: `${organizationName ?? "A company"} invited you to join their team.`,
+    }),
+    organizationCoachJoined: ({ coachName, organizationName }) => ({
+      title: "New coach",
+      body: `${coachName ?? "A coach"} now follows you, through ${organizationName ?? "your company"}.`,
+    }),
+    relationEndedByCoach: (coachName) => ({
+      title: "Coaching ended",
+      body: `${coachName ?? "Your coach"} ended your coaching.`,
+    }),
+    relationEndedByAthlete: (athleteName) => ({
+      title: "Coaching ended",
+      body: `${athleteName ?? "An athlete"} left your space.`,
+    }),
+    invitationAccepted: (athleteName) => ({
+      title: "Invitation accepted",
+      body: `${athleteName ?? "An athlete"} joined your space.`,
+    }),
+    invitationDeclined: (athleteName) => ({
+      title: "Invitation declined",
+      body: `${athleteName ?? "An athlete"} declined your invitation.`,
+    }),
+    reminder: {
+      title: "Reminder",
+      reason: {
+        [ReminderReason.PLAN_ENDING]: "The cycle is ending — offer a renewal.",
+        [ReminderReason.INVOICE_OVERDUE]: "Invoice overdue — follow up.",
+      },
+    },
   },
 } satisfies MailStrings;

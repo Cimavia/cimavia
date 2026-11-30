@@ -102,7 +102,7 @@ function NumberCell(props: Readonly<GridCellProps>) {
     <DraftCell
       {...props}
       inputMode="decimal"
-      parse={parseDecimal}
+      parse={(text) => parseDecimal(text, i18n.language)}
       format={(value) => formatDecimal(value, i18n.language)}
       refusedKey="library.builder.grid.numberInvalid"
     />

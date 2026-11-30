@@ -7,18 +7,51 @@ import { configDefaults, defineConfig } from "vitest/config";
  * Ce fichier est typechecké par `tsconfig.json` (#384) : sans quoi rien ne signalait `all: true`,
  * morte depuis Vitest 4 et ignorée en silence, que ce commentaire disait active.
  */
+
+// `.stryker-tmp` : le bac à sable du mutation testing (#626), une copie du paquet. Un `pnpm test`
+// lancé pendant un run, ou après un run interrompu, y rejouerait chaque test.
+const EXCLUDE = [...configDefaults.exclude, ".stryker-tmp/**"];
+
+/**
+ * Les tests qui ne valent qu'À L'OUEST de Greenwich (#89) : une date civile lue en heure locale y
+ * recule d'un jour, et c'est là seulement qu'un test peut le voir. À Paris, un instant à minuit UTC
+ * reste le même jour ; à New York, il tombe la veille.
+ */
+const NEW_YORK_TESTS = "src/**/*.new-york.test.ts";
+
+/**
+ * Les tests tournent À PARIS, pas dans le fuseau de la machine (#382). Les runners de la CI sont en
+ * UTC : là, « l'heure locale » et « l'heure UTC » ne font qu'un, et un test qui doit distinguer les
+ * deux — changement d'heure, date du jour (#321) — passe quelle que soit l'implémentation. Paris
+ * est aussi le fuseau du produit : c'est celui où un écart se paierait.
+ */
+const paris = { env: { TZ: "Europe/Paris" }, exclude: [...EXCLUDE, NEW_YORK_TESTS] };
+
+const newYork = {
+  name: "new-york",
+  env: { TZ: "America/New_York" },
+  include: [NEW_YORK_TESTS],
+  exclude: EXCLUDE,
+};
+
+/**
+ * Stryker n'a que Paris : son runner impose `pool: "threads"`, où le fuseau appartient au process
+ * et ne suit plus `env.TZ` — il le pose lui-même avant de lancer ses workers (`stryker.config.mjs`),
+ * et le signale par `CMV_STRYKER`. Les tests de New York y tourneraient à Paris et y échoueraient.
+ */
+const byTimeZone =
+  process.env.CMV_STRYKER == null
+    ? {
+        projects: [
+          { extends: true, test: { name: "paris", ...paris } },
+          { extends: true, test: newYork },
+        ],
+      }
+    : paris;
+
 export default defineConfig({
   test: {
-    /**
-     * Les tests tournent À PARIS, pas dans le fuseau de la machine (#382). Les runners de la CI
-     * sont en UTC : là, « l'heure locale » et « l'heure UTC » ne font qu'un, et un test qui doit
-     * distinguer les deux — changement d'heure, date du jour (#321) — passe quelle que soit
-     * l'implémentation. Paris est aussi le fuseau du produit : c'est celui où un écart se paierait.
-     */
-    env: { TZ: "Europe/Paris" },
-    // `.stryker-tmp` : le bac à sable du mutation testing (#626), une copie du paquet. Un
-    // `pnpm test` lancé pendant un run, ou après un run interrompu, y rejouerait chaque test.
-    exclude: [...configDefaults.exclude, ".stryker-tmp/**"],
+    ...byTimeZone,
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "lcov"],

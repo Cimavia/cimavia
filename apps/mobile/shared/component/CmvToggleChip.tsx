@@ -5,6 +5,8 @@ type CmvToggleChipProps = {
   pressed: boolean;
   onToggle: () => void;
   label: string;
+  /** La langue du libellé quand ce n'est pas celle de l'app (VoiceOver seul : TalkBack l'ignore). */
+  accessibilityLanguage?: string;
 };
 
 /**
@@ -16,10 +18,16 @@ type CmvToggleChipProps = {
  * — plutôt que l'accent du web : c'est celui que la maquette mobile a validé. Le libellé est une
  * chaîne et non un nœud : sa couleur suit l'état, et le composant la porte.
  */
-export function CmvToggleChip({ pressed, onToggle, label }: Readonly<CmvToggleChipProps>) {
+export function CmvToggleChip({
+  pressed,
+  onToggle,
+  label,
+  accessibilityLanguage,
+}: Readonly<CmvToggleChipProps>) {
   return (
     <Pressable
       onPress={onToggle}
+      accessibilityLanguage={accessibilityLanguage}
       // Bouton radio, comme les cartes exclusives de l'inscription : un filtre à choix unique, que
       // retoucher n'éteint pas. `aria-checked` et non `accessibilityState` : même sens en natif, et
       // rendu sous `react-native-web` — l'état s'éprouve donc en test (dette Q-6).

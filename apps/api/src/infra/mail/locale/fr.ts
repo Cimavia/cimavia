@@ -1,9 +1,9 @@
-import { InvitationRole, Locale, NotificationType } from "@cmv/shared";
+import { InvitationRole, Locale, NotificationType, ReminderReason } from "@cmv/shared";
 import type { MailStrings } from "../mail.catalog";
 
 /**
- * Textes français des e-mails transactionnels. Tutoiement, comme les libellés de notification
- * (`NotificationService`) et le reste du produit — un e-mail n'est pas un autre interlocuteur.
+ * Textes français des e-mails transactionnels et des push. Tutoiement, comme le reste du produit —
+ * un e-mail n'est pas un autre interlocuteur.
  */
 export const fr = {
   code: Locale.FR,
@@ -151,5 +151,92 @@ export const fr = {
       // retrouve dans les aperçus de notification d'un téléphone posé sur une table.
       body: "Ton coach t'a émis une facture. Elle est consultable dans l'application.",
     }),
+  },
+  /**
+   * Les push (#937), repris tels quels de `NotificationService` et du tick des rappels. Le nom de
+   * l'acteur manque quand son compte est introuvable : la phrase reste juste, sans nommer à tort.
+   */
+  push: {
+    planPublished: (planTitle) => ({
+      title: "Nouvelle planification",
+      body: `Ton coach a diffusé « ${planTitle} ».`,
+    }),
+    planUpdated: (sessionTitle) => ({
+      title: "Séance modifiée",
+      body: `Ton coach a ajusté « ${sessionTitle} ».`,
+    }),
+    planSessionsReordered: {
+      title: "Séances réordonnées",
+      body: "Ton coach a changé l'ordre de tes séances de la journée.",
+    },
+    // Pas de date dans la phrase : le rang d'une semaine se lit sans format de date.
+    planRescheduled: ({ planTitle, weeks, fromWeekNumber }) => {
+      const shift = weeks === 1 ? "d'une semaine" : `de ${weeks} semaines`;
+      return {
+        title: "Cycle décalé",
+        body:
+          fromWeekNumber === 1
+            ? `Ton coach a reporté « ${planTitle} » ${shift}.`
+            : `Ton coach a décalé « ${planTitle} » ${shift} à partir de la semaine ${fromWeekNumber}.`,
+      };
+    },
+    planSessionAdded: (sessionTitle) => ({
+      title: "Séance ajoutée",
+      body: `Ton coach a ajouté « ${sessionTitle} » à ton cycle.`,
+    }),
+    planSessionRemoved: (sessionTitle) => ({
+      title: "Séance retirée",
+      body: `Ton coach a retiré « ${sessionTitle} » de ton cycle.`,
+    }),
+    feedbackReceived: ({ athleteName, sessionTitle }) => ({
+      title: "Nouveau débrief",
+      body: `${athleteName ?? "Un de tes athlètes"} a débriefé « ${sessionTitle} ».`,
+    }),
+    feedbackCompleted: ({ athleteName, sessionTitle }) => ({
+      title: "Débrief complété",
+      body: `${athleteName ?? "Un de tes athlètes"} a complété son débrief de « ${sessionTitle} ».`,
+    }),
+    // Le nom de l'expéditeur en titre : c'est l'information utile. Le corps reste générique, le
+    // contenu d'un message ne s'affiche pas sur un écran verrouillé.
+    messageReceived: (senderName) => ({
+      title: senderName ?? "Nouveau message",
+      body: "Tu as reçu un nouveau message.",
+    }),
+    invoiceIssued: { title: "Nouvelle facture", body: "Ton coach t'a émis une facture." },
+    invitationReceived: (inviterName) => ({
+      title: "Invitation",
+      body: `${inviterName ?? "Un coach"} t'invite à rejoindre son espace.`,
+    }),
+    organizationInvitationReceived: (organizationName) => ({
+      title: "Invitation",
+      body: `${organizationName ?? "Une entreprise"} t'invite à rejoindre son équipe.`,
+    }),
+    organizationCoachJoined: ({ coachName, organizationName }) => ({
+      title: "Nouveau coach",
+      body: `${coachName ?? "Un coach"} te suit désormais, via ${organizationName ?? "ton entreprise"}.`,
+    }),
+    relationEndedByCoach: (coachName) => ({
+      title: "Suivi terminé",
+      body: `${coachName ?? "Ton coach"} a mis fin à ton suivi.`,
+    }),
+    relationEndedByAthlete: (athleteName) => ({
+      title: "Suivi terminé",
+      body: `${athleteName ?? "Un athlète"} a quitté ton espace.`,
+    }),
+    invitationAccepted: (athleteName) => ({
+      title: "Invitation acceptée",
+      body: `${athleteName ?? "Un athlète"} a rejoint ton espace.`,
+    }),
+    invitationDeclined: (athleteName) => ({
+      title: "Invitation refusée",
+      body: `${athleteName ?? "Un athlète"} a refusé ton invitation.`,
+    }),
+    reminder: {
+      title: "Rappel",
+      reason: {
+        [ReminderReason.PLAN_ENDING]: "Un cycle se termine — proposer le renouvellement.",
+        [ReminderReason.INVOICE_OVERDUE]: "Une facture est en retard — relancer.",
+      },
+    },
   },
 } satisfies MailStrings;

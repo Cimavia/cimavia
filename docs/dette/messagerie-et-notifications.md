@@ -169,9 +169,10 @@ liste des domaines vivent dans l'index.
 > conséquences assumées : **(1)** le rendu vit dans les apps (`NOTIFICATION_LABEL_KEY` + i18next),
 > donc une notification écrite en juillet s'affichera en anglais le jour où `en.json` arrivera —
 > c'était la raison d'être du choix ; **(2)** les paramètres sont des **instantanés**, renommer un
-> cycle ne réécrit pas l'historique. Le libellé du **push**, lui, reste rendu côté serveur et en
-> français en dur — il n'y a pas de client pour le traduire au moment de la livraison. Son i18n
-> suivra le catalogue serveur de [#63](https://github.com/Cimavia/cimavia/issues/63).
+> cycle ne réécrit pas l'historique. Le libellé du **push**, lui, est rendu côté serveur — il n'y a
+> pas de client pour le traduire au moment de la livraison. Depuis
+> [#937](https://github.com/Cimavia/cimavia/issues/937), il l'est par le catalogue serveur de
+> [#63](https://github.com/Cimavia/cimavia/issues/63), dans la langue du destinataire.
 
 > **Tranché en #694** (filtrer le centre par catégorie) : le filtre se fait **dans l'API, avant
 > la borne** — la liste est bornée à 50 après fusion de ses deux sources, et un filtre client sur

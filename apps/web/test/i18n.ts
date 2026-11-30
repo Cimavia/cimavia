@@ -24,11 +24,20 @@ import { createInstance, type i18n } from "i18next";
  * test qui l'a créée, et la langue réglée par l'un décrirait l'écran d'un autre. L'instance passe
  * donc par `I18nextProvider` (cf. `test/render.tsx`), qui la porte par le contexte React et meurt
  * avec le rendu.
+ *
+ * La LANGUE de l'instance, elle, est une vraie langue — le français par défaut, celle du produit —
+ * et non `cimode` : dates, nombres et saisies décimales passent `i18n.language` à `Intl`, qui
+ * résout `cimode` selon la machine (en-US en CI, fr-FR sous `LANG=fr_FR`). Les libellés restent
+ * des clés : aucune ressource `fr` n'est chargée, la clé retombe sur `cimode` et se rend elle-même.
+ * Les commentaires des tests disent encore « `cimode` » pour ce rendu par la clé.
+ *
+ * `language` en règle une autre pour un écran dont la DÉCISION dépend de la langue — une saisie
+ * « 1,500 » refusée en anglais (#89).
  */
-export function createTestI18n(): i18n {
+export function createTestI18n(language = "fr"): i18n {
   const instance = createInstance();
   instance.init({
-    lng: "cimode",
+    lng: language,
     fallbackLng: "cimode",
     resources: { cimode: { translation: {} } },
     interpolation: { escapeValue: false },

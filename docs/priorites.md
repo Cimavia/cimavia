@@ -117,9 +117,9 @@ Repriorisation du 2026-11-04 (skill `prioriser`), état des issues au **2026-11-
 | #565 | Copier le texte d'un message sur téléphone | 🟡 | |
 | #2 | Feedback in-app | 🟡 | |
 | #3 | Rôle admin et back-office | 🟡 | |
-| #87 | Anglais : catalogues `en.json` | ⚪ | |
-| #88 | Anglais : détection de langue et préférence utilisateur | ⚪ | |
-| #89 | Anglais : formats localisés (dates, montants) | ⚪ | |
+| #87 | Anglais : catalogues `en.json` | ⚪ | ✅ |
+| #88 | Anglais : détection de langue et préférence utilisateur | ⚪ | ✅ |
+| #89 | Anglais : formats localisés (dates, montants) | ⚪ | ✅ |
 | #118 | Photo de profil : backend | ⚪ | |
 | #119 | Photo de profil : web et mobile | ⚪ | |
 | #725 | Enregistrer le temps et le score d'un bloc | ⚪ | |

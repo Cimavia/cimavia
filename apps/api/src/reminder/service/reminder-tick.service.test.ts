@@ -84,7 +84,13 @@ describe("ReminderTickService — push à l'échéance", () => {
     expect(notifyReminderDue).toHaveBeenCalledWith({
       coachId: "c1",
       reminderId: "r2",
-      label: "Un cycle se termine — proposer le renouvellement.",
+      label: { reason: ReminderReason.PLAN_ENDING },
+    });
+    // La note l'emporte, et part telle qu'écrite.
+    expect(notifyReminderDue).toHaveBeenCalledWith({
+      coachId: "c1",
+      reminderId: "r1",
+      label: { note: "Relancer" },
     });
     expect(rows.map((r) => r.pushedAt)).toEqual([NOW, NOW]);
   });

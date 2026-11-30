@@ -1,13 +1,16 @@
 import { inspect } from "node:util";
+import { resolveLocale } from "@cmv/shared";
 import {
   assertOneDevice,
   buildApk,
+  deviceLanguages,
   installApk,
   pinTimeZone,
   relayAdbServer,
   reverseApiPort,
   uninstallApk,
 } from "./device";
+import { DEVICE_LOCALE_ENV } from "./env";
 
 /**
  * Avant les parcours : l'appareil et son fuseau, puis la build, puis son installation. L'API de
@@ -49,6 +52,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const relay = await relayAdbServer();
     if (relay != null) undo.push(relay.close);
     await assertOneDevice();
+    // Avant connexion, l'app parle la langue de l'appareil, que la suite ne touche pas (#88) : les
+    // specs y prennent les libellés de ces écrans. Posée ici, elle atteint les workers, lancés après.
+    process.env[DEVICE_LOCALE_ENV] = resolveLocale(null, await deviceLanguages());
     undo.push(await pinTimeZone());
     if (process.env.CMV_E2E_SKIP_BUILD !== "1") await buildApk();
     // Inscrit AVANT l'installation : une installation interrompue se retire aussi.

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CapabilitySection } from "@/feature/account/component/CapabilitySection";
+import { LanguageSection } from "@/feature/account/component/LanguageSection";
 import { LegalLinks } from "@/feature/legal";
 import { NotificationEmailSection } from "@/feature/notification";
 import { AppShell } from "@/feature/shell";
@@ -10,7 +11,7 @@ import { appVersionLabel } from "@/shared/lib/app-version";
 import { authClient } from "@/shared/lib/auth";
 
 /**
- * Le compte : identité, capacités, notifications, informations légales, suppression.
+ * Le compte : identité, capacités, notifications, langue, informations légales, suppression.
  *
  * Hors des espaces de navigation, comme l'onglet Profil du mobile : ce n'est ni du coach ni de
  * l'athlète, c'est le compte. D'où son entrée dans le pied de la barre latérale, visible quel que
@@ -36,6 +37,9 @@ export function AccountScreen() {
             <NotificationEmailSection />
           </>
         )}
+
+        {/* Hors de la condition : une Entreprise lit l'app et reçoit des e-mails, elle aussi (#88). */}
+        <LanguageSection />
 
         {/* Depuis l'app, et pas seulement avant l'inscription : les stores l'exigent (App Store,
             règle 5.1.1), et c'est ici qu'on revient chercher ses droits une fois inscrit (#778). */}

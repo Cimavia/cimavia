@@ -16,6 +16,7 @@ import {
 } from "../support/actors";
 import { app, baseURL, sentMails } from "../support/app";
 import { mondayOfCurrentWeek } from "../support/fixtures";
+import { verifyAndSignIn } from "../support/verification";
 
 /**
  * Mot de passe oublié, de bout en bout : la demande, l'e-mail dans la langue du compte, le lien,
@@ -621,6 +622,48 @@ describe("Capacités modifiables après coup (#13)", () => {
     expect(res.status).toBe(200);
     const session = await agent.get("/api/auth/get-session");
     expect(session.body.user).toMatchObject({ name: "Léa", locale: Locale.EN });
+  });
+});
+
+/**
+ * La langue du compte (#88) : posée à l'inscription, changée dans le compte, et bornée aux langues
+ * que l'app parle. C'est elle qui choisit l'interface une fois connecté, les e-mails et les push.
+ */
+describe("Langue du compte (#88)", () => {
+  async function localeOfSession(agent: Agent): Promise<unknown> {
+    return (await agent.get("/api/auth/get-session")).body.user.locale;
+  }
+
+  it("garde la langue envoyée à l'inscription", async () => {
+    const agent = request.agent(baseURL);
+    const email = "locale-signup@cmv.test";
+    const res = await agent
+      .post("/api/auth/sign-up/email")
+      .send({ name: email, email, password: PASSWORD, isAthlete: true, locale: Locale.EN });
+    expect([200, 201]).toContain(res.status);
+    await verifyAndSignIn(agent, sentMails, email, PASSWORD);
+    expect(await localeOfSession(agent)).toBe(Locale.EN);
+  });
+
+  it("refuse à l'inscription une langue que l'app ne parle pas, sans créer le compte (400)", async () => {
+    const email = "locale-signup-de@cmv.test";
+    const res = await request(baseURL)
+      .post("/api/auth/sign-up/email")
+      .send({ name: email, email, password: PASSWORD, isAthlete: true, locale: "de" });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+    const prisma = app.get(PrismaService);
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
+  });
+
+  it("refuse par /update-user une langue que l'app ne parle pas, langue intacte (400)", async () => {
+    const agent = await signUp("locale-update@cmv.test", Role.ATHLETE);
+    for (const locale of ["de", "en-GB", null]) {
+      const res = await agent.post("/api/auth/update-user").send({ locale });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("VALIDATION_ERROR");
+    }
+    expect(await localeOfSession(agent)).toBe(Locale.FR);
   });
 });
 

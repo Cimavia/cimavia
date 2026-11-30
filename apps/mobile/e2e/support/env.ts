@@ -41,6 +41,12 @@ export const DATABASE_URL = worktreeDatabaseUrl(
 export const APP_ID = "fr.cimavia.app.e2e";
 export const APP_ORIGIN = "cimavia-e2e://";
 
+/**
+ * La variable où le global setup pose la langue de l'appareil (#88), pour les workers : c'est elle
+ * qui choisit le catalogue des écrans d'avant connexion (`beforeLoginLabel`).
+ */
+export const DEVICE_LOCALE_ENV = "CMV_E2E_DEVICE_LOCALE";
+
 /** Le fuseau des parcours, celui du seed (`todayInParis`) : l'appareil doit être réglé dessus. */
 export const TIME_ZONE = "Europe/Paris";
 

@@ -15,4 +15,7 @@ appId: ${APP_ID}
 - tapOn: ${PASSWORD_LABEL}
 - inputText: ${PASSWORD}
 - hideKeyboard
-- tapOn: ${LOGIN_SUBMIT}
+# Le bouton, pas le titre : en anglais, l'un et l'autre disent « Log in » (#88).
+- tapOn:
+    text: ${LOGIN_SUBMIT}
+    below: ${PASSWORD_LABEL}

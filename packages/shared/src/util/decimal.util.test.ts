@@ -14,11 +14,12 @@ describe("parseDecimal", () => {
     ["-2,5", -2.5],
     ["0", 0],
   ])("interprète %s", (input, expected) => {
-    expect(parseDecimal(input)).toBe(expected);
+    expect(parseDecimal(input, "fr")).toBe(expected);
   });
 
   it("lit le point comme un séparateur décimal, jamais comme un séparateur de milliers", () => {
-    expect(parseDecimal("1.500")).toBe(1.5);
+    expect(parseDecimal("1.500", "fr")).toBe(1.5);
+    expect(parseDecimal("1.500", "en")).toBe(1.5);
   });
 
   it.each([
@@ -33,12 +34,35 @@ describe("parseDecimal", () => {
     ["-", "un signe seul"],
     [",", "un séparateur seul"],
   ])("refuse %s — %s", (input) => {
-    expect(parseDecimal(input)).toBeNull();
+    expect(parseDecimal(input, "fr")).toBeNull();
   });
 
   it("refuse une saisie absente", () => {
-    expect(parseDecimal(null)).toBeNull();
-    expect(parseDecimal(undefined)).toBeNull();
+    expect(parseDecimal(null, "fr")).toBeNull();
+    expect(parseDecimal(undefined, "fr")).toBeNull();
+  });
+
+  // Un anglophone qui tape « 1,500 » veut 1 500 : la lire 1,5 changerait la consigne en silence.
+  it.each(["1,500", "12,500", "-1,500", "0,125"])(
+    "refuse %s en anglais, où la virgule groupe les milliers (#89)",
+    (input) => {
+      expect(parseDecimal(input, "en")).toBeNull();
+    },
+  );
+
+  it("garde la virgule décimale en français, même devant trois chiffres", () => {
+    expect(parseDecimal("1,500", "fr")).toBe(1.5);
+    expect(parseDecimal("0,125", "fr")).toBe(0.125);
+  });
+
+  // Une virgule qui ne précède pas trois chiffres ne groupe aucun millier : rien d'ambigu.
+  it.each([
+    ["12,5", 12.5],
+    ["1,25", 1.25],
+    ["1234,567", 1234.567],
+    [",500", 0.5],
+  ])("lit %s en anglais comme un décimal", (input, expected) => {
+    expect(parseDecimal(input, "en")).toBe(expected);
   });
 });
 
@@ -50,7 +74,10 @@ describe("formatDecimal", () => {
 
   it("n'ajoute aucun séparateur de milliers, pour que l'écriture se ressaisisse telle quelle", () => {
     expect(formatDecimal(1500, "fr")).toBe("1500");
-    expect(parseDecimal(formatDecimal(1500.25, "fr"))).toBe(1500.25);
+    // En anglais, la virgule des milliers se lirait comme une décimale à la ressaisie (#89).
+    expect(formatDecimal(1500.25, "en")).toBe("1500.25");
+    expect(parseDecimal(formatDecimal(1500.25, "fr"), "fr")).toBe(1500.25);
+    expect(parseDecimal(formatDecimal(1500.25, "en"), "en")).toBe(1500.25);
   });
 
   it("rend le nombre exact, sans l'arrondir à trois décimales", () => {

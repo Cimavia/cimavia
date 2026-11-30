@@ -1,5 +1,5 @@
 import type { PersistedNotificationType } from "@cmv/shared";
-import { NotificationEntityType, NotificationType } from "@cmv/shared";
+import { NotificationEntityType, NotificationType, ReminderReason } from "@cmv/shared";
 import type { ConfigService } from "@nestjs/config";
 import { Expo, type ExpoPushTicket } from "expo-server-sdk";
 import type { ClsService } from "nestjs-cls";
@@ -25,12 +25,20 @@ type Setup = {
   userName?: string | null;
   /** Un nom par compte, quand il faut distinguer l'acteur du sujet ; sinon `userName` pour tous. */
   names?: Record<string, string>;
-  failing?: { persist?: boolean; userName?: boolean; push?: boolean; mail?: boolean };
+  failing?: {
+    persist?: boolean;
+    userName?: boolean;
+    locale?: boolean;
+    push?: boolean;
+    mail?: boolean;
+  };
   emailWanted?: boolean;
   recipient?: { email: string; locale: string } | null;
   /** L'acteur de la requête, quand il y en a un — pour la garde anti-auto-notification. */
   actorId?: string;
 };
+
+const LOCALE_FAILURE = new Error("pool saturé");
 
 function serviceWith(setup: Setup = {}) {
   const logger = { info: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -39,12 +47,14 @@ function serviceWith(setup: Setup = {}) {
     failing.persist ? Promise.reject(new Error("base injoignable")) : Promise.resolve({}),
   );
   const deleteMany = vi.fn(() => Promise.resolve({ count: 0 }));
+  const nameOf = (id: string) => {
+    if (failing.userName) return Promise.reject(new Error("lecture impossible"));
+    if (setup.names) return Promise.resolve({ name: setup.names[id] ?? null });
+    return Promise.resolve(setup.userName === null ? null : { name: setup.userName ?? "Noa" });
+  };
   const findUnique = vi.fn((args: { where: { id: string }; select: Record<string, boolean> }) => {
-    if (args.select.name) {
-      if (failing.userName) return Promise.reject(new Error("lecture impossible"));
-      if (setup.names) return Promise.resolve({ name: setup.names[args.where.id] ?? null });
-      return Promise.resolve(setup.userName === null ? null : { name: setup.userName ?? "Noa" });
-    }
+    if (args.select.name) return nameOf(args.where.id);
+    if (args.select.locale && failing.locale) return Promise.reject(LOCALE_FAILURE);
     return Promise.resolve(setup.recipient === undefined ? null : setup.recipient);
   });
   const prisma = {
@@ -78,7 +88,7 @@ function serviceWith(setup: Setup = {}) {
     { send } as unknown as NotificationMailer,
     { get: () => undefined } as unknown as ConfigService<never, true>,
   );
-  return { service, logger, create, deleteMany, send, sendPush };
+  return { service, logger, create, deleteMany, send, sendPush, findUnique };
 }
 
 const FEEDBACK = {
@@ -146,7 +156,11 @@ describe("NotificationService — push", () => {
       ],
     });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(deleteMany).toHaveBeenCalledExactlyOnceWith({ where: { id: { in: ["tok_gone"] } } });
     expect(logger.error).toHaveBeenCalledWith(
@@ -169,7 +183,11 @@ describe("NotificationService — push", () => {
       tickets: [{ status: "error", message: "refusé" }],
     });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(logger.error).toHaveBeenCalledWith(
       { userId: "coach_1", failures: [{ tokenId: "tok_1", error: null, message: "refusé" }] },
@@ -183,7 +201,11 @@ describe("NotificationService — push", () => {
       tokens: [{ id: "tok_1", token: VALID }],
     });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(logger.error).not.toHaveBeenCalled();
     expect(deleteMany).not.toHaveBeenCalled();
@@ -196,7 +218,11 @@ describe("NotificationService — push", () => {
   it("pousse un rappel dû sans écrire de notification", async () => {
     const { service, sendPush, create } = serviceWith({ tokens: [{ id: "tok_1", token: VALID }] });
 
-    await service.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" });
+    await service.notifyReminderDue({
+      coachId: "coach_1",
+      reminderId: "rem_1",
+      label: { note: "Relancer" },
+    });
 
     expect(create).not.toHaveBeenCalled();
     expect(sendPush).toHaveBeenCalledExactlyOnceWith([
@@ -513,7 +539,11 @@ describe("NotificationService — ce que chaque émetteur écrit", () => {
     {
       name: "rappel dû",
       emit: (s) =>
-        s.notifyReminderDue({ coachId: "coach_1", reminderId: "rem_1", label: "Relancer" }),
+        s.notifyReminderDue({
+          coachId: "coach_1",
+          reminderId: "rem_1",
+          label: { note: "Relancer" },
+        }),
       trace: null,
       push: {
         title: "Rappel",
@@ -535,6 +565,104 @@ describe("NotificationService — ce que chaque émetteur écrit", () => {
     if (c.trace == null) expect(create).not.toHaveBeenCalled();
     else expect(create).toHaveBeenCalledExactlyOnceWith({ data: c.trace });
     expect(sendPush).toHaveBeenCalledExactlyOnceWith([{ to: VALID, sound: "default", ...c.push }]);
+  });
+});
+
+/**
+ * Le push part dans la langue de son DESTINATAIRE (#937), lue au moment de l'envoi : un coach
+ * anglophone le reçoit en anglais quand son athlète francophone débriefe. Le reste du fichier tourne
+ * sur un compte sans langue lisible, donc en français.
+ */
+describe("NotificationService — la langue du destinataire (#937)", () => {
+  const recipientIn = (locale: string) => ({ email: "destinataire@exemple.fr", locale });
+  const REMINDER = { coachId: "coach_1", reminderId: "rem_1" };
+
+  it("compose le push dans la langue du destinataire, lue sur son compte", async () => {
+    const { service, sendPush, findUnique } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn("en"),
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: "coach_1" }, select: { locale: true } });
+    expect(sendPush).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ title: "New debrief", body: 'Noa debriefed "Bloc force".' }),
+    ]);
+  });
+
+  // La formule qui remplace un nom introuvable est de la langue, comme le reste de la phrase.
+  it("traduit aussi la formule qui remplace un nom introuvable", async () => {
+    const { service, sendPush } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      userName: null,
+      recipient: recipientIn("en"),
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(sendPush).toHaveBeenCalledWith([
+      expect.objectContaining({ body: 'One of your athletes debriefed "Bloc force".' }),
+    ]);
+  });
+
+  it.each([
+    ["en", "Reminder", "The cycle is ending — offer a renewal."],
+    ["fr", "Rappel", "Un cycle se termine — proposer le renouvellement."],
+  ])("traduit le motif d'un rappel (%s)", async (locale, title, body) => {
+    const { service, sendPush } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn(locale),
+    });
+
+    await service.notifyReminderDue({ ...REMINDER, label: { reason: ReminderReason.PLAN_ENDING } });
+
+    expect(sendPush).toHaveBeenCalledWith([expect.objectContaining({ title, body })]);
+  });
+
+  // La note est le texte du coach, écrit dans la langue qu'il a choisie : rien à traduire.
+  it("garde la note du coach telle qu'écrite", async () => {
+    const { service, sendPush } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn("en"),
+    });
+
+    await service.notifyReminderDue({ ...REMINDER, label: { note: "Relancer Léa" } });
+
+    expect(sendPush).toHaveBeenCalledWith([
+      expect.objectContaining({ title: "Reminder", body: "Relancer Léa" }),
+    ]);
+  });
+
+  // Une lecture en échec ne coûte pas la notification : le français suffit à la porter.
+  it("envoie en français, et le journalise, quand la langue ne se lit pas", async () => {
+    const { service, sendPush, logger } = serviceWith({
+      tokens: [{ id: "tok_1", token: VALID }],
+      recipient: recipientIn("en"),
+      failing: { locale: true },
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(sendPush).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ title: "Nouveau débrief" }),
+    ]);
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: LOCALE_FAILURE, userId: "coach_1" },
+      "Lecture de la langue du destinataire impossible",
+    );
+  });
+
+  // Le cas courant — un compte sans appareil — ne coûte pas la lecture de sa langue.
+  it("ne lit pas la langue d'un compte sans appareil", async () => {
+    const { service, findUnique } = serviceWith({ tokens: [], recipient: recipientIn("en") });
+
+    await service.notifyReminderDue({ ...REMINDER, label: { note: "Relancer" } });
+
+    expect(findUnique).not.toHaveBeenCalled();
   });
 });
 

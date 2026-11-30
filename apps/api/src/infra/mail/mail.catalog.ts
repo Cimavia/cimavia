@@ -1,10 +1,10 @@
-import type { EmailableNotificationType, InvitationRole } from "@cmv/shared";
-import { Locale } from "@cmv/shared";
+import type { EmailableNotificationType, InvitationRole, ReminderReason } from "@cmv/shared";
+import { isLocale, Locale } from "@cmv/shared";
 import { en } from "./locale/en";
 import { fr } from "./locale/fr";
 
 /**
- * Catalogue d'e-mails serveur : les textes des messages transactionnels, par langue.
+ * Catalogue serveur : les textes des messages transactionnels et des push (#937), par langue.
  *
  * **Pourquoi pas i18next** — l'API n'est pas une UI. Elle rend une poignée de gabarits, jamais
  * dans un contexte de requête utilisateur (Better Auth appelle `sendResetPassword` sans que
@@ -12,8 +12,8 @@ import { fr } from "./locale/fr";
  * plus : une clé oubliée en anglais casse le `satisfies` à la compilation, là où i18next l'aurait
  * laissée passer jusqu'au premier envoi.
  *
- * **L'anglais est écrit dès maintenant**, dormant tant qu'aucun compte ne porte `locale: "en"`.
- * Le coût est de quelques lignes ; l'écrire après coup coûterait de rouvrir chaque gabarit.
+ * **Chaque texte part dans la langue de son destinataire**, `User.locale`, que l'inscription
+ * prend à l'appareil et que l'écran de compte règle (#88).
  *
  * **Aucune couleur dans le rendu**, et ce n'est pas un oubli : la règle dure n°3 interdit tout
  * `#xxxxxx` hors `@cmv/tokens`, un client mail ne lit aucune classe Tailwind, et la palette est
@@ -179,6 +179,54 @@ export type MailStrings = {
     EmailableNotificationType,
     (params: NotificationMailParams) => { subject: string; heading: string; body: string }
   >;
+  push: PushStrings;
+};
+
+/** Ce qu'affiche un push : son titre et son corps. */
+export type PushText = { title: string; body: string };
+
+/** Le nom de l'athlète qui débriefe, et la séance débriefée. */
+type FeedbackPushParams = { athleteName: string | null; sessionTitle: string };
+
+/**
+ * Les textes du push (#937), dans la langue de son DESTINATAIRE. Ils vivent ici plutôt que dans
+ * `NotificationService` pour la raison qui a fait ce catalogue (#63) : aucun client ne traduit au
+ * moment de la livraison, le texte part rendu. Une entrée par ÉVÉNEMENT et non par type : le dépôt
+ * et le complément d'un débrief partagent un type, le décalage d'un cycle a ses propres paramètres.
+ *
+ * Un nom nullable a sa formule de repli ICI, pas chez l'appelant : « Un de tes athlètes » est de la
+ * langue, comme le reste de la phrase.
+ */
+export type PushStrings = {
+  planPublished: (planTitle: string) => PushText;
+  planUpdated: (sessionTitle: string) => PushText;
+  planSessionsReordered: PushText;
+  planRescheduled: (params: {
+    planTitle: string;
+    weeks: number;
+    fromWeekNumber: number;
+  }) => PushText;
+  planSessionAdded: (sessionTitle: string) => PushText;
+  planSessionRemoved: (sessionTitle: string) => PushText;
+  feedbackReceived: (params: FeedbackPushParams) => PushText;
+  feedbackCompleted: (params: FeedbackPushParams) => PushText;
+  messageReceived: (senderName: string | null) => PushText;
+  invoiceIssued: PushText;
+  invitationReceived: (inviterName: string | null) => PushText;
+  organizationInvitationReceived: (organizationName: string | null) => PushText;
+  organizationCoachJoined: (params: {
+    coachName: string | null;
+    organizationName: string | null;
+  }) => PushText;
+  relationEndedByCoach: (coachName: string | null) => PushText;
+  relationEndedByAthlete: (athleteName: string | null) => PushText;
+  invitationAccepted: (athleteName: string | null) => PushText;
+  invitationDeclined: (athleteName: string | null) => PushText;
+  /**
+   * Un rappel dû : titre générique, et en corps la note du coach ou, sans note, son motif. Un
+   * `Record` : un motif ajouté ne compile plus tant que ses deux textes manquent.
+   */
+  reminder: { title: string; reason: Record<ReminderReason, string> };
 };
 
 export type ResetPasswordParams = {
@@ -237,11 +285,6 @@ const STRINGS: Record<Locale, MailStrings> = {
   [Locale.EN]: en,
 };
 
-// `Object.hasOwn` et non `in` : `in` remonte le prototype, et `"toString"` passerait pour une langue.
-function isLocale(value: string): value is Locale {
-  return Object.hasOwn(STRINGS, value);
-}
-
 /**
  * Les textes de la langue demandée, français par défaut.
  *
@@ -252,6 +295,11 @@ function isLocale(value: string): value is Locale {
  */
 export function mailStringsFor(locale: string | null | undefined): MailStrings {
   return locale != null && isLocale(locale) ? STRINGS[locale] : STRINGS[Locale.FR];
+}
+
+/** Les textes du push dans la langue demandée, avec le même repli que les e-mails. */
+export function pushStringsFor(locale: string | null | undefined): PushStrings {
+  return mailStringsFor(locale).push;
 }
 
 export function mailCatalog(locale: string | null | undefined): MailCatalog {

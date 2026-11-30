@@ -23,6 +23,11 @@ vi.mock("@/feature/account/api", async (importOriginal) => {
   return { ...original, capabilityApi: { ...original.capabilityApi, update: vi.fn() } };
 });
 
+// Éprouvée à part (`LanguageSection.test.tsx`) : ici, seule sa place dans le profil compte.
+vi.mock("@/feature/account/component/LanguageSection", () => ({
+  LanguageSection: () => <span>language-section</span>,
+}));
+
 vi.mock("@/feature/notification", () => ({
   NotificationEmailSection: () => null,
   revokeCurrentPushToken: vi.fn(async () => {
@@ -93,6 +98,12 @@ describe("ProfileScreen", () => {
     expect(screen.getByText("legal.privacy")).toBeTruthy();
     expect(screen.getByText("legal.legalNotice")).toBeTruthy();
     expect(screen.getByText("legal.terms")).toBeTruthy();
+  });
+
+  it("règle la langue du compte sur place (#88)", () => {
+    renderRn(<ProfileScreen />);
+
+    expect(screen.getByText("language-section")).toBeTruthy();
   });
 
   /**
