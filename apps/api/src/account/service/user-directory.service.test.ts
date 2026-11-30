@@ -47,3 +47,36 @@ describe("UserDirectoryService.identitiesByIds (#118)", () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 });
+
+describe("UserDirectoryService.contactsByIds (#119)", () => {
+  // L'entreprise voit l'adresse de ses membres (#601) — et désormais leur pastille.
+  it("joint l'adresse à la pastille de chaque membre", async () => {
+    const { directory, findMany } = directoryWith([
+      {
+        id: "u1",
+        name: "Léa",
+        email: "lea@cmv.test",
+        avatarPath: "user/u1/avatar/k.jpg",
+        avatarColor: "rose",
+      },
+    ]);
+
+    const contacts = await directory.contactsByIds(["u1", "u1"]);
+
+    expect(contacts.get("u1")).toEqual({
+      name: "Léa",
+      email: "lea@cmv.test",
+      avatar: { imageUrl: "https://s3.test/user/u1/avatar/k.jpg", color: "rose" },
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["u1"] } } }),
+    );
+  });
+
+  it("ne lit rien sans id", async () => {
+    const { directory, findMany } = directoryWith([]);
+
+    await expect(directory.contactsByIds([])).resolves.toEqual(new Map());
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});

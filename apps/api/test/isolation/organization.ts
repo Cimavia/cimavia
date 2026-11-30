@@ -195,8 +195,15 @@ describe("Le Coach répond à l'invitation d'une entreprise (#601)", () => {
       (await target.get("/organization-invitations/for-me")).body[0],
       "invitation reçue",
     );
-    expect(Object.keys(entry).sort()).toEqual(["createdAt", "expiresAt", "id", "organizationName"]);
+    expect(Object.keys(entry).sort()).toEqual([
+      "createdAt",
+      "expiresAt",
+      "id",
+      "organizationAvatar",
+      "organizationName",
+    ]);
     expect(entry.organizationName).toBe("org-answer-f@cmv.test");
+    expect(entry.organizationAvatar).toEqual(NO_PHOTO);
     expect((await other.get("/organization-invitations/for-me")).body).toEqual([]);
   });
 
@@ -211,6 +218,7 @@ describe("Le Coach répond à l'invitation d'une entreprise (#601)", () => {
     expect(members).toContainEqual({
       coachId,
       name: "org-joiner@cmv.test",
+      avatar: NO_PHOTO,
       email: "org-joiner@cmv.test",
       joinedAt: expect.any(String),
     });
@@ -471,11 +479,12 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
     expect(members).toContainEqual({
       athleteId,
       name: "org-ath-ti@cmv.test",
+      avatar: NO_PHOTO,
       email: "org-ath-ti@cmv.test",
       joinedAt: expect.any(String),
       coaches: [
-        { coachId: c.id, name: "org-ath-c@cmv.test" },
-        { coachId: m.id, name: "org-ath-m@cmv.test" },
+        { coachId: c.id, name: "org-ath-c@cmv.test", avatar: NO_PHOTO },
+        { coachId: m.id, name: "org-ath-m@cmv.test", avatar: NO_PHOTO },
       ],
     });
     const row = (await company.get(ATHLETE_INVITATIONS)).body.find(
@@ -673,7 +682,9 @@ describe("Le Coach qui rejoint une entreprise suit chacun de ses athlètes (#602
     const member = (await company.get("/organization/athletes")).body.find(
       (row: { athleteId: string }) => row.athleteId === ti.id,
     );
-    expect(member.coaches).toEqual([{ coachId: n.id, name: "org-join-n@cmv.test" }]);
+    expect(member.coaches).toEqual([
+      { coachId: n.id, name: "org-join-n@cmv.test", avatar: NO_PHOTO },
+    ]);
   });
 
   // Le lien direct précède l'entreprise : gardé sans provenance, et son athlète n'apprend rien.

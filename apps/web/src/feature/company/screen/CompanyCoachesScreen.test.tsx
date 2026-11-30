@@ -44,6 +44,7 @@ const deleteInvitation = vi.mocked(organizationApi.deleteInvitation);
 const CLAIRE: OrganizationCoachDto = {
   coachId: "u_claire",
   name: "Claire Dumas",
+  avatar: { imageUrl: "https://s3.test/claire.jpg", color: "rose" },
   email: "claire.dumas@mail.fr",
   joinedAt: "2026-03-12T09:00:00.000Z",
 };
@@ -102,6 +103,8 @@ describe("CompanyCoachesScreen — ce que la page montre", () => {
 
     expect(await screen.findByText("Claire Dumas")).toBeInTheDocument();
     expect(screen.getByText("claire.dumas@mail.fr")).toBeInTheDocument();
+    // Sa pastille porte sa photo de profil (#119), pas seulement ses initiales.
+    expect(document.querySelector('img[src="https://s3.test/claire.jpg"]')).not.toBeNull();
     expect(screen.getByText("company.invitations.emptyPending")).toBeInTheDocument();
     expect(screen.queryByText("julie.roche@mail.fr")).toBeNull();
   });

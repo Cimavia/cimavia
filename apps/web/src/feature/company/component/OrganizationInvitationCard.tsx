@@ -27,7 +27,7 @@ export function OrganizationInvitationCard({
   return (
     <CmvCard>
       <div className="flex flex-wrap items-center gap-cmv-md">
-        <CmvAvatar name={name} />
+        <CmvAvatar name={name} avatar={invitation.organizationAvatar} />
         <div className="flex flex-1 flex-col gap-cmv-xs">
           <h2 className="text-cmv-subtitle text-cmv-text-hi">
             {t("coach.organizationInvitation.title", { name })}

@@ -390,6 +390,7 @@ describe("CoachDashboardScreen — l'accueil", () => {
 const ORGANIZATION_INVITATION: PendingOrganizationInvitationDto = {
   id: "oinv-1",
   organizationName: "Fontainebleau Escalade",
+  organizationAvatar: { imageUrl: null, color: "olive" },
   expiresAt: "2026-10-16T09:00:00.000Z",
   createdAt: "2026-10-09T09:00:00.000Z",
 };

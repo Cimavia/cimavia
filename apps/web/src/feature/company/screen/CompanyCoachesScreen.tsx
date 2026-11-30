@@ -45,7 +45,7 @@ function CoachesTable({ members: coaches }: Readonly<{ members: OrganizationCoac
       {coaches.map((coach) => (
         <div key={coach.coachId} className={cn(GRID, COMPANY_ROW)}>
           <span className="flex items-center gap-cmv-sm">
-            <CmvAvatar name={coach.name} />
+            <CmvAvatar name={coach.name} avatar={coach.avatar} />
             <span className="text-cmv-text-hi">{coach.name}</span>
           </span>
           <span className="text-cmv-text-mid">{coach.email}</span>

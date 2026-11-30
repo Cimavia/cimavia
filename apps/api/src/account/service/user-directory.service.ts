@@ -2,10 +2,13 @@ import type { AvatarDto } from "@cmv/shared";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { StorageService } from "../../infra/storage/storage.service";
-import { AVATAR_SELECT, toAvatarDto } from "../avatar.mapper";
+import { AVATAR_SELECT, type AvatarSource, toAvatarDto } from "../avatar.mapper";
 
 /** Ce qu'il faut pour nommer quelqu'un ET dessiner sa pastille (#118). */
 export type Identity = { name: string; avatar: AvatarDto };
+
+/** Une identité et son adresse — ce que l'entreprise voit de ses membres (#601). */
+export type Contact = Identity & { email: string };
 
 /**
  * Résolution des noms d'utilisateurs (affichage).
@@ -84,19 +87,23 @@ export class UserDirectoryService {
   }
 
   /**
-   * Nom et adresse des comptes demandés — la page Coachs d'une entreprise (#601). Les ids viennent
-   * de ses lignes `OrganizationCoach`, déjà scopées : elle ne lit que ses membres, dont elle a
-   * elle-même saisi l'adresse pour les inviter.
+   * Nom, pastille et adresse des comptes demandés — les pages Coachs et Athlètes d'une entreprise
+   * (#601, #602). Les ids viennent de ses lignes `OrganizationCoach` et `OrganizationAthlete`, déjà
+   * scopées : elle ne lit que ses membres, dont elle a elle-même saisi l'adresse pour les inviter.
    */
-  async contactsByIds(ids: string[]): Promise<Map<string, { name: string; email: string }>> {
+  async contactsByIds(ids: string[]): Promise<Map<string, Contact>> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return new Map();
 
     const users = await this.prisma.user.findMany({
       where: { id: { in: unique } },
-      select: { id: true, name: true, email: true },
+      select: { ...AVATAR_SELECT, name: true, email: true },
     });
-    return new Map(users.map((user) => [user.id, { name: user.name, email: user.email }]));
+    return this.withAvatars(users, (user, avatar) => ({
+      name: user.name,
+      email: user.email,
+      avatar,
+    }));
   }
 
   /**
@@ -115,15 +122,7 @@ export class UserDirectoryService {
       where: { id: { in: unique } },
       select: { ...AVATAR_SELECT, name: true },
     });
-    const sign = (key: string) => this.storage.createCacheableDownloadUrl(key);
-    return new Map(
-      await Promise.all(
-        users.map(
-          async (user) =>
-            [user.id, { name: user.name, avatar: await toAvatarDto(user, sign) }] as const,
-        ),
-      ),
-    );
+    return this.withAvatars(users, (user, avatar) => ({ name: user.name, avatar }));
   }
 
   async namesByIds(ids: string[]): Promise<Map<string, string>> {
@@ -135,5 +134,18 @@ export class UserDirectoryService {
       select: { id: true, name: true },
     });
     return new Map(users.map((user) => [user.id, user.name]));
+  }
+
+  /** Chaque compte rangé sous son id, sa pastille dessinée (photo signée ou initiales). */
+  private async withAvatars<User extends AvatarSource, Entry>(
+    users: User[],
+    entry: (user: User, avatar: AvatarDto) => Entry,
+  ): Promise<Map<string, Entry>> {
+    const sign = (key: string) => this.storage.createCacheableDownloadUrl(key);
+    return new Map(
+      await Promise.all(
+        users.map(async (user) => [user.id, entry(user, await toAvatarDto(user, sign))] as const),
+      ),
+    );
   }
 }

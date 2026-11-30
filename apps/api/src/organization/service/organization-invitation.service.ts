@@ -40,8 +40,10 @@ export class OrganizationInvitationService {
       ...invitation,
       organizationId: issuingOrganization(invitation),
     }));
-    const names = await this.users.namesByIds(owned.map((invitation) => invitation.organizationId));
-    return owned.map((invitation) => toPendingOrganizationInvitationDto(invitation, names));
+    const identities = await this.users.identitiesByIds(
+      owned.map((invitation) => invitation.organizationId),
+    );
+    return owned.map((invitation) => toPendingOrganizationInvitationDto(invitation, identities));
   }
 
   private async findActionable(coach: { email: string }, id: string) {
