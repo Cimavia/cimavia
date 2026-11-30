@@ -761,6 +761,31 @@
     "self": "{{name}} (me)"
   },
   "account": {
+    "avatar": {
+      "title": "Profile picture",
+      "description": "What your coaches and athletes see next to your name: your photo, or your initials in the colour of your choice.",
+      "choose": "Choose a photo",
+      "change": "Change photo",
+      "sending": "Sending…",
+      "useInitials": "Use my initials",
+      "colors": "Initials colour",
+      "color": {
+        "sage": "Sage",
+        "sand": "Sand",
+        "lavender": "Lavender",
+        "slate": "Slate",
+        "rust": "Rust",
+        "rose": "Rose",
+        "olive": "Olive",
+        "teal": "Teal"
+      },
+      "error": {
+        "permission": "Allow access to your photos in your phone settings to choose one.",
+        "unreadable": "This photo can't be read. Choose another one.",
+        "generic": "Your change couldn't be saved. Check your connection, then try again.",
+        "load": "Your picture couldn't be loaded. You can still upload a photo."
+      }
+    },
     "capabilities": {
       "title": "What I do on cimavia",
       "description": "Add or remove a role at any time. You can have both.",

@@ -49,6 +49,7 @@ const revokeInvitation = vi.mocked(organizationApi.revokeInvitation);
 const CLAIRE: OrganizationCoachDto = {
   coachId: "u_claire",
   name: "Claire Dumas",
+  avatar: { imageUrl: null, color: "rose" },
   email: "claire.dumas@mail.fr",
   joinedAt: "2026-03-12T09:00:00.000Z",
 };
@@ -56,9 +57,10 @@ const CLAIRE: OrganizationCoachDto = {
 const THEO: OrganizationAthleteDto = {
   athleteId: "u_theo",
   name: "Théo Imbert",
+  avatar: { imageUrl: null, color: "teal" },
   email: "theo.imbert@mail.fr",
   joinedAt: "2026-10-05T09:00:00.000Z",
-  coaches: [{ coachId: CLAIRE.coachId, name: CLAIRE.name }],
+  coaches: [{ coachId: CLAIRE.coachId, name: CLAIRE.name, avatar: CLAIRE.avatar }],
 };
 
 const invitation = (overrides: Partial<InvitationDto> = {}): InvitationDto => ({
@@ -103,6 +105,9 @@ describe("CompanyAthletesScreen — ce que la page montre", () => {
     expect(screen.getByText("theo.imbert@mail.fr")).toBeInTheDocument();
     expect(screen.getByText("Claire Dumas")).toBeInTheDocument();
     expect(screen.getByTestId("subtitle")).toHaveTextContent("company.athletes.summary");
+    // Chacun sur sa couleur (#119) : l'athlète et le Coach qui le suit.
+    expect(document.querySelector(".bg-cmv-decor-teal")).toHaveTextContent("TI");
+    expect(document.querySelector(".bg-cmv-decor-rose")).toHaveTextContent("CD");
   });
 
   // Une entreprise sans Coach : la liste vide est un état, pas une donnée manquante.

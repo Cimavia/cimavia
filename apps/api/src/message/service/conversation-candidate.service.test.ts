@@ -22,6 +22,11 @@ const NAMES = new Map([
   ["ti", "Inès"],
   ["org-f", "Forme & Co"],
 ]);
+// Une pastille distincte par compte : une photo attribuée au mauvais se verrait (#119).
+const avatarOf = (id: string) => ({
+  imageUrl: `https://s3.test/${id}.jpg`,
+  color: "sage" as const,
+});
 
 type Setup = {
   actor: TenantContext;
@@ -39,16 +44,25 @@ function build(setup: Setup) {
     async (ids: string[]) =>
       new Map(ids.flatMap((id) => (NAMES.has(id) ? [[id, NAMES.get(id) as string]] : []))),
   );
+  const identitiesByIds = vi.fn(
+    async (ids: string[]) =>
+      new Map(
+        ids.flatMap((id) => {
+          const name = NAMES.get(id);
+          return name == null ? [] : [[id, { name, avatar: avatarOf(id) }] as const];
+        }),
+      ),
+  );
   const myOrganizations = vi.fn().mockResolvedValue(setup.organizations ?? []);
   const baseLinks = vi.fn().mockResolvedValue(setup.colleagueLinks ?? []);
   const service = new ConversationCandidateService(
     { coachAthlete: { findMany: scopedLinks } } as unknown as TenantPrisma,
     { coachAthlete: { findMany: baseLinks } } as unknown as PrismaService,
     { myOrganizations } as unknown as AccessService,
-    { namesByIds } as unknown as UserDirectoryService,
+    { namesByIds, identitiesByIds } as unknown as UserDirectoryService,
     { get: () => setup.actor } as unknown as ClsService,
   );
-  return { service, scopedLinks, baseLinks, namesByIds, myOrganizations };
+  return { service, scopedLinks, baseLinks, namesByIds, identitiesByIds, myOrganizations };
 }
 
 // L'entreprise F réunit C, M et Z (#593).
@@ -75,8 +89,20 @@ describe("ConversationCandidateService — côté athlète", () => {
     await expect(service.list()).resolves.toEqual({
       athletes: [],
       coaches: [
-        { userId: "c1", name: "Chloé", organizationNames: [], followedAthleteIds: null },
-        { userId: "m1", name: "Marc", organizationNames: ["Forme & Co"], followedAthleteIds: null },
+        {
+          userId: "c1",
+          name: "Chloé",
+          avatar: avatarOf("c1"),
+          organizationNames: [],
+          followedAthleteIds: null,
+        },
+        {
+          userId: "m1",
+          name: "Marc",
+          avatar: avatarOf("m1"),
+          organizationNames: ["Forme & Co"],
+          followedAthleteIds: null,
+        },
       ],
     });
     expect(scopedLinks).toHaveBeenCalledWith({
@@ -116,17 +142,24 @@ describe("ConversationCandidateService — côté Coach", () => {
 
     await expect(service.list()).resolves.toEqual({
       athletes: [
-        { userId: "ti", name: "Inès" },
-        { userId: "te", name: "Théo" },
+        { userId: "ti", name: "Inès", avatar: avatarOf("ti") },
+        { userId: "te", name: "Théo", avatar: avatarOf("te") },
       ],
       coaches: [
         {
           userId: "m1",
           name: "Marc",
+          avatar: avatarOf("m1"),
           organizationNames: ["Forme & Co"],
           followedAthleteIds: ["ti", "te"],
         },
-        { userId: "z1", name: "Zoé", organizationNames: ["Forme & Co"], followedAthleteIds: [] },
+        {
+          userId: "z1",
+          name: "Zoé",
+          avatar: avatarOf("z1"),
+          organizationNames: ["Forme & Co"],
+          followedAthleteIds: [],
+        },
       ],
     });
     // Bornée aux collègues prouvés et aux athlètes que le scope rend — jamais au-delà.
@@ -176,7 +209,7 @@ describe("ConversationCandidateService — côté Coach", () => {
 
   // La garde ne paie ni les noms ni les suivis : elle passe à chaque ouverture de fil.
   it("vérifie sans rien lire de ce que seul l'affichage demande", async () => {
-    const { service, baseLinks, namesByIds, myOrganizations } = build({
+    const { service, baseLinks, namesByIds, identitiesByIds, myOrganizations } = build({
       actor: actorOf("c1", "coach"),
       links: [{ athleteId: "te" }],
       organizations: [F],
@@ -186,6 +219,7 @@ describe("ConversationCandidateService — côté Coach", () => {
 
     expect(myOrganizations).not.toHaveBeenCalled();
     expect(namesByIds).not.toHaveBeenCalled();
+    expect(identitiesByIds).not.toHaveBeenCalled();
     expect(baseLinks).not.toHaveBeenCalled();
   });
 

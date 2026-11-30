@@ -49,7 +49,13 @@ const person = (
   userId: string,
   capability: "coach" | "athlete",
   lastReadAt: string | null = null,
-): ConversationParticipantDto => ({ userId, name: userId.toUpperCase(), capability, lastReadAt });
+): ConversationParticipantDto => ({
+  userId,
+  name: userId.toUpperCase(),
+  avatar: { imageUrl: null, color: "sage" as const },
+  capability,
+  lastReadAt,
+});
 
 const conversation = (over: Partial<ConversationDto> = {}): ConversationDto => ({
   id: "c-ti",
@@ -86,10 +92,18 @@ const message = (id: string, over: Partial<MessageDto> = {}): MessageDto =>
 
 const COACH_CANDIDATES: ConversationCandidatesDto = {
   athletes: [
-    { userId: "te", name: "TE" },
-    { userId: "ti", name: "TI" },
+    { userId: "te", name: "TE", avatar: { imageUrl: null, color: "sage" as const } },
+    { userId: "ti", name: "TI", avatar: { imageUrl: null, color: "sage" as const } },
   ],
-  coaches: [{ userId: "m", name: "M", organizationNames: ["F"], followedAthleteIds: ["ti"] }],
+  coaches: [
+    {
+      userId: "m",
+      name: "M",
+      avatar: { imageUrl: null, color: "sage" as const },
+      organizationNames: ["F"],
+      followedAthleteIds: ["ti"],
+    },
+  ],
 };
 const NOBODY: ConversationCandidatesDto = { athletes: [], coaches: [] };
 
@@ -498,8 +512,20 @@ describe("MessagesScreen — côté athlète", () => {
   const MY_COACHES: ConversationCandidatesDto = {
     athletes: [],
     coaches: [
-      { userId: "c", name: "C", organizationNames: [], followedAthleteIds: null },
-      { userId: "m", name: "M", organizationNames: ["F"], followedAthleteIds: null },
+      {
+        userId: "c",
+        name: "C",
+        avatar: { imageUrl: null, color: "sage" as const },
+        organizationNames: [],
+        followedAthleteIds: null,
+      },
+      {
+        userId: "m",
+        name: "M",
+        avatar: { imageUrl: null, color: "sage" as const },
+        organizationNames: ["F"],
+        followedAthleteIds: null,
+      },
     ],
   };
   const WITH_C = conversation({ id: "c-c", participants: [person("c", "coach")] });

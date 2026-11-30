@@ -18,6 +18,7 @@ function plan(over: Partial<PlanSummaryDto> & Pick<PlanSummaryDto, "id">): PlanS
     myAccess: { level: MyAccessLevel.OWNER, via: null },
     athleteId: "ath_lea",
     athleteName: "Léa Bonnet",
+    athleteAvatar: { imageUrl: null, color: "sage" },
     athleteEmail: "lea@example.test",
     title: "Cycle",
     description: null,

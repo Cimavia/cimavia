@@ -67,10 +67,10 @@ function build(
   const service = new InvoiceService(
     db,
     {
-      namesByIds: vi.fn().mockResolvedValue(
+      identitiesByIds: vi.fn().mockResolvedValue(
         new Map([
-          ["c1", "Camille"],
-          [ATHLETE_ID, "Alex"],
+          ["c1", { name: "Camille", avatar: { imageUrl: null, color: "sage" } }],
+          [ATHLETE_ID, { name: "Alex", avatar: { imageUrl: null, color: "teal" } }],
         ]),
       ),
     } as unknown as UserDirectoryService,

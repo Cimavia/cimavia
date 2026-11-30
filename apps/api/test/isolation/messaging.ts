@@ -9,7 +9,7 @@ import {
   required,
   signUp,
 } from "../support/actors";
-import { fromTemplate, mondayOfCurrentWeek } from "../support/fixtures";
+import { fromTemplate, mondayOfCurrentWeek, NO_PHOTO } from "../support/fixtures";
 
 describe("Messagerie : fil texte & isolation (P5)", () => {
   let coachA: Agent;
@@ -39,7 +39,13 @@ describe("Messagerie : fil texte & isolation (P5)", () => {
     expect(res.status).toBe(201);
     expect(res.body.kind).toBe("DIRECT");
     expect(res.body.participants).toEqual([
-      { userId: a1Id, name: "msg-athlete-a1@cmv.test", capability: "athlete", lastReadAt: null },
+      {
+        userId: a1Id,
+        name: "msg-athlete-a1@cmv.test",
+        avatar: NO_PHOTO,
+        capability: "athlete",
+        lastReadAt: null,
+      },
     ]);
     expect(res.body.lastReadAt).toBeNull();
     expect(res.body.lastMessageAt).toBeNull();
@@ -56,7 +62,13 @@ describe("Messagerie : fil texte & isolation (P5)", () => {
     expect(res.status).toBe(201);
     expect(res.body.id).toBe(conversationId);
     expect(res.body.participants).toEqual([
-      { userId: coachAId, name: "msg-coach-a@cmv.test", capability: "coach", lastReadAt: null },
+      {
+        userId: coachAId,
+        name: "msg-coach-a@cmv.test",
+        avatar: NO_PHOTO,
+        capability: "coach",
+        lastReadAt: null,
+      },
     ]);
   });
 

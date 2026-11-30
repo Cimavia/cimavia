@@ -41,12 +41,21 @@ const participant = (
   createdAt: new Date("2026-10-01T08:00:00Z"),
 });
 
+// Une pastille distincte par compte : une photo attribuée au mauvais se verrait (#119).
+const avatarOf = (id: string) => ({
+  imageUrl: `https://s3.test/${id}.jpg`,
+  color: "sage" as const,
+});
+
 const NAMES = new Map([
   ["c1", "Chloé"],
   ["m1", "Marc"],
   ["a1", "Théo"],
   ["a2", "Inès"],
 ]);
+const IDENTITIES = new Map(
+  [...NAMES].map(([id, name]) => [id, { name, avatar: avatarOf(id) }] as const),
+);
 
 const uniqueViolation = () =>
   new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
@@ -90,7 +99,7 @@ function build(rows: Rows = {}, options: { reachable?: boolean } = {}) {
   const logger = { warn: vi.fn() };
   const service = new ConversationService(
     db as unknown as TenantPrisma,
-    { namesByIds: vi.fn().mockResolvedValue(NAMES) } as unknown as UserDirectoryService,
+    { identitiesByIds: vi.fn().mockResolvedValue(IDENTITIES) } as unknown as UserDirectoryService,
     { reachesAll } as unknown as ConversationCandidateService,
     { get: () => COACH } as unknown as ClsService,
     logger as unknown as PinoLogger,
@@ -222,10 +231,17 @@ describe("ConversationService — vue de l'acteur", () => {
       id: "g1",
       kind: "GROUP",
       participants: [
-        { userId: "a2", name: "Inès", capability: "athlete", lastReadAt: null },
+        {
+          userId: "a2",
+          name: "Inès",
+          avatar: avatarOf("a2"),
+          capability: "athlete",
+          lastReadAt: null,
+        },
         {
           userId: "m1",
           name: "Marc",
+          avatar: avatarOf("m1"),
           capability: "coach",
           lastReadAt: "2026-10-03T09:30:00.000Z",
         },

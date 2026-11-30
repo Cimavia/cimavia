@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { TrainingCapability } from "../capability";
 import type { TypesValuesOf } from "../type/generics.type";
+import { avatarDtoSchema } from "./avatar.schema";
 import { cursorPageQuerySchema, cursorPageSchema } from "./cursor-page.schema";
 import { MAX_DOCUMENT_SIZE_BYTES } from "./exercise.schema";
 import {
@@ -399,6 +400,8 @@ export const conversationKindSchema = z.enum(ConversationKind);
 export const conversationParticipantDtoSchema = z.object({
   userId: z.string(),
   name: z.string(),
+  // Sa pastille (#119) : la photo de profil, ou ses initiales sur sa couleur.
+  avatar: avatarDtoSchema,
   capability: participantCapabilitySchema,
   lastReadAt: z.iso.datetime().nullable(),
 });
@@ -442,6 +445,7 @@ export type ConversationDto = z.infer<typeof conversationDtoSchema>;
 export const coachCandidateDtoSchema = z.object({
   userId: z.string(),
   name: z.string(),
+  avatar: avatarDtoSchema,
   organizationNames: z.array(z.string()),
   followedAthleteIds: z.array(z.string()).nullable(),
 });
@@ -451,6 +455,7 @@ export type CoachCandidateDto = z.infer<typeof coachCandidateDtoSchema>;
 export const athleteCandidateDtoSchema = z.object({
   userId: z.string(),
   name: z.string(),
+  avatar: avatarDtoSchema,
 });
 export type AthleteCandidateDto = z.infer<typeof athleteCandidateDtoSchema>;
 

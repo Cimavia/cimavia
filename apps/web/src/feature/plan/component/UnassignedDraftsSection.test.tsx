@@ -10,6 +10,7 @@ function draft(over: Partial<PlanSummaryDto> & Pick<PlanSummaryDto, "id">): Plan
     myAccess: { level: MyAccessLevel.OWNER, via: null },
     athleteId: null,
     athleteName: null,
+    athleteAvatar: null,
     athleteEmail: null,
     title: "Prépa bloc hiver — v2",
     description: null,

@@ -19,6 +19,8 @@ function plan(over: Partial<PlanRowSource> & Pick<PlanRowSource, "id">): PlanRow
   return {
     athleteId: null,
     athleteName: null,
+    // Une pastille va avec le destinataire, comme son nom : absente avec lui (#144).
+    athleteAvatar: over.athleteId == null ? null : { imageUrl: null, color: "sage" },
     title: "Cycle",
     startDate: "2026-07-13",
     weekCount: 8,

@@ -620,6 +620,7 @@ describe("DashboardScreen — les suivis terminés (#910)", () => {
 const ORGANIZATION_INVITATION: PendingOrganizationInvitationDto = {
   id: "oinv_1",
   organizationName: "Fontainebleau Escalade",
+  organizationAvatar: { imageUrl: null, color: "olive" },
   expiresAt: "2026-10-16T09:00:00.000Z",
   createdAt: "2026-10-09T09:00:00.000Z",
 };

@@ -21,6 +21,8 @@ model User {
   name          String
   email         String   @unique
   emailVerified Boolean  @default(false)
+  // Champ standard de Better Auth, jamais lu ni écrit (#118) : vidé à l'inscription, refusé par
+  // `/update-user`. La photo de profil est `avatarPath`.
   image         String?
   // additionalFields Better Auth (validés par @cmv/shared) :
   // Capacités CUMULABLES (#9) : ce qu'un compte a le droit de faire. Indépendantes — jamais
@@ -34,6 +36,13 @@ model User {
   // Ne fonde plus aucun droit — `capabilitiesOf()` ne le lit plus.
   role          String // Role : COACH | ATHLETE | COMPANY | ADMIN
   locale        String   @default("fr") // Locale : fr | en
+  // Photo de profil (#118) : clé d'objet sous `user/<id>/avatar/`, écrite par `/me/avatar` seul.
+  // `null` = pas de photo, la pastille rend les initiales. En `…Path` pour que le balayage des
+  // orphelins la voie (`OBJECT_KEY_COLUMNS`).
+  avatarPath    String?
+  // Couleur des initiales (#119), une teinte d'`AVATAR_COLORS`. `null` = jamais choisie : elle se
+  // tire alors de l'id (`avatarColorOf`), sans rien écrire.
+  avatarColor   String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

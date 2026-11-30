@@ -13,6 +13,7 @@ function invoice(id: string, status: InvoiceStatus = InvoiceStatus.PENDING): Inv
     myAccess: null,
     athleteId: "a-1",
     athleteName: "Léa Bonnet",
+    athleteAvatar: null,
     planId: "p-1",
     planTitle: "Prépa bloc hiver",
     period: "2026-08",

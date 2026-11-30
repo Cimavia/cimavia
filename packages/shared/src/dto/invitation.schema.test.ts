@@ -123,13 +123,19 @@ describe("invitationDtoSchema", () => {
 describe("pendingInvitationDtoSchema", () => {
   const PENDING = {
     id: "inv_1",
-    issuer: { kind: "coach", name: "Marc Keller" },
+    issuer: { kind: "coach", name: "Marc Keller", avatar: { imageUrl: null, color: "sage" } },
     expiresAt: "2026-09-12T09:00:00.000Z",
     createdAt: "2026-09-05T09:00:00.000Z",
   };
   const FROM_ORGANIZATION = {
     ...PENDING,
-    issuer: { kind: "organization", name: "Fontainebleau Escalade", coachNames: ["Camille"] },
+    issuer: {
+      kind: "organization",
+      name: "Fontainebleau Escalade",
+      avatar: { imageUrl: null, color: "sage" },
+      coaches: [{ name: "Camille", avatar: { imageUrl: null, color: "sage" } }],
+      coachNames: ["Camille"],
+    },
   };
 
   it("accepte l'invitation telle que l'athlète la reçoit, d'un Coach ou d'une entreprise", () => {
@@ -158,7 +164,7 @@ describe("pendingInvitationDtoSchema", () => {
    * donnée incohérente — le mapper lève, il ne rend pas un blanc.
    */
   it("refuse une invitation dont l'émetteur n'est pas nommable", () => {
-    const unnamed = { ...PENDING, issuer: { kind: "coach", name: null } };
+    const unnamed = { ...PENDING, issuer: { ...PENDING.issuer, name: null } };
     expect(pendingInvitationDtoSchema.safeParse(unnamed).success).toBe(false);
     const { issuer: _omitted, ...withoutIssuer } = PENDING;
     expect(pendingInvitationDtoSchema.safeParse(withoutIssuer).success).toBe(false);
@@ -166,12 +172,23 @@ describe("pendingInvitationDtoSchema", () => {
 
   // Une liste VIDE dit « pas encore de Coach » ; son absence ne dirait rien, elle est refusée.
   it("exige la liste des Coachs d'une entreprise, vide comprise", () => {
-    const empty = { ...FROM_ORGANIZATION, issuer: { ...FROM_ORGANIZATION.issuer, coachNames: [] } };
+    const empty = {
+      ...FROM_ORGANIZATION,
+      issuer: { ...FROM_ORGANIZATION.issuer, coaches: [], coachNames: [] },
+    };
     expect(pendingInvitationDtoSchema.safeParse(empty).success).toBe(true);
-    const { coachNames: _omitted, ...withoutCoaches } = FROM_ORGANIZATION.issuer;
+    const { coaches: _omitted, ...withoutCoaches } = FROM_ORGANIZATION.issuer;
     expect(
       pendingInvitationDtoSchema.safeParse({ ...FROM_ORGANIZATION, issuer: withoutCoaches })
         .success,
+    ).toBe(false);
+  });
+
+  // Les clients d'avant #119 ne lisent que les noms : sans eux, toute leur liste est refusée (PP-1).
+  it("sert encore les noms seuls des Coachs d'une entreprise", () => {
+    const { coachNames: _omitted, ...withoutNames } = FROM_ORGANIZATION.issuer;
+    expect(
+      pendingInvitationDtoSchema.safeParse({ ...FROM_ORGANIZATION, issuer: withoutNames }).success,
     ).toBe(false);
   });
 });

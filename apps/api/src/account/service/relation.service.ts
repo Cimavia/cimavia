@@ -44,17 +44,19 @@ export class RelationService {
     const { userId, capabilities } = currentActor(this.cls);
     if (!capabilities.isCoach || !capabilities.isAthlete) return null;
 
-    const names = await this.users.namesByIds([userId]);
-    const name = required(
-      names.get(userId),
+    const identities = await this.users.identitiesByIds([userId]);
+    const { name, avatar } = required(
+      identities.get(userId),
       `[account] utilisateur courant introuvable : ${userId}`,
     );
     return {
       id: SELF_RELATION_ID,
       coachId: userId,
       coachName: name,
+      coachAvatar: avatar,
       athleteId: userId,
       athleteName: name,
+      athleteAvatar: avatar,
       status: CoachAthleteStatus.ACTIVE,
       // Aucune date : la relation n'a pas été nouée, elle découle des capacités. Les rendre à la
       // date du jour laisserait croire à un événement qui n'a pas eu lieu.

@@ -5,16 +5,17 @@ import type {
 } from "@cmv/shared";
 import { required } from "@cmv/shared";
 import type { Invitation, OrganizationAthlete, OrganizationCoach } from "@prisma/client";
+import type { Contact, Identity } from "../account/service/user-directory.service";
 
 /**
- * Un membre tel que l'entreprise le voit. Nom et adresse viennent d'une résolution séparée
+ * Un membre tel que l'entreprise le voit. Nom, pastille et adresse viennent d'une résolution séparée
  * (`UserDirectoryService.contactsByIds`), `User` étant hors scope tenant. Un membre introuvable
  * signale une donnée incohérente — la ligne `organization_coach` part avec le compte (`Cascade`) —,
  * pas une ligne à afficher en blanc (règle dure n°5).
  */
 export function toOrganizationCoachDto(
   member: OrganizationCoach,
-  contacts: Map<string, { name: string; email: string }>,
+  contacts: Map<string, Contact>,
 ): OrganizationCoachDto {
   const contact = required(
     contacts.get(member.coachId),
@@ -23,6 +24,7 @@ export function toOrganizationCoachDto(
   return {
     coachId: member.coachId,
     name: contact.name,
+    avatar: contact.avatar,
     email: contact.email,
     joinedAt: member.createdAt.toISOString(),
   };
@@ -36,7 +38,7 @@ export function toOrganizationCoachDto(
 export function toOrganizationAthleteDto(
   member: OrganizationAthlete,
   coachIds: string[],
-  contacts: Map<string, { name: string; email: string }>,
+  contacts: Map<string, Contact>,
 ): OrganizationAthleteDto {
   const contact = required(
     contacts.get(member.athleteId),
@@ -45,35 +47,38 @@ export function toOrganizationAthleteDto(
   return {
     athleteId: member.athleteId,
     name: contact.name,
+    avatar: contact.avatar,
     email: contact.email,
     joinedAt: member.createdAt.toISOString(),
     coaches: coachIds
       .filter((coachId) => coachId !== member.athleteId)
-      .map((coachId) => ({
-        coachId,
-        name: required(
+      .map((coachId) => {
+        const coach = required(
           contacts.get(coachId),
           `[organization] coach introuvable pour l'athlète ${member.id}`,
-        ).name,
-      })),
+        );
+        return { coachId, name: coach.name, avatar: coach.avatar };
+      }),
   };
 }
 
 /**
  * L'invitation telle que le Coach la reçoit — mapping à part de `toInvitationDto`, comme
  * `toPendingInvitationDto` côté athlète : rien ne doit pouvoir y faire fuiter l'adresse ou
- * l'`organizationId`. Le nom de l'entreprise est celui de son compte (#600).
+ * l'`organizationId`. Le nom de l'entreprise est celui de son compte (#600), sa pastille aussi (#119).
  */
 export function toPendingOrganizationInvitationDto(
   invitation: Invitation & { organizationId: string },
-  namesById: Map<string, string>,
+  identities: Map<string, Identity>,
 ): PendingOrganizationInvitationDto {
+  const organization = required(
+    identities.get(invitation.organizationId),
+    `[organization] entreprise introuvable pour l'invitation ${invitation.id}`,
+  );
   return {
     id: invitation.id,
-    organizationName: required(
-      namesById.get(invitation.organizationId),
-      `[organization] entreprise introuvable pour l'invitation ${invitation.id}`,
-    ),
+    organizationName: organization.name,
+    organizationAvatar: organization.avatar,
     expiresAt: invitation.expiresAt.toISOString(),
     createdAt: invitation.createdAt.toISOString(),
   };

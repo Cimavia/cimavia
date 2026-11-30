@@ -1,4 +1,5 @@
 import type { MyAccess } from "../dto/access.schema";
+import type { AvatarDto } from "../dto/avatar.schema";
 import { PlanStatus } from "../dto/plan.schema";
 import { type DirectConversationSource, directCounterpartId } from "./conversation-row.util";
 import { required } from "./invariant.util";
@@ -29,6 +30,9 @@ import { searchMatcher } from "./search.util";
  */
 
 export type AthleteIdentity = { athleteId: string; athleteName: string };
+
+/** Ce que la ligne lit d'un athlète : qui il est, et sa pastille (#119). */
+export type AthleteRowSource = AthleteIdentity & { athleteAvatar: AvatarDto };
 
 export type AthletePlanSource = PlanPeriod & {
   id: string;
@@ -102,6 +106,7 @@ export type AthleteRowPlan = {
 export type AthleteRow = {
   athleteId: string;
   athleteName: string;
+  athleteAvatar: AvatarDto;
   /**
    * Le cycle diffusé courant. `null` = aucun **ou** liste des cycles indisponible : les deux se
    * rendent « — ». C'est l'écran, qui connaît l'état de ses requêtes, qui décide s'il propose
@@ -122,7 +127,7 @@ export type AthleteRow = {
 };
 
 export type AthleteRowsInput = {
-  athletes: readonly AthleteIdentity[] | null | undefined;
+  athletes: readonly AthleteRowSource[] | null | undefined;
   plans: readonly AthletePlanSource[] | null | undefined;
   feedbackCounts: readonly AthleteFeedbackCount[] | null | undefined;
   conversations: readonly AthleteConversationSource[] | null | undefined;
@@ -170,6 +175,7 @@ export function buildAthleteRows(input: AthleteRowsInput): AthleteRow[] | null {
   return input.athletes.map((athlete) => ({
     athleteId: athlete.athleteId,
     athleteName: athlete.athleteName,
+    athleteAvatar: athlete.athleteAvatar,
     plan: currentAthletePlan(plansOf(athlete.athleteId), input.today),
     unreadFeedbacks:
       input.feedbackCounts == null ? null : (feedbackCountOf.get(athlete.athleteId)?.unread ?? 0),

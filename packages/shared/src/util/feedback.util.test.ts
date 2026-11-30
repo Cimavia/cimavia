@@ -15,6 +15,7 @@ function summary(id: string, content: string | null = null): CoachFeedbackSummar
     planId: "p_1",
     athleteId: "a_1",
     athleteName: "Léa",
+    athleteAvatar: { imageUrl: null, color: "rose" },
     sessionTitle: "Fractionné",
     scheduledDate: "2026-11-20",
     content,

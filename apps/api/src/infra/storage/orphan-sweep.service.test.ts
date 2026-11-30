@@ -32,6 +32,7 @@ function sweepWith(
     message: none,
     invoice: none,
     pendingObjectDeletion: none,
+    user: none,
   };
   const $transaction = vi.fn(
     async (run: (tx: typeof tables) => Promise<unknown>, _options?: object) => run(tables),

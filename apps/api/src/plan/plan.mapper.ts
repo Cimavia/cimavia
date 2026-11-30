@@ -1,5 +1,6 @@
 import type {
   AccessGrantDto,
+  AvatarDto,
   CoachGrantDto,
   MyAccess,
   PlanDto,
@@ -10,14 +11,18 @@ import type {
 import { planWeekRange, required } from "@cmv/shared";
 import type { Prisma } from "@prisma/client";
 import { ACCESS_INCLUDE } from "../access/access.mapper";
+import { AVATAR_SELECT, type AvatarSource, toAvatarDto } from "../account/avatar.mapper";
 import { KEPT_BLOCK_WHERE } from "../session/session-block.mapper";
 import { toIsoDate } from "../util/date.util";
+
+// L'athlète destinataire : un cycle sans son nom ne se lit pas dans une liste, et sa pastille
+// (#119) le fait reconnaître d'un coup d'œil.
+const PLAN_ATHLETE_INCLUDE = { select: { name: true, email: true, ...AVATAR_SELECT } } as const;
 
 // Le plan en liste : pas de contenu, juste de quoi le situer (nb de semaines, nb de séances).
 export const PLAN_COUNTS_INCLUDE = {
   _count: { select: { weeks: true, scheduledSessions: true } },
-  // L'athlète destinataire : un cycle sans son nom ne se lit pas dans une liste.
-  athlete: { select: { name: true, email: true } },
+  athlete: PLAN_ATHLETE_INCLUDE,
   // Son auteur : l'athlète suivi par plusieurs coachs lit de qui vient chaque cycle (#599).
   coach: { select: { name: true } },
 } satisfies Prisma.PlanInclude;
@@ -42,7 +47,7 @@ export const PLAN_DETAIL_INCLUDE = {
     },
   },
   _count: { select: { weeks: true, scheduledSessions: true } },
-  athlete: { select: { name: true, email: true } },
+  athlete: PLAN_ATHLETE_INCLUDE,
   coach: { select: { name: true } },
 } satisfies Prisma.PlanInclude;
 
@@ -119,7 +124,22 @@ export function toPlanWeekDto(
   };
 }
 
-export function toPlanSummaryDto(plan: PlanWithCounts, access: PlanAccess): PlanSummaryDto {
+/**
+ * La pastille du destinataire, signée à part : le mapper reste synchrone, et la signature se teste
+ * sans storage. `null` pour un brouillon sans destinataire (#144).
+ */
+export function planAthleteAvatar(
+  plan: { athlete: AvatarSource | null },
+  sign: (key: string) => Promise<string>,
+): Promise<AvatarDto | null> {
+  return plan.athlete == null ? Promise.resolve(null) : toAvatarDto(plan.athlete, sign);
+}
+
+export function toPlanSummaryDto(
+  plan: PlanWithCounts,
+  access: PlanAccess,
+  athleteAvatar: AvatarDto | null,
+): PlanSummaryDto {
   return {
     id: plan.id,
     coachId: plan.coachId,
@@ -127,9 +147,10 @@ export function toPlanSummaryDto(plan: PlanWithCounts, access: PlanAccess): Plan
     myAccess: access.myAccess,
     athleteId: plan.athleteId,
     // La relation suit la colonne : un brouillon sans destinataire (#144) n'a pas d'athlète à
-    // nommer. Les trois champs disent la MÊME absence — il n'y a pas de cycle nommé sans athlète.
+    // nommer. Les quatre champs disent la MÊME absence — il n'y a pas de cycle nommé sans athlète.
     athleteName: plan.athlete?.name ?? null,
     athleteEmail: plan.athlete?.email ?? null,
+    athleteAvatar,
     title: plan.title,
     description: plan.description,
     startDate: toIsoDate(plan.startDate),
@@ -143,9 +164,13 @@ export function toPlanSummaryDto(plan: PlanWithCounts, access: PlanAccess): Plan
   };
 }
 
-export function toPlanDto(plan: PlanWithWeeks, access: PlanAccess): PlanDto {
+export function toPlanDto(
+  plan: PlanWithWeeks,
+  access: PlanAccess,
+  athleteAvatar: AvatarDto | null,
+): PlanDto {
   return {
-    ...toPlanSummaryDto(plan, access),
+    ...toPlanSummaryDto(plan, access, athleteAvatar),
     grants: access.grants,
     coachGrants: access.coachGrants,
     weeks: plan.weeks.map((week) => toPlanWeekDto(week, plan.startDate)),

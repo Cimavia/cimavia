@@ -4,14 +4,13 @@ import {
   type InvoiceAthleteRow as InvoiceAthleteRowModel,
   type InvoiceDto,
   type InvoiceRowSubtitle,
-  initialsOf,
 } from "@cmv/shared";
 import { cmvColors } from "@cmv/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 import { InvoiceHistoryList } from "@/feature/invoice/component/InvoiceHistoryList";
-import { CmvBadge, CmvText } from "@/shared/component";
+import { CmvAvatar, CmvBadge, CmvText } from "@/shared/component";
 import { useAthleteLabel } from "@/shared/hook/useAthleteLabel";
 import { formatDate } from "@/shared/util/date.util";
 import { formatMoney } from "@/shared/util/money.util";
@@ -64,11 +63,7 @@ export function InvoiceAthleteRow({
           expanded ? "rounded-t-lg" : "rounded-lg"
         }`}
       >
-        <View className="h-9 w-9 items-center justify-center rounded-md bg-cmv-surface-hi">
-          <CmvText className="font-cmv-display text-cmv-text-mid text-xs">
-            {initialsOf(row.athleteName)}
-          </CmvText>
-        </View>
+        <CmvAvatar name={row.athleteName} avatar={row.athleteAvatar} />
 
         <View className="flex-1 gap-1">
           <CmvText className="text-cmv-text-hi" numberOfLines={1}>

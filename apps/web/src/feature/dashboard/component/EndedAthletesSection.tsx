@@ -34,6 +34,7 @@ export function EndedAthletesSection({
     return {
       id: athlete.id,
       name: athlete.athleteName,
+      avatar: athlete.athleteAvatar,
       detail: endedText(athlete.endedAt),
       actions: (
         <>

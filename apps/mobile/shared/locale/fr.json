@@ -761,6 +761,31 @@
     "self": "{{name}} (moi)"
   },
   "account": {
+    "avatar": {
+      "title": "Photo de profil",
+      "description": "Ce que tes coachs et tes athlètes voient à côté de ton nom : ta photo, ou tes initiales sur la couleur de ton choix.",
+      "choose": "Choisir une photo",
+      "change": "Changer de photo",
+      "sending": "Envoi…",
+      "useInitials": "Revenir aux initiales",
+      "colors": "Couleur des initiales",
+      "color": {
+        "sage": "Sauge",
+        "sand": "Sable",
+        "lavender": "Lavande",
+        "slate": "Ardoise",
+        "rust": "Rouille",
+        "rose": "Rose",
+        "olive": "Olive",
+        "teal": "Sarcelle"
+      },
+      "error": {
+        "permission": "Autorise l'accès à tes photos dans les réglages du téléphone pour en choisir une.",
+        "unreadable": "Cette photo ne se lit pas. Choisis-en une autre.",
+        "generic": "Le changement n'a pas pu être enregistré. Vérifie ta connexion, puis réessaie.",
+        "load": "Ta pastille n'a pas pu être chargée. Tu peux tout de même envoyer une photo."
+      }
+    },
     "capabilities": {
       "title": "Ce que je fais sur cimavia",
       "description": "Ajoute ou retire une casquette à tout moment. Les deux sont possibles.",

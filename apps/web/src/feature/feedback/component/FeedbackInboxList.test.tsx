@@ -16,6 +16,7 @@ function feedback(overrides: Partial<CoachFeedbackSummaryDto>): CoachFeedbackSum
     planId: "p-1",
     athleteId: "a-1",
     athleteName: "Léa Moreau",
+    athleteAvatar: { imageUrl: null, color: "sage" },
     sessionTitle: "Voie & projet 7b",
     scheduledDate: "2026-10-16",
     content: "Bien tenu sur les deux premières voies",
@@ -106,7 +107,7 @@ describe("FeedbackInboxList", () => {
 
     renderList([UNREAD, READ, feedback({ id: "f-3", athleteName: "Inès Roy" })]);
 
-    expect(useSession.mock.calls.length).toBe(forOne);
+    expect(useSession.mock.calls).toHaveLength(forOne);
   });
 
   it("propose « À traiter » en premier, puis « Non lus » et « Tous »", () => {

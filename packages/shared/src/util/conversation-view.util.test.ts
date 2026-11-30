@@ -27,7 +27,13 @@ const participant = (
   userId: string,
   capability: "coach" | "athlete",
   lastReadAt: string | null = null,
-): ConversationParticipantDto => ({ userId, name: userId.toUpperCase(), capability, lastReadAt });
+): ConversationParticipantDto => ({
+  userId,
+  name: userId.toUpperCase(),
+  avatar: { imageUrl: null, color: "sage" },
+  capability,
+  lastReadAt,
+});
 
 const conversation = (
   participants: ConversationParticipantDto[],
@@ -195,10 +201,18 @@ describe("previewAuthorOf", () => {
 // Le sélecteur de C : ses athlètes TE et TI, et M de F, qui ne suit que TI.
 const candidates: ConversationCandidatesDto = {
   athletes: [
-    { userId: "te", name: "TE" },
-    { userId: "ti", name: "Timéo" },
+    { userId: "te", name: "TE", avatar: { imageUrl: null, color: "sage" } },
+    { userId: "ti", name: "Timéo", avatar: { imageUrl: null, color: "sage" } },
   ],
-  coaches: [{ userId: "m", name: "M", organizationNames: ["F"], followedAthleteIds: ["ti"] }],
+  coaches: [
+    {
+      userId: "m",
+      name: "M",
+      avatar: { imageUrl: null, color: "sage" },
+      organizationNames: ["F"],
+      followedAthleteIds: ["ti"],
+    },
+  ],
 };
 
 describe("toggleParticipant", () => {
@@ -236,7 +250,7 @@ describe("toggleParticipant", () => {
 describe("filterCandidates", () => {
   it("garde les noms qui contiennent la recherche, sans casse ni accent", () => {
     expect(filterCandidates(candidates, "TIMEO")).toEqual({
-      athletes: [{ userId: "ti", name: "Timéo" }],
+      athletes: [{ userId: "ti", name: "Timéo", avatar: { imageUrl: null, color: "sage" } }],
       coaches: [],
     });
   });
@@ -283,7 +297,13 @@ describe("candidateRows", () => {
       ["ti", "athlete"],
     ]);
     expect(rows.coaches).toEqual([
-      { userId: "m", capability: "coach", name: "M", organizations: "F" },
+      {
+        userId: "m",
+        capability: "coach",
+        name: "M",
+        avatar: { imageUrl: null, color: "sage" },
+        organizations: "F",
+      },
     ]);
   });
 
@@ -292,8 +312,20 @@ describe("candidateRows", () => {
     const rows = candidateRows({
       athletes: [],
       coaches: [
-        { userId: "m", name: "M", organizationNames: ["F", "G"], followedAthleteIds: null },
-        { userId: "c", name: "C", organizationNames: [], followedAthleteIds: null },
+        {
+          userId: "m",
+          name: "M",
+          avatar: { imageUrl: null, color: "sage" },
+          organizationNames: ["F", "G"],
+          followedAthleteIds: null,
+        },
+        {
+          userId: "c",
+          name: "C",
+          avatar: { imageUrl: null, color: "sage" },
+          organizationNames: [],
+          followedAthleteIds: null,
+        },
       ],
     });
 
@@ -312,7 +344,13 @@ describe("singleOrganizationName", () => {
       ...candidates,
       coaches: [
         ...candidates.coaches,
-        { userId: "z", name: "Z", organizationNames: ["G"], followedAthleteIds: [] },
+        {
+          userId: "z",
+          name: "Z",
+          avatar: { imageUrl: null, color: "sage" as const },
+          organizationNames: ["G"],
+          followedAthleteIds: [],
+        },
       ],
     };
 
@@ -350,7 +388,15 @@ describe("selectionWarnings", () => {
   it("ne juge pas un Coach dont les suivis sont inconnus", () => {
     const ofAthlete = {
       athletes: candidates.athletes,
-      coaches: [{ userId: "m", name: "M", organizationNames: ["F"], followedAthleteIds: null }],
+      coaches: [
+        {
+          userId: "m",
+          name: "M",
+          avatar: { imageUrl: null, color: "sage" as const },
+          organizationNames: ["F"],
+          followedAthleteIds: null,
+        },
+      ],
     };
 
     expect(selectionWarnings(ofAthlete, [te, m]).unfollowed).toEqual([]);

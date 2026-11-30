@@ -258,6 +258,13 @@ describe("createAuth — type de compte à l'inscription (#600)", () => {
     });
   });
 
+  // Un refus ici deviendrait un succès générique (#270) : `image` est vidé, l'inscription passe.
+  it("vide l'image envoyée à l'inscription (#118)", async () => {
+    await expect(
+      before({ isAthlete: true, image: "https://ailleurs.test/pixel.gif" }),
+    ).resolves.toMatchObject({ data: { image: null } });
+  });
+
   // Le CHECK le refuserait aussi, mais en 500 : ici, une erreur que le client sait lire.
   it.each([
     ["coach", { isCoach: true }],
@@ -352,5 +359,17 @@ describe("createAuth — capacités verrouillées hors de PATCH /me/capabilities
 
   it("laisse passer le reste du profil", async () => {
     await expect(update({ name: "F" })).resolves.toBeUndefined();
+  });
+
+  // La photo passe par `/me/avatar`, qui vérifie la clé et l'objet (#118).
+  it("refuse image", async () => {
+    await expect(update({ image: "https://ailleurs.test/pixel.gif" })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+  });
+
+  // `/update-user` passe toujours la clé, à `undefined` quand le client ne l'envoie pas.
+  it("laisse passer un renommage, image absente", async () => {
+    await expect(update({ name: "Léa", image: undefined })).resolves.toBeUndefined();
   });
 });

@@ -278,11 +278,11 @@ export class ConversationService {
       unread.map((row) => [row.conversationId, row._count._all]),
     );
 
-    // Un seul aller-retour pour les noms des autres (User est hors scope tenant).
+    // Un seul aller-retour pour les noms et pastilles des autres (User est hors scope tenant).
     const others = (conversation: JoinedConversation) =>
       conversation.participants.filter((participant) => participant.userId !== actor.userId);
-    const [names, followEnds] = await Promise.all([
-      this.users.namesByIds(
+    const [identities, followEnds] = await Promise.all([
+      this.users.identitiesByIds(
         conversations.flatMap((conversation) => others(conversation).map((p) => p.userId)),
       ),
       this.followEndsOf(conversations),
@@ -290,15 +290,19 @@ export class ConversationService {
 
     return conversations.map((conversation) => {
       const last = lastByConversation.get(conversation.id) ?? null;
-      const participants = others(conversation).map((participant) => ({
-        userId: participant.userId,
-        name: required(
-          names.get(participant.userId),
+      const participants = others(conversation).map((participant) => {
+        const identity = required(
+          identities.get(participant.userId),
           `[message] participant ${participant.userId} de ${conversation.id} sans nom`,
-        ),
-        capability: trainingCapabilityOf(participant.capability),
-        lastReadAt: iso(participant.lastReadAt),
-      }));
+        );
+        return {
+          userId: participant.userId,
+          name: identity.name,
+          avatar: identity.avatar,
+          capability: trainingCapabilityOf(participant.capability),
+          lastReadAt: iso(participant.lastReadAt),
+        };
+      });
       return {
         id: conversation.id,
         kind: conversation.kind,

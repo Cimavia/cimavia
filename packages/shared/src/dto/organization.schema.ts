@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { avatarDtoSchema } from "./avatar.schema";
 
 /**
  * Un Coach membre de l'entreprise courante (#601), tel que l'entreprise le voit dans sa page
@@ -11,6 +12,8 @@ import { z } from "zod";
 export const organizationCoachDtoSchema = z.object({
   coachId: z.string(),
   name: z.string(),
+  /** Sa pastille (#119) — photo de profil, ou initiales sur sa couleur. */
+  avatar: avatarDtoSchema,
   email: z.email(),
   /** Date d'arrivée — « membre depuis ». */
   joinedAt: z.iso.datetime(),
@@ -30,10 +33,12 @@ export type OrganizationCoachDto = z.infer<typeof organizationCoachDtoSchema>;
 export const organizationAthleteDtoSchema = z.object({
   athleteId: z.string(),
   name: z.string(),
+  /** Sa pastille (#119), comme celle de chacun de ses Coachs. */
+  avatar: avatarDtoSchema,
   email: z.email(),
   /** Date d'arrivée — « membre depuis ». */
   joinedAt: z.iso.datetime(),
-  coaches: z.array(z.object({ coachId: z.string(), name: z.string() })),
+  coaches: z.array(z.object({ coachId: z.string(), name: z.string(), avatar: avatarDtoSchema })),
 });
 
 export type OrganizationAthleteDto = z.infer<typeof organizationAthleteDtoSchema>;
@@ -51,6 +56,8 @@ export type OrganizationAthleteDto = z.infer<typeof organizationAthleteDtoSchema
 export const pendingOrganizationInvitationDtoSchema = z.object({
   id: z.string(),
   organizationName: z.string(),
+  /** La pastille du compte Entreprise (#119) : son logo s'il en a posé un, sinon ses initiales. */
+  organizationAvatar: avatarDtoSchema,
   expiresAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
 });

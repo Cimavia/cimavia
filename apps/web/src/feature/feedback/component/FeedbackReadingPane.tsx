@@ -71,7 +71,7 @@ export function FeedbackReadingPane({ feedback, onOpenSheet }: Readonly<Feedback
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <header className="flex items-center gap-cmv-md border-cmv-border border-b px-cmv-lg py-cmv-md">
-        <CmvAvatar name={feedback.athleteName} />
+        <CmvAvatar name={feedback.athleteName} avatar={feedback.athleteAvatar} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-cmv-subtitle text-cmv-text-hi">
             {athleteLabel(feedback.athleteId, feedback.athleteName)}

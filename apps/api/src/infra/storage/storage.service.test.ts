@@ -531,6 +531,7 @@ describe("StorageService — endpoint interne", () => {
     const urls = [
       await storage.createUploadUrl("doc.pdf", "application/pdf"),
       await storage.createDownloadUrl("doc.pdf"),
+      await storage.createCacheableDownloadUrl("moi.jpg"),
       ...(await storage.createPartUploadUrls("media.mp4", "upload-1", [1024])),
     ];
 
@@ -545,5 +546,50 @@ describe("StorageService — endpoint interne", () => {
     await storage.deleteObject("doc.pdf");
 
     expect(hosts).toEqual([{ name: DeleteObjectCommand.name, host: "localhost:9000" }]);
+  });
+});
+
+describe("StorageService.createCacheableDownloadUrl (#118)", () => {
+  const at = (iso: string) => new Date(iso);
+
+  it("rend la même URL dans une fenêtre, une autre à la suivante", async () => {
+    const storage = storageWith(FULL_CONFIG);
+
+    const first = await storage.createCacheableDownloadUrl(
+      "moi.jpg",
+      300,
+      at("2026-11-30T10:00:10Z"),
+    );
+    const same = await storage.createCacheableDownloadUrl(
+      "moi.jpg",
+      300,
+      at("2026-11-30T10:04:59Z"),
+    );
+    const next = await storage.createCacheableDownloadUrl(
+      "moi.jpg",
+      300,
+      at("2026-11-30T10:05:00Z"),
+    );
+
+    expect(same).toBe(first);
+    expect(next).not.toBe(first);
+  });
+
+  it("date la signature du début de la fenêtre, valable deux fenêtres, mise en cache une", async () => {
+    const storage = storageWith(FULL_CONFIG);
+
+    const url = new URL(
+      await storage.createCacheableDownloadUrl("moi.jpg", 300, at("2026-11-30T10:03:00Z")),
+    );
+
+    expect(url.searchParams.get("X-Amz-Date")).toBe("20261130T100000Z");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("600");
+    expect(url.searchParams.get("response-cache-control")).toBe("private, max-age=300");
+  });
+
+  it("exige un storage configuré, comme toute signature", async () => {
+    await expect(storageWith({}).createCacheableDownloadUrl("k")).rejects.toThrow(
+      ServiceUnavailableException,
+    );
   });
 });

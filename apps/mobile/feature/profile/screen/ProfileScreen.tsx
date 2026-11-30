@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
+import { AvatarSection } from "@/feature/account/component/AvatarSection";
 import { DeleteAccountLink } from "@/feature/account/component/DeleteAccountLink";
 import { LanguageSection } from "@/feature/account/component/LanguageSection";
 import {
@@ -22,7 +23,8 @@ import { authClient } from "@/shared/lib/auth";
 // i18n-values account.capabilities.hint: coach, athlete
 const OPTIONS: readonly TrainingCapability[] = ["coach", "athlete"];
 
-// Profil : point d'entrée du compte — ses casquettes, ses coachs (#599), ses notifications, sa langue.
+// Profil : point d'entrée du compte — sa pastille (#119), ses casquettes, ses coachs (#599), ses
+// notifications, sa langue.
 export function ProfileScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -69,6 +71,9 @@ export function ProfileScreen() {
           </CmvText>
           <CmvText className="text-cmv-text-mid">{session?.user.email ?? "—"}</CmvText>
         </View>
+
+        {/* Sous le nom qu'elle accompagne : c'est ce que les autres voient de soi. */}
+        <AvatarSection />
 
         {/* « Mes coachs » (#599) : l'entrée de l'athlète vers ses coachs et ses invitations. Le
             planning n'y mène plus que sans coach — un athlète déjà suivi n'avait aucun chemin

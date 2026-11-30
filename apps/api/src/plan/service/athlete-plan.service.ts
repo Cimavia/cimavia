@@ -11,6 +11,7 @@ import {
   ATHLETE_PLAN_ACCESS,
   PLAN_COUNTS_INCLUDE,
   PLAN_DETAIL_INCLUDE,
+  planAthleteAvatar,
   toPlanDto,
 } from "../plan.mapper";
 import { athleteRecipientOrThrow } from "../plan.recipient";
@@ -92,11 +93,17 @@ export class AthletePlanService {
      */
     const byId = new Map(details.map((detail) => [detail.id, detail]));
     // Lus dans la même requête, sous le même scope : chaque cycle visible a son détail.
-    return visible.map((plan) =>
-      toPlanDto(
-        required(byId.get(plan.id), `[plan] détail absent du cycle visible ${plan.id}`),
-        ATHLETE_PLAN_ACCESS,
-      ),
+    return Promise.all(
+      visible.map(async (plan) => {
+        const detail = required(
+          byId.get(plan.id),
+          `[plan] détail absent du cycle visible ${plan.id}`,
+        );
+        const avatar = await planAthleteAvatar(detail, (key) =>
+          this.storage.createCacheableDownloadUrl(key),
+        );
+        return toPlanDto(detail, ATHLETE_PLAN_ACCESS, avatar);
+      }),
     );
   }
 

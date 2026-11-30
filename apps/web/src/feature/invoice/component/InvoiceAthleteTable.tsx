@@ -103,7 +103,7 @@ function AthleteRow({ row, expanded, onToggle, onOpenInvoice }: Readonly<Athlete
         )}
       >
         <span className="flex items-center gap-cmv-sm">
-          <CmvAvatar name={row.athleteName} />
+          <CmvAvatar name={row.athleteName} avatar={row.athleteAvatar} />
           <span className="flex flex-col">
             <span className="text-cmv-text-hi">{athleteLabel(row.athleteId, row.athleteName)}</span>
             <Subtitle subtitle={row.subtitle} />

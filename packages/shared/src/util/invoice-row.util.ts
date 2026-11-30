@@ -1,3 +1,4 @@
+import type { AvatarDto } from "../dto/avatar.schema";
 import { InvoiceStatus } from "../dto/invoice.schema";
 import { daysBetweenIsoDates, isoDateOfInstant } from "./date.util";
 import { required } from "./invariant.util";
@@ -27,6 +28,8 @@ import { searchMatcher } from "./search.util";
 export type InvoiceRowSource = InvoiceTiming & {
   athleteId: string;
   athleteName: string;
+  /** Sa pastille ; `null` pour un athlète parti (#256), dont la facture ne garde que le nom. */
+  athleteAvatar: AvatarDto | null;
   /** Mois civil "YYYY-MM" : l'ordre lexical y EST l'ordre chronologique, d'où le tri direct. */
   period: string;
   amountCents: number;
@@ -73,6 +76,7 @@ export type InvoiceRowSubtitle =
 export type InvoiceAthleteRow<T extends InvoiceRowSource = InvoiceRowSource> = {
   athleteId: string;
   athleteName: string;
+  athleteAvatar: AvatarDto | null;
   situation: InvoiceSituation;
   /**
    * Combien de factures dans cette situation — 3 en retard, 1 à échéance. `null` quand l'athlète
@@ -146,6 +150,7 @@ function toRow<T extends InvoiceRowSource>(
   return {
     athleteId: first.athleteId,
     athleteName: first.athleteName,
+    athleteAvatar: first.athleteAvatar,
     situation,
     count: countOf(situation, overdue.length, unpaid.length),
     amountDueCents:

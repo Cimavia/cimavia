@@ -34,6 +34,7 @@ const FAMILY_LABELS: Record<ObjectFamily, string> = {
   feedback: "médias de débrief",
   invoice: "justificatifs de facture",
   conversation: "médias de messagerie",
+  avatar: "photos de profil",
 };
 
 const GRACE_DAYS = ORPHAN_GRACE_MS / (24 * 60 * 60 * 1000);

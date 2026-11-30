@@ -14,6 +14,7 @@ function dbWith(rows: Partial<Record<string, Record<string, string | null>[]>> =
     message: table("message"),
     invoice: table("invoice"),
     pendingObjectDeletion: table("pendingObjectDeletion"),
+    user: table("user"),
   };
 }
 
@@ -38,8 +39,8 @@ describe("OBJECT_KEY_COLUMNS", () => {
   });
 
   // Le filet du filet : si la convention de nommage disparaissait, le test ci-dessus passerait vide.
-  it("trouve au schéma les cinq colonnes connues au #72", () => {
-    expect(schemaPathColumns()).toHaveLength(5);
+  it("trouve au schéma les six colonnes connues — cinq au #72, la photo de profil au #118", () => {
+    expect(schemaPathColumns()).toHaveLength(6);
   });
 
   it("ne cite que des colonnes qui existent au schéma", () => {
@@ -61,11 +62,12 @@ describe("referencedObjectKeys", () => {
       message: [{ storagePath: "d" }],
       invoice: [{ documentPath: "e" }],
       pendingObjectDeletion: [{ key: "f" }],
+      user: [{ avatarPath: "h" }],
     });
 
     await expect(
-      referencedObjectKeys(db as unknown as Db, ["a", "b", "c", "d", "e", "f", "g"]),
-    ).resolves.toEqual(new Set(["a", "b", "c", "d", "e", "f"]));
+      referencedObjectKeys(db as unknown as Db, ["a", "b", "c", "d", "e", "f", "g", "h"]),
+    ).resolves.toEqual(new Set(["a", "b", "c", "d", "e", "f", "h"]));
   });
 
   it("interroge chaque colonne sur les clés données, et sur elles seules", async () => {
@@ -92,6 +94,10 @@ describe("referencedObjectKeys", () => {
       where: { key: { in: ["a", "b"] } },
       select: { key: true },
     });
+    expect(db.user.findMany).toHaveBeenCalledWith({
+      where: { avatarPath: { in: ["a", "b"] } },
+      select: { avatarPath: true },
+    });
   });
 
   it("ignore un chemin vide, que le type des colonnes autorise", async () => {
@@ -109,10 +115,17 @@ describe("referencedObjectKeys", () => {
 });
 
 describe("keysCitedByRows", () => {
+  // La photo de profil compte : un remplacement concurrent ne doit pas emporter la photo affichée.
   it("réunit les clés citées par une ligne, sans compter la file", async () => {
-    const db = dbWith({ invoice: [{ documentPath: "e" }], pendingObjectDeletion: [{ key: "f" }] });
+    const db = dbWith({
+      invoice: [{ documentPath: "e" }],
+      pendingObjectDeletion: [{ key: "f" }],
+      user: [{ avatarPath: "h" }],
+    });
 
-    await expect(keysCitedByRows(db as unknown as Db, ["e", "f"])).resolves.toEqual(new Set(["e"]));
+    await expect(keysCitedByRows(db as unknown as Db, ["e", "f", "h"])).resolves.toEqual(
+      new Set(["e", "h"]),
+    );
     expect(db.pendingObjectDeletion.findMany).not.toHaveBeenCalled();
   });
 });

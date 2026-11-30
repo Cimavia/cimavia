@@ -5,9 +5,12 @@ import {
   pendingOrganizationInvitationDtoSchema,
 } from "./organization.schema";
 
+const AVATAR = { imageUrl: null, color: "sage" };
+
 const MEMBER = {
   coachId: "u_coach",
   name: "Claire Dumas",
+  avatar: AVATAR,
   email: "claire@example.com",
   joinedAt: "2026-03-12T09:00:00.000Z",
 };
@@ -15,6 +18,7 @@ const MEMBER = {
 const PENDING = {
   id: "inv_1",
   organizationName: "Fontainebleau Escalade",
+  organizationAvatar: AVATAR,
   expiresAt: "2026-10-16T09:00:00.000Z",
   createdAt: "2026-10-09T09:00:00.000Z",
 };
@@ -34,9 +38,10 @@ describe("organizationAthleteDtoSchema", () => {
   const ATHLETE = {
     athleteId: "u_athlete",
     name: "Thomas Imbert",
+    avatar: AVATAR,
     email: "thomas@example.com",
     joinedAt: "2026-10-09T09:00:00.000Z",
-    coaches: [{ coachId: "u_coach", name: "Claire Dumas" }],
+    coaches: [{ coachId: "u_coach", name: "Claire Dumas", avatar: AVATAR }],
   };
 
   // Liste vide = l'entreprise n'a pas encore de Coach (#602) : un état, pas une donnée manquante.
@@ -47,7 +52,10 @@ describe("organizationAthleteDtoSchema", () => {
 
   it("refuse un athlète sans nom, ou un Coach sans nom", () => {
     expect(organizationAthleteDtoSchema.safeParse({ ...ATHLETE, name: null }).success).toBe(false);
-    const unnamedCoach = { ...ATHLETE, coaches: [{ coachId: "u_coach", name: null }] };
+    const unnamedCoach = {
+      ...ATHLETE,
+      coaches: [{ coachId: "u_coach", name: null, avatar: AVATAR }],
+    };
     expect(organizationAthleteDtoSchema.safeParse(unnamedCoach).success).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TypesValuesOf } from "../type/generics.type";
+import { avatarDtoSchema } from "./avatar.schema";
 
 /**
  * Cycle de vie d'une invitation, nominative depuis #390 — d'un Coach à un athlète, ou d'une
@@ -109,15 +110,23 @@ export type InvitationDto = z.infer<typeof invitationDtoSchema>;
 export const pendingInvitationDtoSchema = z.object({
   id: z.string(),
   issuer: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("coach"), name: z.string() }),
+    z.object({ kind: z.literal("coach"), name: z.string(), avatar: avatarDtoSchema }),
     /**
      * Une entreprise (#602), et les Coachs qui suivront l'athlète s'il accepte — tous ceux de
      * l'entreprise, sauf lui-même s'il en est. Liste VIDE = l'entreprise n'a pas encore de Coach,
-     * et ils le suivront dès leur arrivée : un état, pas une donnée manquante.
+     * et ils le suivront dès leur arrivée : un état, pas une donnée manquante. Chacun avec sa
+     * pastille (#118) : la carte les montre côte à côte.
      */
     z.object({
       kind: z.literal("organization"),
       name: z.string(),
+      avatar: avatarDtoSchema,
+      coaches: z.array(z.object({ name: z.string(), avatar: avatarDtoSchema })),
+      /**
+       * Les noms seuls, que lisent les clients d'avant #119 (APK installé, onglet resté ouvert) :
+       * sans eux, leur schéma refuse toute la liste des invitations. À retirer une version après
+       * (PP-1, dette).
+       */
       coachNames: z.array(z.string()),
     }),
   ]),

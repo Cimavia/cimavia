@@ -52,6 +52,7 @@ function row(overrides: Partial<AthleteRow> = {}): AthleteRow {
   return {
     athleteId: "ath-1",
     athleteName: "Léa Martin",
+    athleteAvatar: { imageUrl: null, color: "sage" },
     plan: null,
     unreadFeedbacks: 2,
     oldestUnreadFeedbackId: "f-1",

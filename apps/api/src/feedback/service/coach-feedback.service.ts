@@ -269,9 +269,9 @@ export class CoachFeedbackService {
     );
     const readAt = new Map(reads.map((read) => [read.sessionFeedbackId, read.readAt]));
 
-    // Le coach suit N athlètes : sans le nom, la liste serait une suite d'ids opaques. Les auteurs
-    // des réponses dans le même appel.
-    const names = await this.users.namesByIds([
+    // Le coach suit N athlètes : sans le nom, la liste serait une suite d'ids opaques — et la
+    // pastille (#119) les reconnaît d'un coup d'œil. Les auteurs des réponses dans le même appel.
+    const identities = await this.users.identitiesByIds([
       ...feedbacks.map((feedback) => feedback.athleteId),
       ...[...replies.values()].map((reply) => reply.senderId),
     ]);
@@ -281,14 +281,15 @@ export class CoachFeedbackService {
       // pas un cas métier — on lève plutôt que d'afficher un trou (règle n°5).
       const missing = `[feedback] débrief ${feedback.id} sans séance ou sans athlète résolu`;
       const session = required(sessionById.get(feedback.scheduledSessionId), missing);
-      const athleteName = required(names.get(feedback.athleteId), missing);
+      const athlete = required(identities.get(feedback.athleteId), missing);
       const reply = replies.get(feedback.id);
       return {
         id: feedback.id,
         scheduledSessionId: feedback.scheduledSessionId,
         planId: session.planId,
         athleteId: feedback.athleteId,
-        athleteName,
+        athleteName: athlete.name,
+        athleteAvatar: athlete.avatar,
         sessionTitle: session.title,
         scheduledDate: toIsoDate(session.scheduledDate),
         content: feedback.content,
@@ -302,7 +303,7 @@ export class CoachFeedbackService {
                 at: reply.createdAt.toISOString(),
                 coachId: reply.senderId,
                 coachName: required(
-                  names.get(reply.senderId),
+                  identities.get(reply.senderId)?.name,
                   `[feedback] auteur ${reply.senderId} de la réponse au débrief ${feedback.id} non résolu`,
                 ),
               },

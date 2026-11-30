@@ -23,6 +23,11 @@ vi.mock("@/feature/account/api", async (importOriginal) => {
   return { ...original, capabilityApi: { ...original.capabilityApi, update: vi.fn() } };
 });
 
+// Éprouvée à part (`AvatarSection.test.tsx`) : ici, seule sa place dans le profil compte.
+vi.mock("@/feature/account/component/AvatarSection", () => ({
+  AvatarSection: () => <span>avatar-section</span>,
+}));
+
 // Éprouvée à part (`LanguageSection.test.tsx`) : ici, seule sa place dans le profil compte.
 vi.mock("@/feature/account/component/LanguageSection", () => ({
   LanguageSection: () => <span>language-section</span>,
@@ -98,6 +103,12 @@ describe("ProfileScreen", () => {
     expect(screen.getByText("legal.privacy")).toBeTruthy();
     expect(screen.getByText("legal.legalNotice")).toBeTruthy();
     expect(screen.getByText("legal.terms")).toBeTruthy();
+  });
+
+  it("règle la pastille du compte sur place (#119)", () => {
+    renderRn(<ProfileScreen />);
+
+    expect(screen.getByText("avatar-section")).toBeTruthy();
   });
 
   it("règle la langue du compte sur place (#88)", () => {

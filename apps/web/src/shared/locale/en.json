@@ -1807,6 +1807,34 @@
         "ACTIVE_COACH": "You're still linked to a coach: leave them from “My coaches”, then you'll be able to remove this role."
       }
     },
+    "avatar": {
+      "title": "Profile picture",
+      "description": "What your coaches and athletes see next to your name: your photo, or your initials in the colour of your choice.",
+      "choose": "Choose a photo",
+      "change": "Change photo",
+      "sending": "Sending…",
+      "useInitials": "Use my initials",
+      "colors": "Initials colour",
+      "color": {
+        "sage": "Sage",
+        "sand": "Sand",
+        "lavender": "Lavender",
+        "slate": "Slate",
+        "rust": "Rust",
+        "rose": "Rose",
+        "olive": "Olive",
+        "teal": "Teal"
+      },
+      "toast": {
+        "photoSaved": "Photo saved",
+        "photoRemoved": "Photo removed: your initials replace it",
+        "colorSaved": "Colour saved"
+      },
+      "error": {
+        "unreadable": "This image can't be read. Choose a JPEG, PNG or WebP photo.",
+        "load": "Your picture couldn't be loaded. You can still upload a photo."
+      }
+    },
     "language": {
       "title": "Language",
       "description": "The language of the app, your emails and your notifications.",

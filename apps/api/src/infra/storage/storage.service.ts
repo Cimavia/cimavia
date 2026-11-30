@@ -432,6 +432,36 @@ export class StorageService {
     return getSignedUrl(signer, command, { expiresIn: ttl });
   }
 
+  /**
+   * URL GET signée qui reste LA MÊME pendant une fenêtre de `window` secondes — pour un objet
+   * affiché dans une liste rafraîchie en boucle : la photo de profil (#118).
+   *
+   * `createDownloadUrl` signe à l'instant : chaque rafraîchissement de la messagerie rendrait une
+   * URL neuve pour chaque pastille, et le navigateur comme le téléphone retéléchargeraient toutes
+   * les photos à chaque passage, en clignotant. Ici la signature est datée du début de la fenêtre,
+   * et valable deux fenêtres : délivrée n'importe quand dans la sienne, l'URL vit encore au moins
+   * `window` secondes — le `max-age` que l'objet porte en réponse, pour que le cache ne garde
+   * jamais une URL expirée. Le TTL reste court : `2 × window` au plus.
+   *
+   * Réservée aux objets IMMUABLES sous leur clé (une clé par envoi, `buildObjectKey`) : le cache
+   * servirait sinon l'ancienne version jusqu'à la fenêtre suivante.
+   */
+  async createCacheableDownloadUrl(
+    key: string,
+    window = SIGNED_URL_TTL_SECONDS,
+    now = new Date(),
+  ): Promise<string> {
+    const { signer, bucket } = this.require();
+    const windowMs = window * 1000;
+    const signingDate = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      ResponseCacheControl: `private, max-age=${window}`,
+    });
+    return getSignedUrl(signer, command, { expiresIn: 2 * window, signingDate });
+  }
+
   async deleteObject(key: string): Promise<void> {
     const { client, bucket } = this.require();
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));

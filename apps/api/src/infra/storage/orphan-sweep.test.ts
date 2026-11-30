@@ -7,12 +7,13 @@ const OLD = new Date(NOW.getTime() - ORPHAN_GRACE_MS);
 const UUID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 describe("familyOf", () => {
-  // Les préfixes réels des quatre services, passés par la vraie construction de clé.
+  // Les préfixes réels des cinq services, passés par la vraie construction de clé.
   it.each([
     ["exercise", "coach/c1/exercises/e1/"],
     ["feedback", "athlete/a1/feedback/s1/"],
     ["invoice", "athlete/a1/invoice/p1/"],
     ["conversation", "conversation/k1/"],
+    ["avatar", "user/u1/avatar/"],
   ] as const)("reconnaît une clé %s construite par l'API", (family, prefix) => {
     expect(familyOf(buildObjectKey(prefix, "topo.pdf"))).toBe(family);
   });
@@ -22,6 +23,7 @@ describe("familyOf", () => {
     ["un suffixe sans uuid", "coach/c1/exercises/e1/topo.pdf"],
     ["un sous-dossier sous le préfixe", `conversation/k1/sous/${UUID}-a.m4a`],
     ["un segment manquant", `coach/c1/exercises/${UUID}-topo.pdf`],
+    ["une photo hors du dossier avatar", `user/u1/${UUID}-moi.jpg`],
     ["un nom non assaini", `athlete/a1/feedback/s1/${UUID}-ma voie.jpg`],
     ["la racine", `${UUID}-topo.pdf`],
   ])("ne reconnaît pas %s", (_, key) => {

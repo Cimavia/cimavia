@@ -11,6 +11,7 @@ const OVERDUE: InvoiceDto = {
   myAccess: { level: MyAccessLevel.OWNER, via: null },
   athleteId: "usr_lea",
   athleteName: "Léa Bonnet",
+  athleteAvatar: null,
   planId: "pln_1",
   planTitle: "Prépa bloc hiver",
   period: "2026-08",

@@ -104,6 +104,7 @@ function plan(
     coachGrants: null,
     athleteId: "athlete-1",
     athleteName: "Ada",
+    athleteAvatar: { imageUrl: null, color: "sage" },
     athleteEmail: "ada@test.fr",
     title: "Cycle force",
     description: null,

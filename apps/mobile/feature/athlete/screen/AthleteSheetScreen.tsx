@@ -3,7 +3,6 @@ import {
   type AthleteSheetDto,
   athleteSheetDraft,
   type CoachAthleteDto,
-  initialsOf,
   isEndedLink,
   type UpdateAthleteSheetInput,
 } from "@cmv/shared";
@@ -16,7 +15,7 @@ import {
   useAthletes,
   useSaveAthleteSheet,
 } from "@/feature/athlete/hook/useAthletes";
-import { CmvButton, CmvErrorState, CmvScreen, CmvText } from "@/shared/component";
+import { CmvAvatar, CmvButton, CmvErrorState, CmvScreen, CmvText } from "@/shared/component";
 import { CmvTextField } from "@/shared/component/CmvTextField";
 import { OfflineBanner } from "@/shared/component/OfflineBanner";
 import { useAthleteLabel } from "@/shared/hook/useAthleteLabel";
@@ -77,13 +76,12 @@ function AthleteIdentity({ athlete }: Readonly<{ athlete: CoachAthleteDto | null
 
   return (
     <View className="flex-row items-center gap-3">
-      {/* Fond NEUTRE : colorer une pastille par personne demanderait une palette décorative que
-          `@cmv/tokens` n'a pas — ses familles sont des ÉTATS (arbitrage #37). */}
-      <View className="h-11 w-11 items-center justify-center rounded-md bg-cmv-surface-hi">
-        <CmvText className="font-cmv-display text-cmv-text-mid">
-          {initialsOf(athlete?.athleteName ?? "")}
-        </CmvText>
-      </View>
+      {/* Sans la liste (pas encore là), un fond neutre sans initiale : rien n'est inventé. */}
+      <CmvAvatar
+        name={athlete?.athleteName ?? ""}
+        avatar={athlete?.athleteAvatar ?? null}
+        size="header"
+      />
 
       <View className="flex-1 gap-1">
         {/* « — » si la liste n'est pas (encore) là : on ne fabrique pas un nom depuis l'id. */}

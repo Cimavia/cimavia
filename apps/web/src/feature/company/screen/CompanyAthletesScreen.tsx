@@ -56,7 +56,7 @@ function AthletesTable({ members: athletes }: Readonly<{ members: OrganizationAt
       {athletes.map((athlete) => (
         <div key={athlete.athleteId} className={cn(GRID, COMPANY_ROW)}>
           <span className="flex items-center gap-cmv-sm">
-            <CmvAvatar name={athlete.name} />
+            <CmvAvatar name={athlete.name} avatar={athlete.avatar} />
             <span className="text-cmv-text-hi">{athlete.name}</span>
           </span>
           <span className="text-cmv-text-mid">{athlete.email}</span>
@@ -84,7 +84,7 @@ function AthleteCoaches({ coaches }: Readonly<{ coaches: OrganizationAthleteDto[
     <ul className="flex flex-col gap-cmv-xs">
       {coaches.map((coach) => (
         <li key={coach.coachId} className="flex items-center gap-cmv-sm">
-          <CmvAvatar name={coach.name} />
+          <CmvAvatar name={coach.name} avatar={coach.avatar} />
           <span className="text-cmv-text-mid">{coach.name}</span>
         </li>
       ))}

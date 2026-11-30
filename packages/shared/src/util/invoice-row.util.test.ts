@@ -23,9 +23,11 @@ const ADRIEN = { athleteId: "ath_adrien", athleteName: "Adrien Roux" };
 /** Une facture réduite à ce dont la ligne dépend — le DTO complet n'apporterait rien au test. */
 function invoice(
   athlete: { athleteId: string; athleteName: string },
-  fields: Omit<InvoiceRowSource, "athleteId" | "athleteName" | "paidAt"> & { paidAt?: string },
+  fields: Omit<InvoiceRowSource, "athleteId" | "athleteName" | "athleteAvatar" | "paidAt"> & {
+    paidAt?: string;
+  },
 ): InvoiceRowSource {
-  return { ...athlete, paidAt: null, ...fields };
+  return { ...athlete, athleteAvatar: null, paidAt: null, ...fields };
 }
 
 // Léa : trois retards (le plus ancien au 18 juin, soit 68 jours) et deux factures réglées.
@@ -116,6 +118,21 @@ describe("buildInvoiceAthleteRows", () => {
   it("rend null sur une liste absente, pour ne pas annoncer un écran vide sur une panne", () => {
     expect(buildInvoiceAthleteRows(null, TODAY)).toBeNull();
     expect(buildInvoiceAthleteRows(undefined, TODAY)).toBeNull();
+  });
+
+  // La ligne porte la pastille de l'athlète (#119) ; `null` pour un parti (#256), sans visage.
+  it("reprend la pastille de l'athlète de ses factures", () => {
+    const avatar = { imageUrl: "https://s3.test/lea.jpg", color: "rose" as const };
+    const due = { period: "2026-08", amountCents: 4_000, status: InvoiceStatus.PENDING };
+    const rows = buildInvoiceAthleteRows(
+      [
+        { ...invoice(LEA, { ...due, dueDate: "2026-09-01" }), athleteAvatar: avatar },
+        invoice(THEO, { ...due, dueDate: "2026-09-01" }),
+      ],
+      TODAY,
+    );
+
+    expect(rows?.map((row) => row.athleteAvatar)).toEqual([avatar, null]);
   });
 
   it("ne compose une ligne que pour les athlètes FACTURÉS", () => {

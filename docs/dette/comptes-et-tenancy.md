@@ -47,11 +47,10 @@ liste des domaines vivent dans l'index.
 > (`@default(ACTIVE)`, et `InvitationService` pose `ACTIVE`), et les services filtrent sur `ACTIVE`.
 > Une colonne de badges tous identiques n'informe personne. Les clés i18n correspondantes ont été
 > purgées.
-> **(4)** la pastille d'identité est en **fond neutre** : colorer par personne demande une palette
-> *décorative* que `@cmv/tokens` n'a pas — ses familles sont des **états**, et les détourner ferait
-> lire une alerte là où il n'y a qu'un nom (cf. arbitrage #37). La couleur et la photo arrivent avec
-> l'épic [#117](https://github.com/Cimavia/cimavia/issues/117) ; `CmvAvatar` sait déjà rendre une
-> image, aucun DTO ne la sert encore.
+> **(4)** ~~la pastille d'identité est en **fond neutre**~~ — **RÉSOLU en #118/#119** : la famille
+> *décorative* `decor` est entrée dans `@cmv/tokens`, distincte des familles d'**états** (arbitrage
+> #37), et chaque ligne porte la photo ou les initiales colorées de l'athlète. Voir « Photo de
+> profil » plus bas.
 > **(5)** le **chevron de fin de ligne** attend sa destination : il reviendra avec une route
 > `/athletes/$athleteId`. En attendant, c'est le bouton « Fiche » qui ouvre le panneau — un chevron
 > qui n'ouvre qu'un tiroir mentirait sur ce qui suit.
@@ -1668,3 +1667,58 @@ liste des domaines vivent dans l'index.
 >   listes que chaque proxy allonge, le défaut même qu'elle remplace.
 > - **Sans la variable** (local, e2e), rien ne change : Better Auth compte `127.0.0.1` en
 >   développement et en test, où sa limite est de toute façon éteinte ; Nest compte la connexion.
+
+## Photo de profil ([#117](https://github.com/Cimavia/cimavia/issues/117))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| PP-1 | **L'émetteur entreprise d'une invitation sert encore `coachNames`**, les noms seuls, à côté de `coaches` qui les porte avec leur pastille : un APK d'avant #119, ou un onglet resté ouvert, valide la réponse contre l'ancien schéma, et sans ce champ il refuserait TOUTE la liste des invitations. À retirer (schéma, `organizationIssuer`, fixtures) une fois l'APK suivant installé chez les athlètes de la bêta. L'inverse n'est pas couvert : un APK neuf contre une API d'avant #119 ne trouve pas `coaches` — l'API se promeut avant l'APK, ou avec. | 🟢 | — *(à retirer à la promotion qui suit #119 ; pas d'issue pour un champ à supprimer)* |
+| PP-2 | **Une photo lue hors ligne, après l'expiration de son URL signée, s'affiche en initiales** : le cache des requêtes, persisté sur le téléphone, garde l'URL que la fenêtre de `createCacheableDownloadUrl` a signée ; passé ce délai, l'image ne charge plus et `CmvAvatar` retombe sur les initiales (`onError`) jusqu'au prochain chargement en ligne. Repli volontaire : la couleur et les initiales restent justes, et la personne reste reconnaissable. | 🟢 | — *(hors ligne seulement, sans perte d'information)* |
+
+> **Tranché en [#118](https://github.com/Cimavia/cimavia/issues/118) /
+> [#119](https://github.com/Cimavia/cimavia/issues/119)** (2026-11-30 ; la couleur nullable, les huit
+> teintes, la photo partout et le compte Entreprise sont des choix de Kylian) :
+>
+> - **La couleur est nullable** (`User.avatarColor`) : `null` veut dire « jamais choisie », et la
+>   teinte se tire alors de l'id (`avatarColorOf`, `@cmv/shared`) — stable d'une session à l'autre,
+>   sans migration de données pour les comptes existants. Une teinte choisie se garde ; revenir au
+>   tirage n'est pas offert, la teinte tirée étant une teinte comme une autre.
+> - **Huit teintes, une famille à part** (`decor`) : une pastille distingue deux personnes, elle ne
+>   signale rien. Les familles d'état (`success`, `error`…) restent réservées aux états.
+> - **Une teinte stockée inconnue retombe sur le tirage** (`avatarColorOf`) : la colonne est un
+>   texte, et une teinte retirée du nuancier un jour ne doit pas casser la lecture de tous ceux qui
+>   l'avaient choisie. L'écriture, elle, n'accepte que les huit teintes (`PATCH /me/avatar`).
+> - **La photo suit le nom, partout où une pastille apparaît** : relations, invitations, messagerie,
+>   débriefs, factures, cycles, pages de l'entreprise. Elle est lue avec le nom par
+>   `UserDirectoryService.identitiesByIds` (client de base, ids issus de lignes déjà scopées) :
+>   quiconque voit un nom voit la pastille qui va avec, rien de plus.
+> - **Tout compte a une pastille, Entreprise comprise** (son logo) : `/me/avatar` n'exige aucune
+>   capacité, et la cible est toujours l'acteur.
+> - **Les listes signent les pastilles sans repli** (tranché en revue de la PR #940) : une ligne
+>   qui cite une photo appelle le storage, et un storage non configuré (`S3_*` absentes) fait
+>   répondre 503 à toute la liste. Voulu : la signature est un calcul local, qui n'échoue que sur
+>   cette configuration — et une photo n'existe que si le storage l'était à l'envoi. Rendre
+>   `imageUrl: null` ferait dire à `null` deux choses, « pas de photo » et « storage absent »
+>   (règle dure n°5), et masquerait une instance mal configurée. Les pièces jointes de la messagerie
+>   en dépendaient déjà.
+> - **Deux gestes concurrents du même compte ne s'écrasent pas** : la photo s'écrit sous celle
+>   qui a été LUE (`updateMany` filtré sur `avatarPath`). Le geste devancé — un retrait au
+>   téléphone pendant un envoi au web — répond 409, et la photo qu'il venait d'envoyer part à la
+>   purge : rien ne la cite.
+> - **Une seule porte d'écriture** : `/me/avatar`. Le champ `image` de Better Auth est vidé à
+>   l'inscription et refusé sur `/update-user` — sinon n'importe quelle URL, hors de notre storage,
+>   s'afficherait chez les autres.
+> - **URL signée stable par fenêtre** (`createCacheableDownloadUrl`) : la messagerie rafraîchie en
+>   boucle rend la même URL, que le navigateur et le téléphone gardent en cache. Réservée aux objets
+>   immuables sous leur clé — une photo remplacée prend une clé neuve, l'ancienne part à la purge.
+> - **Le client cadre et réduit** : carré central (`avatarCropOf`), 512 px au plus, en JPEG — sauf
+>   une image qui peut être transparente (PNG, WebP, GIF), gardée en PNG : le logo d'une entreprise
+>   aurait sinon un fond noir (`avatarEncodingOf`). Le storage ne relit que le type et le poids
+>   (2 Mo au plus) ; la dimension reste une cible, pas une borne vérifiée — l'API ne voit jamais le
+>   binaire. Le nom envoyé est neutre (`photo.jpg`, `photo.png`) : celui d'origine dirait parfois
+>   plus qu'on ne croit.
+> - **Le nuancier ne s'offre que sans photo** : la couleur ne se voit qu'aux initiales.
+> - **Un athlète parti (#256) n'a plus de pastille** sur les factures qui gardent son nom figé
+>   (`athleteAvatar: null`) : plus de visage ni de couleur à prêter à qui n'existe plus.
+> - **Sa propre pastille ne rafraîchit que l'écran Compte** : les listes où l'on apparaît sont celles
+>   des AUTRES, qui la relisent à leur prochain chargement.

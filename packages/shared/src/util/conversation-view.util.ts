@@ -1,4 +1,5 @@
 import type { TrainingCapability } from "../capability";
+import type { AvatarDto } from "../dto/avatar.schema";
 import {
   type ConversationCandidatesDto,
   type ConversationDto,
@@ -252,7 +253,11 @@ export function selectedCandidates(
  * la provenance du lien côté athlète (« via F »), les entreprises communes côté Coach ; `null`
  * pour un athlète ou un lien direct, que la ligne dit par la seule capacité.
  */
-export type CandidateRow = ParticipantRef & { name: string; organizations: string | null };
+export type CandidateRow = ParticipantRef & {
+  name: string;
+  avatar: AvatarDto;
+  organizations: string | null;
+};
 
 /** Les candidats en lignes à cocher, athlètes puis Coachs — même rendu sur le web et le mobile. */
 export function candidateRows(candidates: ConversationCandidatesDto): {
@@ -264,12 +269,14 @@ export function candidateRows(candidates: ConversationCandidatesDto): {
       userId: athlete.userId,
       capability: "athlete",
       name: athlete.name,
+      avatar: athlete.avatar,
       organizations: null,
     })),
     coaches: candidates.coaches.map((coach) => ({
       userId: coach.userId,
       capability: "coach",
       name: coach.name,
+      avatar: coach.avatar,
       organizations:
         coach.organizationNames.length === 0 ? null : coach.organizationNames.join(", "),
     })),

@@ -31,6 +31,7 @@ import {
 import { type AccessGesture, AccessService } from "../../access/service/access.service";
 import { holdActiveLink } from "../../account/coach-athlete.lock";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
+import { StorageService } from "../../infra/storage/storage.service";
 import { InvoiceService } from "../../invoice/service/invoice.service";
 import { NotificationService } from "../../notification/notification.service";
 import { ReminderService } from "../../reminder/service/reminder.service";
@@ -44,6 +45,7 @@ import {
   COACH_PLAN_COUNTS_INCLUDE,
   COACH_PLAN_DETAIL_INCLUDE,
   type PlanAccess,
+  planAthleteAvatar,
   toPlanDto,
   toPlanSummaryDto,
 } from "../plan.mapper";
@@ -69,6 +71,7 @@ export class PlanService {
     private readonly planAccess: PlanAccessService,
     private readonly purge: ObjectPurgeService,
     private readonly notifications: NotificationService,
+    private readonly storage: StorageService,
   ) {}
 
   async create(input: CreatePlanInput): Promise<PlanDto> {
@@ -117,7 +120,11 @@ export class PlanService {
       }),
       this.access.context(),
     ]);
-    return plans.map((plan) => toPlanSummaryDto(plan, planAccessOf(plan, context)));
+    return Promise.all(
+      plans.map(async (plan) =>
+        toPlanSummaryDto(plan, planAccessOf(plan, context), await this.athleteAvatarOf(plan)),
+      ),
+    );
   }
 
   async get(id: string): Promise<PlanDto> {
@@ -393,7 +400,11 @@ export class PlanService {
       this.getDetailOrThrow(id, db),
       context ?? this.access.context(),
     ]);
-    return toPlanDto(plan, planAccessOf(plan, actor));
+    return toPlanDto(plan, planAccessOf(plan, actor), await this.athleteAvatarOf(plan));
+  }
+
+  private athleteAvatarOf(plan: Parameters<typeof planAthleteAvatar>[0]) {
+    return planAthleteAvatar(plan, (key) => this.storage.createCacheableDownloadUrl(key));
   }
 
   /**

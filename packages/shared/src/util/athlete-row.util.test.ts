@@ -16,8 +16,16 @@ import { InvoiceState } from "./invoice.util";
 // 2026-10-19 est un lundi ; les cycles démarrent un lundi (planStartDateSchema).
 const TODAY = "2026-10-26";
 
-const LEA = { athleteId: "ath_lea", athleteName: "Léa Moreau" };
-const NOAH = { athleteId: "ath_noah", athleteName: "Noah Fontaine" };
+const LEA = {
+  athleteId: "ath_lea",
+  athleteName: "Léa Moreau",
+  athleteAvatar: { imageUrl: null, color: "rose" as const },
+};
+const NOAH = {
+  athleteId: "ath_noah",
+  athleteName: "Noah Fontaine",
+  athleteAvatar: { imageUrl: "https://s3.test/noah.jpg", color: "teal" as const },
+};
 
 // Cycle de Léa : démarré le 2026-10-19, 4 semaines → on est dans la S2 au 2026-10-26.
 const LEA_PLAN = {
@@ -40,7 +48,13 @@ const FULL: AthleteRowsInput = {
     {
       kind: "DIRECT",
       participants: [
-        { userId: LEA.athleteId, name: "Léa", capability: "athlete", lastReadAt: null },
+        {
+          userId: LEA.athleteId,
+          name: "Léa",
+          avatar: { imageUrl: null, color: "sage" },
+          capability: "athlete",
+          lastReadAt: null,
+        },
       ],
       unreadCount: 3,
     },
@@ -48,8 +62,20 @@ const FULL: AthleteRowsInput = {
     {
       kind: "GROUP",
       participants: [
-        { userId: LEA.athleteId, name: "Léa", capability: "athlete", lastReadAt: null },
-        { userId: "coach_m", name: "M", capability: "coach", lastReadAt: null },
+        {
+          userId: LEA.athleteId,
+          name: "Léa",
+          avatar: { imageUrl: null, color: "sage" },
+          capability: "athlete",
+          lastReadAt: null,
+        },
+        {
+          userId: "coach_m",
+          name: "M",
+          avatar: { imageUrl: null, color: "sage" },
+          capability: "coach",
+          lastReadAt: null,
+        },
       ],
       unreadCount: 7,
     },
@@ -294,6 +320,7 @@ describe("buildAthleteRows", () => {
     expect(noah).toEqual({
       athleteId: NOAH.athleteId,
       athleteName: NOAH.athleteName,
+      athleteAvatar: NOAH.athleteAvatar,
       plan: null,
       unreadFeedbacks: 0,
       oldestUnreadFeedbackId: null,
@@ -306,6 +333,7 @@ describe("buildAthleteRows", () => {
 const BLANK: AthleteRow = {
   athleteId: "ath_blank",
   athleteName: "",
+  athleteAvatar: { imageUrl: null, color: "sage" },
   plan: null,
   unreadFeedbacks: 0,
   oldestUnreadFeedbackId: null,

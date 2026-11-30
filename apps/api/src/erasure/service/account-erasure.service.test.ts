@@ -20,6 +20,7 @@ function emptyTx(deleted: number) {
   const table = {
     findMany: async () => [],
     findFirst: async () => null,
+    findUnique: async () => null,
     updateMany: async () => ({ count: 0 }),
     createMany: async () => ({ count: 0 }),
     deleteMany: async () => ({ count: deleted }),
