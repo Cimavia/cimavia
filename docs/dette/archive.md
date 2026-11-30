@@ -194,6 +194,12 @@ l'[index](../dette-technique.md).
 |---|---|---|---|
 | ~~P2-1~~ / ~~P3-2~~ | ~~**Nouveau déclencheur**~~ : vider la semaine cible cascade ses `ScheduledSessionExerciseDocument` **sans** passer par `deleteObjectIfUnreferenced`. Si la cible portait la dernière copie d'une clé dont l'exercice de bibliothèque est déjà supprimé, l'objet reste orphelin. Le *collage*, lui, va dans le sens sûr (plus de copies = plus de références = objet retenu, jamais purgé pendant qu'il sert). | ✅ | résolue en [#72](https://github.com/Cimavia/cimavia/issues/72) — l'objet que la dernière copie laisse est ramassé par le balayage |
 
+### Post-MVP — Plage d'une semaine à cheval sur deux mois ([#322](https://github.com/Cimavia/cimavia/issues/322))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~DR-1~~ | ~~**L'ordre jour/mois de la plage est pensé pour le français**~~ : `formatIsoDateRange` (`@cmv/shared`) posait les deux bornes côte à côte, chacune formatée seule — « 12 – Oct 18 » en `en-US`. | ✅ | résolue en [#89](https://github.com/Cimavia/cimavia/issues/89) — le mois partagé s'écrit du côté où la langue le place (« Oct 12 – 18 »), lu sur un rendu réel (`dayLeads`), toujours sans `formatRange` |
+
 ## Qualité et dépôt
 
 ### Post-MVP — Qualité & analyse statique
