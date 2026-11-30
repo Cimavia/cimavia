@@ -40,7 +40,7 @@ type DosageProgressionRowProps = {
  * enregistré nulle part.
  */
 export function DosageProgressionRow(props: Readonly<DosageProgressionRowProps>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { slots, start, measure, names, unit, show, onApply, onClose } = props;
   const stepId = useId();
   const directionId = useId();
@@ -49,7 +49,7 @@ export function DosageProgressionRow(props: Readonly<DosageProgressionRowProps>)
   useEffect(() => stepRef.current?.focus(), []);
   const [direction, setDirection] = useState<ProgressionDirection>(ProgressionDirection.ADD);
   const [text, setText] = useState("");
-  const amount = readAmount(text, measure);
+  const amount = readAmount(text, measure, i18n.language);
   const progression =
     amount === null ? null : dosageProgression(slots, measure, { direction, amount });
   // Sans départ, rien ne s'applique — mais ce n'est pas le pas qui est en cause.
@@ -170,10 +170,10 @@ function placeholderOf(measure: ProgressionMeasure): string {
 }
 
 /** Le pas tapé : des secondes pour une durée (« 15 s », « 1:30 »), sinon un nombre. */
-function readAmount(text: string, measure: ProgressionMeasure): number | null {
+function readAmount(text: string, measure: ProgressionMeasure, locale: string): number | null {
   return measure.kind === ProgressionMeasureKind.DURATION
     ? parseTrainingDuration(text)
-    : parseDecimal(text);
+    : parseDecimal(text, locale);
 }
 
 const steppedOf = (progression: DosageProgression) =>

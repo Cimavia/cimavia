@@ -389,6 +389,13 @@ liste des domaines vivent dans l'index.
 > dernier paramètre, comme les autres formateurs du paquet. La saisie (`parseDecimal`) accepte la
 > virgule ET le point, donc aucun séparateur de milliers : « 1.500 » vaut 1,5, et l'affichage
 > n'en met pas non plus (« 1500 »), pour qu'une valeur relue se ressaisisse telle quelle.
+>
+> **Tranché en [#89](https://github.com/Cimavia/cimavia/issues/89)** : l'anglais rend « 1,500 »
+> ambigu, puisque sa virgule groupe les milliers. Dans une langue où elle le fait (lu sur
+> `Intl.NumberFormat`, pas sur une table), `parseDecimal(input, locale)` REFUSE un entier de un à
+> trois chiffres suivi d'une virgule et de trois chiffres : la cellule signale l'erreur au lieu
+> d'enregistrer 1,5 pour 1 500 m. Deviner l'un ou l'autre se tromperait une fois sur deux ;
+> « 1500 » et « 1.5 » restent sans ambiguïté. Le français garde la virgule décimale partout.
 
 > **Tranché en [#299](https://github.com/Cimavia/cimavia/issues/299)** (Entrée transmet la valeur
 > validée, pas de mise à jour fonctionnelle) : l'issue proposait aussi de faire dériver l'ajout de

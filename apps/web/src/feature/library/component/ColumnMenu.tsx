@@ -109,8 +109,12 @@ const DEFAULT_FILL_STEP = "2";
  * palier et demi. Un pas nul ne remplirait rien d'autre qu'une colonne identique, ce que fait déjà
  * « Même valeur partout ».
  */
-function usableStep(text: string, valueType: MetricValueType | null): number | null {
-  const step = parseDecimal(text);
+function usableStep(
+  text: string,
+  valueType: MetricValueType | null,
+  locale: string,
+): number | null {
+  const step = parseDecimal(text, locale);
   if (step == null || step === 0) return null;
   if (valueType === MetricValueType.SCALE && !Number.isInteger(step)) return null;
   return step;
@@ -136,13 +140,13 @@ function FillActions({
   customMetrics,
   onFill,
 }: Readonly<FillActionsProps>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [step, setStep] = useState(DEFAULT_FILL_STEP);
 
   const valueType = metricValueTypeOf(metric, customMetrics);
   const scale = scaleFor(metric, customMetrics);
 
-  const parsedStep = usableStep(step, valueType);
+  const parsedStep = usableStep(step, valueType, i18n.language);
 
   /**
    * Les deux progressions, prêtes à jouer — ou `null` tant qu'il leur manque un pas lisible ou un

@@ -12,16 +12,33 @@
 // consigne sans que rien ne le signale.
 const DECIMAL_INPUT = /^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
 
+// Un entier de un à trois chiffres, une virgule, trois chiffres : « 1,500 », « 12,500 ».
+const COMMA_THOUSANDS = /^-?\d{1,3},\d{3}$/;
+
+/**
+ * La virgule groupe-t-elle les milliers dans cette langue ? « 1,000 » en anglais, « 1 000 » en
+ * français. Lu sur un rendu réel plutôt que sur une table de langues, comme `dayLeads`.
+ */
+function commaGroupsThousands(locale: string): boolean {
+  return new Intl.NumberFormat(locale).format(1000).includes(",");
+}
+
 /**
  * Une saisie libre → un nombre, ou `null` si elle n'en est pas un.
  *
  * La virgule et le point valent tous deux séparateur décimal : le clavier français sort l'un, le
  * pavé numérique l'autre, et refuser l'un des deux ferait échouer la moitié des saisies. Il n'y a
  * donc pas de séparateur de milliers — « 1.500 » vaut 1,5, jamais 1500.
+ *
+ * Sauf l'ambiguïté que la langue du lecteur crée (#89) : un anglophone qui tape « 1,500 » veut
+ * 1 500 m, et le lire 1,5 changerait la consigne sans un signal. La saisie est alors REFUSÉE — la
+ * cellule le dit — plutôt que devinée : « 1500 » et « 1.5 » restent sans ambiguïté. « 12,5 », une
+ * virgule qui ne précède pas trois chiffres, ne peut pas grouper des milliers, et passe.
  */
-export function parseDecimal(input: string | null | undefined): number | null {
+export function parseDecimal(input: string | null | undefined, locale: string): number | null {
   const value = input?.trim();
   if (!value || !DECIMAL_INPUT.test(value)) return null;
+  if (COMMA_THOUSANDS.test(value) && commaGroupsThousands(locale)) return null;
   return Number(value.replace(",", "."));
 }
 

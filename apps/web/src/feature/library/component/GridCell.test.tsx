@@ -56,7 +56,7 @@ function Controlled({
   );
 }
 
-function setup(metric: GridMetric, initial: MetricValue = null) {
+function setup(metric: GridMetric, initial: MetricValue = null, language?: string) {
   const onChange = vi.fn();
   const onCommitLine = vi.fn();
   const view = renderWithProviders(
@@ -66,13 +66,14 @@ function setup(metric: GridMetric, initial: MetricValue = null) {
       onChange={onChange}
       onCommitLine={onCommitLine}
     />,
+    { language },
   );
   return { ...view, onChange, onCommitLine };
 }
 
 /** Les cellules à saisie libre : un champ texte. */
-function setupInput(metric: GridMetric, initial: MetricValue = null) {
-  const view = setup(metric, initial);
+function setupInput(metric: GridMetric, initial: MetricValue = null, language?: string) {
+  const view = setup(metric, initial, language);
   return { ...view, input: view.getByRole("textbox") };
 }
 
@@ -127,6 +128,22 @@ describe("GridCell — nombre", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveValue("abc");
     expect(input).toHaveAccessibleDescription("library.builder.grid.numberInvalid");
+  });
+
+  // Un anglophone qui tape « 1,500 » veut 1 500 m : la cellule le refuse plutôt que d'enregistrer
+  // 1,5 (#89). C'est la langue de l'interface qui décide, pas une langue figée.
+  it("refuse « 1,500 » sous une interface anglaise, et le lit 1,5 sous une française", async () => {
+    const english = setupInput(load, null, "en");
+    await english.user.type(english.input, "1,500");
+    await english.user.tab();
+    expect(english.onChange).not.toHaveBeenCalled();
+    expect(english.input).toHaveAttribute("aria-invalid", "true");
+    english.unmount();
+
+    const french = setupInput(load, null, "fr");
+    await french.user.type(french.input, "1,500");
+    await french.user.tab();
+    expect(french.onChange).toHaveBeenCalledWith(1.5);
   });
 
   /**

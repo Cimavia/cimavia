@@ -24,11 +24,15 @@ import { createInstance, type i18n } from "i18next";
  * test qui l'a créée, et la langue réglée par l'un décrirait l'écran d'un autre. L'instance passe
  * donc par `I18nextProvider` (cf. `test/render.tsx`), qui la porte par le contexte React et meurt
  * avec le rendu.
+ *
+ * `language` règle `i18n.language` pour un écran dont la DÉCISION dépend de la langue — une saisie
+ * « 1,500 » refusée en anglais (#89). Les libellés restent des clés : aucune ressource n'est
+ * chargée, et une clé absente se rend elle-même.
  */
-export function createTestI18n(): i18n {
+export function createTestI18n(language = "cimode"): i18n {
   const instance = createInstance();
   instance.init({
-    lng: "cimode",
+    lng: language,
     fallbackLng: "cimode",
     resources: { cimode: { translation: {} } },
     interpolation: { escapeValue: false },

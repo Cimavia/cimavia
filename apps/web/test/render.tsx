@@ -44,10 +44,13 @@ type RenderWithProviders = RenderResult & {
  * côtés). Un test qui viendrait à dépendre d'un rendu intermédiaire n'a qu'à passer par ses propres
  * `await`, pas à rétablir le délai pour tous.
  */
-export function renderWithProviders(ui: ReactElement): RenderWithProviders {
+export function renderWithProviders(
+  ui: ReactElement,
+  { language }: Readonly<{ language?: string | undefined }> = {},
+): RenderWithProviders {
   const user = userEvent.setup({ delay: null });
   const { queryClient } = renderWithQueryClient();
-  const i18n = createTestI18n();
+  const i18n = createTestI18n(language);
 
   const result = render(ui, {
     wrapper: ({ children }: Readonly<{ children: ReactNode }>) => (
