@@ -147,6 +147,19 @@ describe("AvatarSection (mobile)", () => {
     });
   });
 
+  // Un autre appareil a changé la photo entre-temps : le message de l'API, et la pastille relue.
+  it("relit la pastille quand un autre appareil l'a devancée", async () => {
+    api.remove.mockRejectedValue(new ApiError(409, "Changée ailleurs", null));
+    api.get.mockResolvedValueOnce(PHOTO).mockResolvedValue(INITIALS);
+    renderRn(<AvatarSection />);
+
+    press(await screen.findByText("account.avatar.useInitials"));
+
+    expect(await screen.findByText("Changée ailleurs")).toBeTruthy();
+    await loaded();
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+
   it("ne demande rien quand la photothèque est refermée", async () => {
     vi.mocked(pickAvatarPhoto).mockResolvedValue(null);
     renderRn(<AvatarSection />);

@@ -166,6 +166,19 @@ describe("AvatarSection", () => {
     expect(api.attach).not.toHaveBeenCalled();
   });
 
+  // Un autre appareil a changé la photo entre-temps : le message de l'API, et la pastille relue.
+  it("relit la pastille quand un autre appareil l'a devancée", async () => {
+    api.remove.mockRejectedValue(new ApiError(409, "Changée ailleurs", null));
+    api.get.mockResolvedValueOnce(PHOTO).mockResolvedValue(INITIALS);
+    const { user } = renderWithProviders(<AvatarSection />);
+
+    await user.click(await screen.findByRole("button", { name: "account.avatar.useInitials" }));
+
+    expect(await screen.findByText("Changée ailleurs")).toBeInTheDocument();
+    await loaded();
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+
   it("revient aux initiales", async () => {
     api.get.mockResolvedValue(PHOTO);
     const { user } = renderWithProviders(<AvatarSection />);

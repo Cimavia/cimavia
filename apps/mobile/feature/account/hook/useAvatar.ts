@@ -1,4 +1,4 @@
-import type { AvatarColor, AvatarDto } from "@cmv/shared";
+import { ApiError, type AvatarColor, type AvatarDto } from "@cmv/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { avatarApi, avatarKeys } from "@/feature/account/api";
 import { pickAvatarPhoto } from "@/feature/account/lib/avatar-image";
@@ -19,6 +19,12 @@ function useAvatarMutation<Input>(mutationFn: (input: Input) => Promise<AvatarDt
     mutationFn,
     onSuccess: (avatar) => {
       if (avatar != null) queryClient.setQueryData(avatarKeys.mine, avatar);
+    },
+    // Devancé par un autre appareil (409) : la pastille affichée n'est plus la bonne, on la relit.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: avatarKeys.mine });
+      }
     },
   });
 }

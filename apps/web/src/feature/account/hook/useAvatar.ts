@@ -1,4 +1,4 @@
-import type { AvatarColor, AvatarDto } from "@cmv/shared";
+import { ApiError, type AvatarColor, type AvatarDto } from "@cmv/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { avatarApi, avatarKeys } from "@/feature/account/api";
 import { toAvatarFile, UnreadableAvatarImageError } from "@/feature/account/lib/avatar-image";
@@ -28,6 +28,10 @@ function useAvatarMutation<Input>(
       toast.onSuccess(successKey);
     },
     onError: (error) => {
+      // Devancé par un autre appareil (409) : la pastille affichée n'est plus la bonne, on la relit.
+      if (error instanceof ApiError && error.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: avatarKeys.mine });
+      }
       if (error instanceof UnreadableAvatarImageError) {
         toast.onFailure("account.avatar.error.unreadable", error);
         return;
