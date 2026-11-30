@@ -1,10 +1,13 @@
 import { Module } from "@nestjs/common";
 import { MailModule } from "../infra/mail/mail.module";
+import { StorageModule } from "../infra/storage/storage.module";
 import { AthleteSheetController } from "./controller/athlete-sheet.controller";
+import { AvatarController } from "./controller/avatar.controller";
 import { CapabilityController } from "./controller/capability.controller";
 import { InvitationController } from "./controller/invitation.controller";
 import { RelationController } from "./controller/relation.controller";
 import { AthleteSheetService } from "./service/athlete-sheet.service";
+import { AvatarService } from "./service/avatar.service";
 import { CapabilityService } from "./service/capability.service";
 import { CoachGraphService } from "./service/coach-graph.service";
 import { CounterpartService } from "./service/counterpart.service";
@@ -18,12 +21,14 @@ import { UserDirectoryService } from "./service/user-directory.service";
 @Module({
   // MailModule : le second canal d'une invitation nominative (#146), pour une adresse qui n'a pas
   // encore de compte. Importé et non global — l'envoi d'e-mails n'a pas à être visible partout.
-  imports: [MailModule],
+  // StorageModule : la photo de profil (#118), envoyée, signée et purgée comme tout média.
+  imports: [MailModule, StorageModule],
   controllers: [
     InvitationController,
     RelationController,
     AthleteSheetController,
     CapabilityController,
+    AvatarController,
   ],
   providers: [
     InvitationService,
@@ -31,6 +36,7 @@ import { UserDirectoryService } from "./service/user-directory.service";
     RelationEndService,
     AthleteSheetService,
     CapabilityService,
+    AvatarService,
     CounterpartService,
     UserDirectoryService,
     CoachGraphService,

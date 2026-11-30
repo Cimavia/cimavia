@@ -9,6 +9,7 @@ type ReferenceDb = Pick<
   | "message"
   | "invoice"
   | "pendingObjectDeletion"
+  | "user"
 >;
 
 /** Parmi `keys`, celles que cette colonne cite. */
@@ -67,6 +68,13 @@ export const OBJECT_KEY_COLUMNS: Readonly<Record<string, ColumnReader>> = {
         select: { documentPath: true },
       })
     ).map((row) => row.documentPath),
+  "User.avatarPath": async (db, keys) =>
+    (
+      await db.user.findMany({
+        where: { avatarPath: { in: keys } },
+        select: { avatarPath: true },
+      })
+    ).map((row) => row.avatarPath),
   "PendingObjectDeletion.key": async (db, keys) =>
     (
       await db.pendingObjectDeletion.findMany({

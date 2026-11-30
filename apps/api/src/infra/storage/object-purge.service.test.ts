@@ -21,6 +21,7 @@ function citingTables(cited: string[] = []) {
     scheduledSessionExerciseDocument: none(),
     feedbackMedia: none(),
     message: none(),
+    user: none(),
     invoice: {
       findMany: vi.fn(async ({ where }: { where: { documentPath: { in: string[] } } }) =>
         where.documentPath.in

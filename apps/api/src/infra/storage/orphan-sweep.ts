@@ -12,11 +12,11 @@ import type { StoredObject } from "./storage.service";
  */
 export const ORPHAN_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type ObjectFamily = "exercise" | "feedback" | "invoice" | "conversation";
+export type ObjectFamily = "exercise" | "feedback" | "invoice" | "conversation" | "avatar";
 
 /**
  * Le préfixe de chaque famille de clés, tel que les services le construisent (`documentKeyPrefix`,
- * `mediaKeyPrefix`, `invoiceDocumentKeyPrefix`, `messageMediaKeyPrefix`).
+ * `mediaKeyPrefix`, `invoiceDocumentKeyPrefix`, `messageMediaKeyPrefix`, `avatarKeyPrefix`).
  *
  * Recopiés et non importés : l'infra n'importe pas les features. Le désaccord ne peut aller que
  * dans le sens sûr — un préfixe changé dans son service rend ses nouvelles clés « inconnues »,
@@ -27,6 +27,7 @@ const FAMILY_PREFIXES: readonly (readonly [ObjectFamily, RegExp])[] = [
   ["feedback", /^athlete\/[^/]+\/feedback\/[^/]+\//],
   ["invoice", /^athlete\/[^/]+\/invoice\/[^/]+\//],
   ["conversation", /^conversation\/[^/]+\//],
+  ["avatar", /^user\/[^/]+\/avatar\//],
 ];
 
 /**

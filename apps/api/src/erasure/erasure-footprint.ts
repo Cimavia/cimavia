@@ -155,9 +155,12 @@ async function readObjectKeys(
     })),
     ...(await tx.message.findMany({ where: { senderId: userId, ...FILED }, select: PATH_ONLY })),
   ];
+  // Sa photo de profil (#118) : la ligne `user` part, rien d'autre ne la cite.
+  const user = await tx.user.findUnique({ where: { id: userId }, select: { avatarPath: true } });
   const paths = [
     ...rows.map((row) => row.storagePath),
     ...leavingInvoices.map((invoice) => invoice.documentPath),
+    user?.avatarPath ?? null,
   ];
   return [...new Set(paths.filter((path) => path != null))];
 }
