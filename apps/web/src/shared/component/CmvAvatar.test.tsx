@@ -44,13 +44,13 @@ describe("CmvAvatar", () => {
   });
 
   it("garde un fond neutre tant qu'aucune pastille n'est servie", () => {
-    const { container } = render(<CmvAvatar name="Léa Martin" />);
+    const { container } = render(<CmvAvatar name="Léa Martin" avatar={null} />);
 
     expect(container.firstChild).toHaveClass("bg-cmv-surface-hi", "text-cmv-text-mid");
   });
 
   it("grandit pour l'écran de compte", () => {
-    const { container } = render(<CmvAvatar name="Léa Martin" size="lg" />);
+    const { container } = render(<CmvAvatar name="Léa Martin" avatar={null} size="lg" />);
 
     expect(container.firstChild).toHaveClass("size-20");
   });

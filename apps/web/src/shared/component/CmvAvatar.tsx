@@ -34,10 +34,11 @@ const SIZES = {
 type CmvAvatarProps = {
   name: string;
   /**
-   * Sa photo et sa couleur, telles que l'API les sert. `null` : la personne n'est pas (encore)
-   * connue de l'écran — fond neutre, aucune couleur inventée.
+   * Sa photo et sa couleur, telles que l'API les sert. Requise : un appel qui l'oublierait
+   * retomberait sans bruit sur le fond neutre. `null` : la personne n'est pas (encore) connue de
+   * l'écran — fond neutre, aucune couleur inventée.
    */
-  avatar?: AvatarDto | null;
+  avatar: AvatarDto | null;
   size?: keyof typeof SIZES;
 };
 

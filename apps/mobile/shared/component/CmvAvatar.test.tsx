@@ -26,7 +26,7 @@ describe("CmvAvatar (mobile)", () => {
   });
 
   it("rend les initiales tant qu'aucune pastille n'est servie", () => {
-    renderRn(<CmvAvatar name="Léa Martin" />);
+    renderRn(<CmvAvatar name="Léa Martin" avatar={null} />);
 
     expect(screen.getByText("LM")).toBeTruthy();
   });
