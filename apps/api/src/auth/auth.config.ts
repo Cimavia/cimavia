@@ -2,6 +2,7 @@ import { expo } from "@better-auth/expo";
 import {
   EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
   Locale,
+  localeSchema,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   RESET_PASSWORD_TOKEN_TTL_SECONDS,
@@ -220,7 +221,8 @@ function clientIpOptions(header: string | null) {
 /**
  * Instance Better Auth branchée sur le PrismaClient **unique** de l'app (adapter Prisma).
  * Le profil (capacités, role, locale) vit sur `user` via additionalFields — validés côté app :
- * `role` ∈ Role, `locale` ∈ Locale. ADMIN n'est pas auto-assignable à l'inscription.
+ * `role` ∈ Role, `locale` ∈ Locale (`localeSchema`, #88). ADMIN n'est pas auto-assignable à
+ * l'inscription.
  *
  * Les capacités y sont déclarées, et ce n'est pas cosmétique : Better Auth ne renvoie dans
  * `session.user` que les champs DÉCLARÉS. Des colonnes Prisma seules ne remonteraient jamais
@@ -373,11 +375,18 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
          * poser un persona incohérent avec ses capacités.
          */
         role: { type: "string", required: false, input: false, defaultValue: Role.COACH },
+        /**
+         * Posée à l'inscription (la langue détectée) et changée dans le compte, par `/update-user`
+         * (#88). `validator` la borne aux langues que l'app parle, sur les deux routes : une
+         * `String` en base acceptait « de », et le compte retombait en français partout — écrans,
+         * e-mails, push — sans que rien ne le dise.
+         */
         locale: {
           type: "string",
           required: false,
           input: true,
           defaultValue: Locale.FR,
+          validator: { input: localeSchema },
         },
       },
     },
