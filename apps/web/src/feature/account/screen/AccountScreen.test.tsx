@@ -131,6 +131,8 @@ describe("AccountScreen — la suppression du compte (#795)", () => {
     expect(screen.queryByText("account.capabilities.title")).toBeNull();
     expect(screen.queryByTestId("notification-section")).toBeNull();
     expect(screen.getByRole("heading", { name: "legal.title" })).toBeInTheDocument();
+    // Elle lit l'app et reçoit des e-mails : sa langue se règle comme celle de tout compte (#88).
+    expect(screen.getByRole("heading", { name: "account.language.title" })).toBeInTheDocument();
   });
 
   // La garde garde l'écran monté sous la fenêtre de reconnexion : la session absente n'en fait pas
