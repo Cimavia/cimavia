@@ -91,6 +91,14 @@ function localeOf(user: unknown): string | null {
 const CAPABILITY_FIELDS = ["isCoach", "isAthlete", "isCompany", "role"] as const;
 
 /**
+ * `image`, champ standard de Better Auth, n'est jamais lu (#118) : la photo de profil vit dans
+ * `avatarPath`, écrit par `/me/avatar` seul. Better Auth le laisserait écrire tel quel, sans
+ * validation, à l'inscription comme par `/update-user` — une URL quelconque qu'un code futur
+ * prendrait pour une photo vérifiée. Il est donc vidé à la création et refusé à la mise à jour.
+ */
+const AVATAR_FIELDS = ["image"] as const;
+
+/**
  * Un drapeau de capacité lu sur l'utilisateur que passe Better Auth, `false` s'il manque. Même
  * raison que `localeOf` : déclarés en `additionalFields`, ils sont bien là, mais le type `User` de
  * la bibliothèque ne les porte pas.
@@ -401,7 +409,10 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
             await assertMayCreate(config.mayCreateAccount, user.email, capabilities);
             // `role` est DÉDUIT, jamais reçu (#12) : il ne dit plus ce qu'on a le droit de faire,
             // seulement où l'on atterrit.
-            return { data: { ...user, ...capabilities, role: personaOf(capabilities) } };
+            // `image` vidé et non refusé : un refus levé ici deviendrait un succès générique (#270).
+            return {
+              data: { ...user, ...capabilities, role: personaOf(capabilities), image: null },
+            };
           },
           /**
            * L'entreprise qu'ouvre un compte Entreprise (#600), du même id.
@@ -447,6 +458,17 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
                 // même réponse, que le champ soit fermé par la déclaration ou par ce hook.
                 code: "FIELD_NOT_ALLOWED",
                 message: `non modifiable par /update-user : ${locked.join(", ")} — passer par PATCH /me/capabilities`,
+              });
+            }
+            // Une VALEUR, pas une clé : `/update-user` passe toujours `image`, à `undefined` quand
+            // le client ne l'envoie pas — refuser la clé fermerait la route au simple renommage.
+            const avatar = AVATAR_FIELDS.filter(
+              (field) => (user as Record<string, unknown>)[field] !== undefined,
+            );
+            if (avatar.length > 0) {
+              throw APIError.from("BAD_REQUEST", {
+                code: "FIELD_NOT_ALLOWED",
+                message: `non modifiable par /update-user : ${avatar.join(", ")} — passer par /me/avatar`,
               });
             }
             return Promise.resolve();
