@@ -48,7 +48,11 @@ export function LanguageSection() {
         {t("account.language.title")}
       </CmvText>
       <CmvText className="text-cmv-text-mid text-sm">{t("account.language.description")}</CmvText>
-      <View accessibilityRole="radiogroup" className="flex-row gap-2">
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t("account.language.title")}
+        className="flex-row gap-2"
+      >
         {LOCALES.map((locale) => (
           <CmvToggleChip
             key={locale}

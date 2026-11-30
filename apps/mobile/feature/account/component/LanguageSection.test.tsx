@@ -38,6 +38,14 @@ describe("LanguageSection (mobile)", () => {
     expect(chip(container, FRENCH).getAttribute("aria-checked")).toBe("false");
   });
 
+  // C'est par cet écran qu'on retrouve son chemin dans une langue qu'on ne lit pas : le lecteur
+  // d'écran doit dire de quoi le groupe est le choix.
+  it("nomme le groupe des langues", () => {
+    renderRn(<LanguageSection />);
+
+    expect(screen.getByRole("radiogroup", { name: "account.language.title" })).toBeTruthy();
+  });
+
   it("enregistre la langue choisie sur le compte", async () => {
     const { container } = renderRn(<LanguageSection />);
 
