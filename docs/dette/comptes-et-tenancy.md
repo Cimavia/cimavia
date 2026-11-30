@@ -1694,6 +1694,17 @@ liste des domaines vivent dans l'index.
 >   quiconque voit un nom voit la pastille qui va avec, rien de plus.
 > - **Tout compte a une pastille, Entreprise comprise** (son logo) : `/me/avatar` n'exige aucune
 >   capacité, et la cible est toujours l'acteur.
+> - **Les listes signent les pastilles sans repli** (tranché en revue de la PR #940) : une ligne
+>   qui cite une photo appelle le storage, et un storage non configuré (`S3_*` absentes) fait
+>   répondre 503 à toute la liste. Voulu : la signature est un calcul local, qui n'échoue que sur
+>   cette configuration — et une photo n'existe que si le storage l'était à l'envoi. Rendre
+>   `imageUrl: null` ferait dire à `null` deux choses, « pas de photo » et « storage absent »
+>   (règle dure n°5), et masquerait une instance mal configurée. Les pièces jointes de la messagerie
+>   en dépendaient déjà.
+> - **Deux gestes concurrents du même compte ne s'écrasent pas** : la photo s'écrit sous celle
+>   qui a été LUE (`updateMany` filtré sur `avatarPath`). Le geste devancé — un retrait au
+>   téléphone pendant un envoi au web — répond 409, et la photo qu'il venait d'envoyer part à la
+>   purge : rien ne la cite.
 > - **Une seule porte d'écriture** : `/me/avatar`. Le champ `image` de Better Auth est vidé à
 >   l'inscription et refusé sur `/update-user` — sinon n'importe quelle URL, hors de notre storage,
 >   s'afficherait chez les autres.
