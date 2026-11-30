@@ -100,17 +100,17 @@ describe("ProfileScreen", () => {
     expect(screen.getByText("legal.terms")).toBeTruthy();
   });
 
-  /**
-   * L'assertion porte sur la CLÉ : le harnais rend la clé et perd l'interpolation, comme côté web.
-   * Ce qui s'éprouve est donc la décision de l'écran, pas la mise en forme du numéro — celle-là est
-   * couverte à 100 % par `app-version.util.test.ts`.
-   */
   it("règle la langue du compte sur place (#88)", () => {
     renderRn(<ProfileScreen />);
 
     expect(screen.getByText("language-section")).toBeTruthy();
   });
 
+  /**
+   * L'assertion porte sur la CLÉ : le harnais rend la clé et perd l'interpolation, comme côté web.
+   * Ce qui s'éprouve est donc la décision de l'écran, pas la mise en forme du numéro — celle-là est
+   * couverte à 100 % par `app-version.util.test.ts`.
+   */
   it("montre la version en pied d'écran", () => {
     renderRn(<ProfileScreen />);
 
