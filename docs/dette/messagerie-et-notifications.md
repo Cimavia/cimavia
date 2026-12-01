@@ -348,6 +348,19 @@ liste des domaines vivent dans l'index.
 > par cette route (`.strict()` refuse `status`) : il garde la sienne, pour qu'il n'existe qu'un seul
 > chemin vers une transition.
 
+> **Tranché en #136** (les gestes d'un rappel dû dans le centre) : **« Marquer fait » et
+> « Repousser », pas « Abandonner »**, sur web comme sur mobile. Les deux premiers sont ce qu'on fait
+> d'un rappel qu'on vient de lire ; abandonner est le geste rare, et trois boutons sur chaque entrée
+> feraient du centre une barre d'actions — il reste dans « Mes rappels », où le toucher de l'entrée
+> mène sur mobile (repli de #46). Les gestes passent par les hooks de « Mes rappels », qui
+> invalident déjà les deux racines de cache : rien n'est retiré à la main, c'est la relecture du
+> centre qui fait sortir l'entrée, le rappel n'étant plus dû. Chaque geste ayant sa mutation, ils
+> partagent un **verrou par rappel** (`reminderMutationFilters`, lu par `useReminderBusy`) : sans
+> lui, un report parti juste après « fait » redatait un rappel déjà soldé — la route de report ne
+> regarde pas le statut. Les gestes passent **sous** le texte sur les deux plateformes : sur mobile,
+> seul le texte ouvre la destination ; sur web, le panneau étroit de la cloche ne tient pas un
+> « Repousser » déplié à côté du libellé.
+
 > **Tranché en #349** (ce que devient le rappel d'une facture réglée ou annulée) : il est **clos**
 > (`DONE`) dans la transaction qui change le statut de la facture — pas purgé. La cible existe
 > toujours, seule la raison de relancer a disparu : ce n'est pas le cas de **R-4**, qui reste

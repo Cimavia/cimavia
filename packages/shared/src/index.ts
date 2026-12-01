@@ -82,7 +82,13 @@ export {
   toJsonPointer,
 } from "./api/problem";
 export type { ReminderApi } from "./api/reminder.api";
-export { createReminderApi, reminderKeys, reminderQueries } from "./api/reminder.api";
+export {
+  createReminderApi,
+  REMINDER_MUTATION_KEY,
+  reminderKeys,
+  reminderMutationFilters,
+  reminderQueries,
+} from "./api/reminder.api";
 export {
   EMAIL_VERIFICATION_TOKEN_TTL_HOURS,
   EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,

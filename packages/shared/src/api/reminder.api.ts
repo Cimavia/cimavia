@@ -35,6 +35,37 @@ export const reminderKeys = {
   summary: () => ["reminders", "summary"] as const,
 };
 
+/**
+ * La clé que porte toute mutation de rappel, posée par `useReminderMutation` des deux clients
+ * (#136). Ce n'est pas une lecture : aucune invalidation ne la vise, elle sert à RETROUVER les
+ * mutations en route.
+ */
+export const REMINDER_MUTATION_KEY = ["reminders", "mutation"] as const;
+
+/**
+ * Les mutations en route sur CE rappel (#136), au format des filtres de TanStack Query
+ * (`useIsMutating`). Chaque geste d'un rappel — fait, repousser — a sa propre mutation : sans ce
+ * filtre commun, « Repousser » restait ouvert pendant que « Marquer fait » partait, et un report
+ * arrivé après coup redatait un rappel déjà fait.
+ *
+ * Le rappel se reconnaît à l'`id` des variables, que portent le statut et le report ; une création
+ * n'en a pas et n'est jamais comptée.
+ */
+export function reminderMutationFilters(reminderId: string) {
+  return {
+    mutationKey: REMINDER_MUTATION_KEY,
+    predicate: (mutation: { state: { variables: unknown } }) => {
+      const variables = mutation.state.variables;
+      return (
+        typeof variables === "object" &&
+        variables !== null &&
+        "id" in variables &&
+        variables.id === reminderId
+      );
+    },
+  };
+}
+
 export type ReminderApi = {
   /**
    * Les rappels à traiter, le plus en retard en tête (#106) — `REMINDER_PAGE_SIZE` au plus, sans
