@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ReminderEntityType, ReminderStatus } from "../dto/reminder.schema";
 import type { ApiClient } from "./client";
-import { createReminderApi, reminderKeys, reminderQueries } from "./reminder.api";
+import {
+  createReminderApi,
+  REMINDER_MUTATION_KEY,
+  reminderKeys,
+  reminderMutationFilters,
+  reminderQueries,
+} from "./reminder.api";
 
 // Client factice : on n'exerce pas le réseau ici (c'est le rôle des e2e), mais le CONTRAT —
 // quel verbe sur quel chemin, avec quel corps. C'est ce qui casse en silence quand une route bouge.
@@ -165,5 +171,27 @@ describe("reminderQueries", () => {
       "/reminders/handled",
       "/reminders/summary",
     ]);
+  });
+});
+
+describe("reminderMutationFilters", () => {
+  const matches = (variables: unknown) =>
+    reminderMutationFilters("r_1").predicate({ state: { variables } });
+
+  // Le statut et le report portent l'id du rappel : l'un ferme l'autre (#136).
+  it("compte une mutation de statut ou de report sur ce rappel", () => {
+    expect(matches({ id: "r_1", status: ReminderStatus.DONE })).toBe(true);
+    expect(matches({ id: "r_1", input: { dueAt: "2026-12-02T08:00:00.000Z" } })).toBe(true);
+  });
+
+  it("ignore celles d'un autre rappel, et une création, qui n'a pas d'id", () => {
+    expect(matches({ id: "r_2", status: ReminderStatus.DONE })).toBe(false);
+    expect(matches({ entityType: ReminderEntityType.INVOICE, entityId: "inv_1" })).toBe(false);
+    expect(matches(undefined)).toBe(false);
+    expect(matches(null)).toBe(false);
+  });
+
+  it("ne cherche que sous la clé des mutations de rappel", () => {
+    expect(reminderMutationFilters("r_1").mutationKey).toBe(REMINDER_MUTATION_KEY);
   });
 });
