@@ -1,7 +1,7 @@
 import { REMINDER_SNOOZE_OPTIONS, snoozedDueAt } from "@cmv/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useUpdateReminder } from "@/feature/reminder/hook/useReminders";
+import { useReminderBusy, useUpdateReminder } from "@/feature/reminder/hook/useReminders";
 import { CmvButton } from "@/shared/component";
 
 // Valeurs attendues derrière les clés i18n assemblées de ce fichier — lues par
@@ -31,10 +31,12 @@ export function SnoozeReminderButton({ reminderId }: Readonly<SnoozeReminderButt
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const update = useUpdateReminder();
+  // Fermé aussi pendant un « marquer fait » du même rappel : repousser après coup le redaterait.
+  const busy = useReminderBusy(reminderId);
 
   if (!open) {
     return (
-      <CmvButton variant="ghost" onClick={() => setOpen(true)} disabled={update.isPending}>
+      <CmvButton variant="ghost" onClick={() => setOpen(true)} disabled={busy}>
         {t("reminder.snooze.label")}
       </CmvButton>
     );
@@ -46,7 +48,7 @@ export function SnoozeReminderButton({ reminderId }: Readonly<SnoozeReminderButt
         <CmvButton
           key={option}
           variant="secondary"
-          disabled={update.isPending}
+          disabled={busy}
           onClick={() => {
             update.mutate({ id: reminderId, input: { dueAt: snoozedDueAt(option, new Date()) } });
             setOpen(false);

@@ -2,11 +2,13 @@ import {
   type NotificationDto,
   NotificationEntityType,
   NotificationType,
+  ReminderStatus,
   toReminderFeedId,
 } from "@cmv/shared";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { notificationApi } from "@/feature/notification/api";
+import { reminderApi } from "@/feature/reminder/api";
 import { renderInRoute } from "../../../../test/render";
 import { NotificationBell } from "./NotificationBell";
 
@@ -32,6 +34,12 @@ vi.mock("@/feature/notification/api", async (importOriginal) => {
       markAllRead: vi.fn(async () => undefined),
     },
   };
+});
+
+// Le geste « fait » d'un rappel dû (#136) part par l'API des rappels, ses hooks restent les VRAIS.
+vi.mock("@/feature/reminder/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/feature/reminder/api")>();
+  return { ...actual, reminderApi: { ...actual.reminderApi, updateStatus: vi.fn() } };
 });
 
 const BELL = "notification.open";
@@ -280,21 +288,73 @@ describe("NotificationBell — le clic", () => {
 });
 
 describe("NotificationBell — les rappels dus", () => {
-  // Seul un rappel dû se repousse : une notification ordinaire n'a pas d'échéance.
-  it("offre de repousser un rappel dû, et lui seul", async () => {
-    const view = await mount([
-      notification({
-        id: toReminderFeedId("r_1"),
-        type: NotificationType.REMINDER_DUE,
-        subjectLabel: "Relancer Léa",
-      }),
-      READ_MESSAGE,
-    ]);
+  const DUE_REMINDER = notification({
+    id: toReminderFeedId("r_1"),
+    type: NotificationType.REMINDER_DUE,
+    subjectLabel: "Relancer Léa",
+  });
+  const MARK_DONE = "reminder.markDone";
+
+  // Seul un rappel dû se solde ou se repousse : une notification ordinaire n'a pas d'échéance.
+  it("offre de marquer fait et de repousser un rappel dû, et lui seul", async () => {
+    const view = await mount([DUE_REMINDER, READ_MESSAGE]);
     await openBell(view);
 
     const [reminderRow, messageRow] = await view.findAllByRole("listitem");
+    expect(reminderRow?.textContent).toContain(MARK_DONE);
     expect(reminderRow?.textContent).toContain("reminder.snooze.label");
+    expect(messageRow?.textContent).not.toContain(MARK_DONE);
     expect(messageRow?.textContent).not.toContain("reminder.snooze.label");
+  });
+
+  /**
+   * Le geste solde le RAPPEL, par son id de table extrait de l'entrée (#136) : il n'ouvre pas sa
+   * cible, ne marque pas l'entrée lue, et laisse le panneau ouvert — c'est la relecture du centre,
+   * invalidé par la mutation, qui retire l'entrée.
+   */
+  it("marque fait le rappel dû sans l'ouvrir, et l'entrée quitte le centre", async () => {
+    vi.mocked(reminderApi.updateStatus).mockResolvedValue({
+      id: "r_1",
+      status: ReminderStatus.DONE,
+    } as never);
+    const view = await mount([DUE_REMINDER, READ_MESSAGE]);
+    await openBell(view);
+    vi.mocked(notificationApi.list).mockResolvedValue([READ_MESSAGE]);
+
+    await view.user.click(await view.findByRole("button", { name: MARK_DONE }));
+
+    expect(reminderApi.updateStatus).toHaveBeenCalledWith("r_1", { status: ReminderStatus.DONE });
+    await waitFor(() => expect(view.queryByRole("button", { name: MARK_DONE })).toBeNull());
+    expect(await view.findAllByRole("listitem")).toHaveLength(1);
+    expect(notificationApi.markRead).not.toHaveBeenCalled();
+    expect(view.router.state.location.pathname).toBe("/");
+  });
+
+  /**
+   * Chaque geste a sa mutation : sans verrou commun, un report parti après « fait » redatait un
+   * rappel déjà soldé, et un second « fait » partait avant que l'entrée ne quitte le centre.
+   */
+  it("ferme les deux gestes du rappel tant que « fait » est en route", async () => {
+    vi.mocked(reminderApi.updateStatus).mockReturnValue(new Promise(() => undefined));
+    const view = await mount([DUE_REMINDER]);
+    await openBell(view);
+    await view.user.click(await view.findByRole("button", { name: "reminder.snooze.label" }));
+
+    await view.user.click(view.getByRole("button", { name: MARK_DONE }));
+
+    await waitFor(() => expect(view.getByRole("button", { name: MARK_DONE })).toBeDisabled());
+    expect(view.getByRole("button", { name: "reminder.snooze.TOMORROW" })).toBeDisabled();
+  });
+
+  it("dit l'échec du marquage, et garde le rappel dans le centre", async () => {
+    vi.mocked(reminderApi.updateStatus).mockRejectedValueOnce(new Error("réseau"));
+    const view = await mount([DUE_REMINDER, READ_MESSAGE]);
+    await openBell(view);
+
+    await view.user.click(await view.findByRole("button", { name: MARK_DONE }));
+
+    expect(await view.findByRole("status")).toHaveTextContent("common.error");
+    expect(view.getByRole("button", { name: MARK_DONE })).toBeEnabled();
   });
 });
 

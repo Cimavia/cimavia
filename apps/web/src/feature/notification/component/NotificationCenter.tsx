@@ -17,6 +17,7 @@ import {
   useNotifications,
 } from "@/feature/notification/hook/useNotifications";
 import { routeForNotification } from "@/feature/notification/util/route.util";
+import { MarkReminderDoneButton } from "@/feature/reminder/component/MarkReminderDoneButton";
 import { SnoozeReminderButton } from "@/feature/reminder/component/SnoozeReminderButton";
 import { CmvButton } from "@/shared/component";
 import { useActingCapability, useCapabilities } from "@/shared/hook/useCapabilities";
@@ -204,24 +205,27 @@ function NotificationRow({ notification, onSelect }: Readonly<NotificationRowPro
 
   /**
    * Un rappel dû (#51) porte un id d'ENTRÉE préfixé, pas un id de table : c'est lui qui distingue
-   * les deux sources du centre, et c'est le seul type sur lequel « repousser » a un sens (#105).
+   * les deux sources du centre, et c'est le seul type qui se repousse (#105) ou se marque fait (#136).
    * `null` = notification persistée ordinaire, aucun geste à offrir.
    */
   const reminderId = parseReminderFeedId(notification.id);
 
   /**
-   * La ligne est un `div` et non un `button`, contrairement à sa première version : le report est
-   * lui-même un bouton, et imbriquer deux boutons produit du HTML invalide (comportement de clic
+   * La ligne est un `div` et non un `button`, contrairement à sa première version : les gestes du
+   * rappel sont eux-mêmes des boutons, et imbriquer deux boutons produit du HTML invalide (comportement de clic
    * indéfini, et le bouton interne devient inatteignable au clavier dans certains navigateurs).
    * Le survol et la bordure vivent donc sur le conteneur, la zone cliquable restant le `button`
    * interne qui porte le texte.
+   *
+   * Les gestes passent SOUS le texte, pas à côté (#136) : « Repousser » déplié, à côté de « Marquer
+   * fait », réduirait le libellé à une colonne d'un mot dans le panneau étroit de la cloche.
    */
   return (
-    <div className="flex items-start gap-cmv-sm border-cmv-border border-b px-cmv-md py-cmv-sm transition-colors last:border-b-0 hover:bg-cmv-surface-hi">
+    <div className="flex flex-col gap-cmv-sm border-cmv-border border-b px-cmv-md py-cmv-sm transition-colors last:border-b-0 hover:bg-cmv-surface-hi">
       <button
         type="button"
         onClick={() => onSelect(notification)}
-        className="flex flex-1 items-start gap-cmv-sm text-left"
+        className="flex items-start gap-cmv-sm text-left"
       >
         {/* La pastille marque le non-lu ; l'espace reste réservé pour que les lignes s'alignent. */}
         <span
@@ -239,10 +243,16 @@ function NotificationRow({ notification, onSelect }: Readonly<NotificationRowPro
         </span>
       </button>
 
-      {/* Le geste vient au rappel, plutôt que d'obliger à ouvrir « Mes rappels » pour décaler
-          d'un jour ce qu'on vient de lire. Le panneau reste ouvert : l'entrée disparaît d'elle-même
-          au refetch, le rappel n'étant plus dû. */}
-      {reminderId == null ? null : <SnoozeReminderButton reminderId={reminderId} />}
+      {/* Les gestes viennent au rappel, plutôt que d'obliger à ouvrir « Mes rappels » pour solder
+          ou décaler ce qu'on vient de lire (#105, #136). Le panneau reste ouvert : l'entrée
+          disparaît d'elle-même au refetch, le rappel n'étant plus dû. */}
+      {reminderId == null ? null : (
+        // Décalé de la pastille et de son écart : les gestes s'alignent sur le texte.
+        <div className="flex flex-wrap items-center gap-cmv-xs pl-cmv-lg">
+          <MarkReminderDoneButton reminderId={reminderId} />
+          <SnoozeReminderButton reminderId={reminderId} />
+        </div>
+      )}
     </div>
   );
 }

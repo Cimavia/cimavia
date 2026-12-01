@@ -4,8 +4,19 @@ import type {
   ReminderStatusType,
   UpdateReminderInput,
 } from "@cmv/shared";
-import { notificationKeys, reminderQueries } from "@cmv/shared";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  notificationKeys,
+  REMINDER_MUTATION_KEY,
+  reminderMutationFilters,
+  reminderQueries,
+} from "@cmv/shared";
+import {
+  useInfiniteQuery,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { reminderApi, reminderKeys } from "@/feature/reminder/api";
 import { useMutationToast } from "@/shared/hook/useMutationToast";
 import { formatDateTime } from "@/shared/util/date.util";
@@ -55,6 +66,8 @@ function useReminderMutation<TInput>(mutationFn: (input: TInput) => Promise<Remi
   const toast = useMutationToast();
 
   return useMutation({
+    // Ce qui permet à un geste de savoir qu'un autre est en route sur le même rappel (#136).
+    mutationKey: REMINDER_MUTATION_KEY,
     mutationFn,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: reminderKeys.all });
@@ -62,6 +75,15 @@ function useReminderMutation<TInput>(mutationFn: (input: TInput) => Promise<Remi
     },
     onError: toast.onError,
   });
+}
+
+/**
+ * Une mutation est-elle en route sur CE rappel, quel que soit le geste qui l'a lancée (#136) ?
+ * « Marquer fait » et « Repousser » ont chacun la leur : sans ce verrou commun, l'un restait ouvert
+ * pendant que l'autre partait, et un report arrivé après coup redatait un rappel déjà fait.
+ */
+export function useReminderBusy(reminderId: string): boolean {
+  return useIsMutating(reminderMutationFilters(reminderId)) > 0;
 }
 
 export function useCreateReminder() {
