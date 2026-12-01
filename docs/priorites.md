@@ -125,7 +125,7 @@ Repriorisation du 2026-11-04 (skill `prioriser`), état des issues au **2026-11-
 | #725 | Enregistrer le temps et le score d'un bloc | ⚪ | |
 | #203 | Cadrage : archiver un cycle terminé | ⚪ | |
 | #223 | Cadrage : relancer sur une facture en retard | ⚪ | |
-| #136 | Marquer un rappel fait depuis le centre de notifications | ⚪ | |
+| #136 | Marquer un rappel fait depuis le centre de notifications | ⚪ | ✅ |
 | #149 | Export Google Calendar | ⚪ | |
 | #150 | Cadrage : outil de facturation externe | ⚪ | |
 | #94 | Durée de séance | ⚪ | |
