@@ -1,11 +1,18 @@
-import { type NotificationDto, NotificationEntityType, NotificationType } from "@cmv/shared";
-import { waitFor } from "@testing-library/react";
+import {
+  type NotificationDto,
+  NotificationEntityType,
+  NotificationType,
+  ReminderStatus,
+  toReminderFeedId,
+} from "@cmv/shared";
+import { waitFor, within } from "@testing-library/react";
 import { router } from "expo-router";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notificationApi } from "@/feature/notification/api";
 import { NotificationsScreen } from "@/feature/notification/screen/NotificationsScreen";
+import { reminderApi } from "@/feature/reminder/api";
 import {
   ExercisedCapabilityProvider,
   useExercisedCapability,
@@ -25,6 +32,12 @@ vi.mock("@/feature/notification/api", async (importOriginal) => {
       markAllRead: vi.fn(),
     },
   };
+});
+
+// Les gestes d'un rappel dû (#136) partent par l'API des rappels ; leurs hooks restent les VRAIS.
+vi.mock("@/feature/reminder/api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/feature/reminder/api")>();
+  return { ...original, reminderApi: { ...original.reminderApi, updateStatus: vi.fn() } };
 });
 
 const { user } = vi.hoisted(() => ({
@@ -254,6 +267,83 @@ describe("NotificationsScreen — les gestes", () => {
     await waitFor(() => expect(card(container)).toBeDefined());
 
     expect(container.textContent).not.toContain("notification.markAllRead");
+  });
+});
+
+describe("NotificationsScreen — les rappels dus (#136)", () => {
+  const DUE_REMINDER = notification({
+    id: toReminderFeedId("r-1"),
+    type: NotificationType.REMINDER_DUE,
+    entityType: NotificationEntityType.INVOICE,
+    entityId: "inv-1",
+    subjectLabel: "Relancer Léa",
+  });
+  const MARK_DONE = "reminder.markDone";
+
+  beforeEach(() => {
+    user.current = { id: "coach-1", isAthlete: false, isCoach: true };
+    list.mockResolvedValue([DUE_REMINDER, READ]);
+    vi.mocked(reminderApi.updateStatus).mockResolvedValue({
+      id: "r-1",
+      status: ReminderStatus.DONE,
+    } as never);
+  });
+
+  /** La carte d'une entrée, retrouvée par le texte de son libellé (la clé, sous `cimode`). */
+  const cardOf = (container: HTMLElement, label: string) =>
+    [...container.querySelectorAll("[tabindex]")].find((node) =>
+      node.textContent?.startsWith(label),
+    )?.parentElement as HTMLElement;
+
+  // Seul un rappel dû se solde ou se repousse : une notification ordinaire n'a pas d'échéance.
+  it("offre de marquer fait et de repousser un rappel dû, et lui seul", async () => {
+    const { container, findByRole } = renderRn(<Screen />);
+    await findByRole("button", { name: MARK_DONE });
+
+    const reminder = cardOf(container, "notification.type.reminderDue");
+    const plan = cardOf(container, "notification.type.planPublished");
+    expect(reminder.textContent).toContain(MARK_DONE);
+    expect(reminder.textContent).toContain("reminder.snooze.label");
+    expect(plan.textContent).not.toContain(MARK_DONE);
+    expect(plan.textContent).not.toContain("reminder.snooze.label");
+  });
+
+  /**
+   * Le geste solde le RAPPEL, par son id de table extrait de l'entrée : il n'ouvre pas la cible, ne
+   * marque pas l'entrée lue — c'est la relecture du centre, invalidé par la mutation, qui la retire.
+   */
+  it("marque fait le rappel dû sans l'ouvrir, et l'entrée quitte le centre", async () => {
+    const { container, findByRole, queryByRole } = renderRn(<Screen />);
+    await findByRole("button", { name: MARK_DONE });
+    list.mockResolvedValue([READ]);
+
+    pressButton(container, MARK_DONE);
+
+    await waitFor(() =>
+      expect(reminderApi.updateStatus).toHaveBeenCalledWith("r-1", {
+        status: ReminderStatus.DONE,
+      }),
+    );
+    await waitFor(() => expect(queryByRole("button", { name: MARK_DONE })).toBeNull());
+    expect(container.textContent).toContain("notification.type.planPublished");
+    expect(notificationApi.markRead).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Chaque geste a sa mutation : sans verrou commun, un report parti après « fait » redatait un
+   * rappel déjà soldé, et un second « fait » partait avant que l'entrée ne quitte le centre.
+   */
+  it("ferme les deux gestes du rappel tant que « fait » est en route", async () => {
+    vi.mocked(reminderApi.updateStatus).mockReturnValue(new Promise(() => undefined));
+    const { container, findByRole } = renderRn(<Screen />);
+    const button = await findByRole("button", { name: MARK_DONE });
+
+    pressButton(container, MARK_DONE);
+
+    await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
+    const snooze = within(container).getByText("reminder.snooze.label").closest("[aria-disabled]");
+    expect(snooze?.getAttribute("aria-disabled")).toBe("true");
   });
 });
 

@@ -4,6 +4,7 @@ import {
   type NotificationDto,
   notificationFilterChoices,
   notificationSubject,
+  parseReminderFeedId,
 } from "@cmv/shared";
 import { cmvColors } from "@cmv/tokens";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,6 +20,8 @@ import {
   useNotifications,
 } from "@/feature/notification/hook/useNotifications";
 import { openDestination, routeForNotification } from "@/feature/notification/util/route.util";
+import { MarkReminderDoneButton } from "@/feature/reminder/component/MarkReminderDoneButton";
+import { SnoozeReminderButton } from "@/feature/reminder/component/SnoozeReminderButton";
 import { CmvErrorState, CmvScreen, CmvText } from "@/shared/component";
 import { OfflineBanner } from "@/shared/component/OfflineBanner";
 import { useCapabilities } from "@/shared/hook/useCapabilities";
@@ -179,29 +182,51 @@ function NotificationCard({ notification, onSelect }: Readonly<NotificationCardP
     subject: notificationSubject(notification, t, formatFullDay) ?? "—",
   });
 
+  /**
+   * Un rappel dû (#51) porte un id d'ENTRÉE préfixé, pas un id de table : c'est le seul type qui se
+   * marque fait ou se repousse d'ici (#136), comme dans la cloche web. `null` = notification
+   * persistée ordinaire, aucun geste à offrir.
+   */
+  const reminderId = parseReminderFeedId(notification.id);
+
+  /**
+   * La carte est une `View`, et seul le texte est touchable : les gestes du rappel vivent DESSOUS,
+   * hors de la zone qui ouvre la destination — sinon un doigt posé entre deux boutons naviguerait
+   * au lieu de ne rien faire. La bordure reste sur la carte entière.
+   */
   return (
-    <Pressable
-      onPress={() => onSelect(notification)}
+    <View
       className={
         isUnread
-          ? "flex-row gap-3 rounded-lg border border-cmv-accent-line bg-cmv-bg-1 p-4"
-          : "flex-row gap-3 rounded-lg border border-cmv-border bg-cmv-bg-1 p-4"
+          ? "gap-3 rounded-lg border border-cmv-accent-line bg-cmv-bg-1 p-4"
+          : "gap-3 rounded-lg border border-cmv-border bg-cmv-bg-1 p-4"
       }
     >
-      {/* La pastille marque le non-lu ; l'espace reste pris pour que les cartes s'alignent. */}
-      <View
-        className={
-          isUnread
-            ? "mt-1.5 size-2 rounded-full bg-cmv-accent"
-            : "mt-1.5 size-2 rounded-full bg-transparent"
-        }
-      />
-      <View className="flex-1 gap-1">
-        <CmvText className="text-cmv-text-hi">{label}</CmvText>
-        <CmvText className="text-cmv-text-lo text-xs">
-          {formatRelativeTime(notification.createdAt)}
-        </CmvText>
-      </View>
-    </Pressable>
+      <Pressable onPress={() => onSelect(notification)} className="flex-row gap-3">
+        {/* La pastille marque le non-lu ; l'espace reste pris pour que les cartes s'alignent. */}
+        <View
+          className={
+            isUnread
+              ? "mt-1.5 size-2 rounded-full bg-cmv-accent"
+              : "mt-1.5 size-2 rounded-full bg-transparent"
+          }
+        />
+        <View className="flex-1 gap-1">
+          <CmvText className="text-cmv-text-hi">{label}</CmvText>
+          <CmvText className="text-cmv-text-lo text-xs">
+            {formatRelativeTime(notification.createdAt)}
+          </CmvText>
+        </View>
+      </Pressable>
+
+      {/* L'écran reste en place : l'entrée disparaît d'elle-même à la relecture du centre, que la
+          mutation invalide, le rappel n'étant plus dû. */}
+      {reminderId == null ? null : (
+        <View className="flex-row flex-wrap items-center gap-2 pl-5">
+          <MarkReminderDoneButton reminderId={reminderId} />
+          <SnoozeReminderButton reminderId={reminderId} />
+        </View>
+      )}
+    </View>
   );
 }

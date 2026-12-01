@@ -2,7 +2,7 @@ import { REMINDER_SNOOZE_OPTIONS, snoozedDueAt } from "@cmv/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
-import { useUpdateReminder } from "@/feature/reminder/hook/useReminders";
+import { useReminderBusy, useUpdateReminder } from "@/feature/reminder/hook/useReminders";
 import { CmvText } from "@/shared/component";
 
 // Valeurs attendues derrière les clés i18n assemblées de ce fichier — lues par
@@ -24,12 +24,14 @@ export function SnoozeReminderButton({ reminderId }: Readonly<{ reminderId: stri
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const update = useUpdateReminder();
+  // Fermé aussi pendant un « marquer fait » du même rappel : repousser après coup le redaterait.
+  const busy = useReminderBusy(reminderId);
 
   if (!open) {
     return (
       <Pressable
         onPress={() => setOpen(true)}
-        disabled={update.isPending}
+        disabled={busy}
         className="rounded-lg border border-cmv-border px-3 py-2"
       >
         <CmvText className="text-cmv-text-mid text-sm">{t("reminder.snooze.label")}</CmvText>
@@ -42,7 +44,7 @@ export function SnoozeReminderButton({ reminderId }: Readonly<{ reminderId: stri
       {REMINDER_SNOOZE_OPTIONS.map((option) => (
         <Pressable
           key={option}
-          disabled={update.isPending}
+          disabled={busy}
           onPress={() => {
             update.mutate({ id: reminderId, input: { dueAt: snoozedDueAt(option, new Date()) } });
             setOpen(false);
