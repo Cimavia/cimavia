@@ -137,6 +137,7 @@ export function FeedbackMediaSection({ sessionId, feedback }: Readonly<FeedbackM
         progress={addMedia.isUploading ? addMedia.progress : addAudio.progress}
         retry={addMedia.isUploading ? addMedia.retry : addAudio.retry}
         step={addMedia.step}
+        compressing={addMedia.compressing}
       />
 
       {recap.length === 0 ? null : (

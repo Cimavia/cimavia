@@ -39,6 +39,7 @@ const base = {
   sending: false,
   mediaBusy: false,
   step: null,
+  compressing: false,
 };
 
 /** Un bouton de la barre, par son nom — ce qu'un lecteur d'écran en annonce (#377). */
@@ -223,6 +224,21 @@ describe("Composer", () => {
 
     expect(queryByText("messages.media.batchProgress")).not.toBeNull();
     expect(queryByText("messages.media.uploading")).toBeNull();
+  });
+
+  // La compression tient l'écran, rang compris : le rang revient avec l'envoi (#80).
+  it("dit la compression d'une vidéo avant son envoi, même dans un lot", () => {
+    const { queryByText } = renderRn(
+      <Composer
+        {...base}
+        mediaBusy
+        compressing
+        step={{ index: 2, total: 3, fileName: "a.mp4", continuesBatch: true }}
+      />,
+    );
+
+    expect(queryByText("messages.media.compressing")).not.toBeNull();
+    expect(queryByText("messages.media.batchProgress")).toBeNull();
   });
 
   /** Micro ouvert : la barre lui laisse toute la place, ni pièce jointe ni saisie par-dessus. */

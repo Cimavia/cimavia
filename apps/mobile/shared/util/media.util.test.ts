@@ -1,18 +1,28 @@
-import { ApiError, MediaType } from "@cmv/shared";
+import { ApiError, MediaType, VIDEO_TARGET_BITRATE_BPS } from "@cmv/shared";
+import * as Sentry from "@sentry/react-native";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { TFunction } from "i18next";
+import { Video } from "react-native-compressor";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FEEDBACK_MEDIA_PROFILE } from "@/feature/feedback/constant";
 import { MESSAGE_MEDIA_PROFILE } from "@/feature/message/constant";
-import { MediaRejectedError, mediaErrorMessage, prepareAudio, prepareMedia } from "./media.util";
+import {
+  MediaRejectedError,
+  mediaErrorMessage,
+  prepareAudio,
+  prepareMedia,
+  releasePreparedMedia,
+} from "./media.util";
 
 /**
  * Les deux modules natifs sont déjà coupés par `test/native.tsx`, mais avec des valeurs FIXES
  * (`size = 0`, `manipulate` qui ne rend rien). Ici on les redéclare pour pouvoir les PILOTER : la
  * taille mesurée est précisément ce que ce module décide d'accepter ou de refuser.
  */
-const { fileSizes, resize, saveAsync } = vi.hoisted(() => ({
+const { fileSizes, deleted, resize, saveAsync } = vi.hoisted(() => ({
   fileSizes: new Map<string, number | null>(),
+  // Les fichiers effacés : une copie réencodée doit partir, l'original de la galerie jamais.
+  deleted: [] as string[],
   resize: vi.fn(),
   saveAsync: vi.fn(),
 }));
@@ -20,8 +30,12 @@ const { fileSizes, resize, saveAsync } = vi.hoisted(() => ({
 vi.mock("expo-file-system", () => ({
   File: class {
     size: number | null;
+    exists = true;
     constructor(readonly uri: string) {
       this.size = fileSizes.has(uri) ? (fileSizes.get(uri) ?? null) : 0;
+    }
+    delete() {
+      deleted.push(this.uri);
     }
   },
 }));
@@ -82,6 +96,7 @@ async function rejection(run: () => unknown): Promise<MediaRejectedError> {
 
 beforeEach(() => {
   fileSizes.clear();
+  deleted.length = 0;
   saveAsync.mockResolvedValue({ uri: COMPRESSED_URI });
 });
 
@@ -142,25 +157,160 @@ describe("prepareMedia — photo", () => {
   });
 });
 
+const SOURCE_URI = "file:///dcim/clip.mp4";
+const COPY_URI = "file:///cache/clip-720p.mp4";
+
 describe("prepareMedia — vidéo", () => {
-  it("passe la vidéo telle quelle, sans transcodage, durée arrondie à la seconde", async () => {
-    fileSizes.set("file:///dcim/clip.mp4", 30_000_000);
+  beforeEach(() => {
+    vi.mocked(Video.compress).mockResolvedValue(COPY_URI);
+  });
 
-    const media = await prepareMedia(video({ duration: 11_400 }), MESSAGE_MEDIA_PROFILE);
+  it("réencode un original de caméra en 720p, sans ses métadonnées, et mesure la COPIE", async () => {
+    // 12 s à 64 Mbit/s : un original de Pixel, tel que mesuré en #809.
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    fileSizes.set(COPY_URI, 4_500_000);
 
+    const media = await prepareMedia(
+      video({ duration: 11_400, mimeType: "video/quicktime", fileName: "clip.mov" }),
+      MESSAGE_MEDIA_PROFILE,
+    );
+
+    expect(Video.compress).toHaveBeenCalledWith(
+      SOURCE_URI,
+      {
+        compressionMethod: "manual",
+        maxSize: 1280,
+        bitrate: VIDEO_TARGET_BITRATE_BPS,
+        preserveMetadata: false,
+      },
+      expect.any(Function),
+    );
+    // Toujours un mp4 en sortie, sous le nom source.
     expect(media).toEqual({
       type: MediaType.VIDEO,
-      uri: "file:///dcim/clip.mp4",
+      uri: COPY_URI,
       fileName: "clip.mp4",
       mimeType: "video/mp4",
-      size: 30_000_000,
+      size: 4_500_000,
       durationSeconds: 12,
+      compressed: true,
     });
   });
 
-  it("horodate une vidéo sans nom", async () => {
-    const media = await prepareMedia(video({ fileName: undefined }), MESSAGE_MEDIA_PROFILE);
-    expect(media.fileName).toMatch(/^video-\d+\.mp4$/);
+  it("laisse partir telle quelle une vidéo déjà en 720p et légère", async () => {
+    // 12 s à 2 Mbit/s.
+    fileSizes.set(SOURCE_URI, 3_000_000);
+
+    const media = await prepareMedia(video({ width: 1280, height: 720 }), MESSAGE_MEDIA_PROFILE);
+
+    expect(Video.compress).not.toHaveBeenCalled();
+    expect(media).toEqual({
+      type: MediaType.VIDEO,
+      uri: SOURCE_URI,
+      fileName: "clip.mp4",
+      mimeType: "video/mp4",
+      size: 3_000_000,
+      durationSeconds: 12,
+      compressed: false,
+    });
+  });
+
+  it("dit le début de la compression, puis son avancement en pourcents", async () => {
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    vi.mocked(Video.compress).mockImplementation(async (_uri, _options, onProgress) => {
+      onProgress?.(0.426);
+      return COPY_URI;
+    });
+    const onCompress = vi.fn();
+
+    await prepareMedia(video(), FEEDBACK_MEDIA_PROFILE, onCompress);
+
+    expect(onCompress.mock.calls).toEqual([[0], [43]]);
+  });
+
+  it("tait l'avancement que le natif livre après avoir rendu la copie", async () => {
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    let late: (ratio: number) => void = () => undefined;
+    vi.mocked(Video.compress).mockImplementation(async (_uri, _options, onProgress) => {
+      late = (ratio) => onProgress?.(ratio);
+      return COPY_URI;
+    });
+    const onCompress = vi.fn();
+
+    await prepareMedia(video(), FEEDBACK_MEDIA_PROFILE, onCompress);
+    late(1);
+
+    expect(onCompress.mock.calls).toEqual([[0]]);
+  });
+
+  it("envoie l'original quand l'encodeur échoue, et le dit à Sentry", async () => {
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    vi.mocked(Video.compress).mockRejectedValue(new Error("codec indisponible"));
+
+    const media = await prepareMedia(video(), MESSAGE_MEDIA_PROFILE);
+
+    expect(media).toMatchObject({ uri: SOURCE_URI, size: 96_000_000, compressed: false });
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      "Compression d'une vidéo en échec",
+      expect.objectContaining({
+        level: "warning",
+        extra: { nativeMessage: "codec indisponible", maxLongSidePx: 1280, bitrateBps: 3_000_000 },
+      }),
+    );
+  });
+
+  it("ne prend pas pour une copie l'original que l'encodeur rendrait tel quel", async () => {
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    vi.mocked(Video.compress).mockResolvedValue(SOURCE_URI);
+
+    const media = await prepareMedia(video(), MESSAGE_MEDIA_PROFILE);
+    releasePreparedMedia(media);
+
+    expect(media).toMatchObject({ uri: SOURCE_URI, compressed: false });
+    expect(deleted).toEqual([]);
+  });
+
+  it("accepte un original au-delà du plafond une fois réduit sous lui", async () => {
+    fileSizes.set(SOURCE_URI, 2000 * 1024 * 1024);
+    fileSizes.set(COPY_URI, 60_000_000);
+
+    const media = await prepareMedia(video({ duration: 170_000 }), MESSAGE_MEDIA_PROFILE);
+
+    expect(media).toMatchObject({ uri: COPY_URI, size: 60_000_000 });
+  });
+
+  it("refuse une vidéo encore trop lourde après compression, en citant le plafond en MÉGAOCTETS, et efface la copie", async () => {
+    fileSizes.set(SOURCE_URI, 3000 * 1024 * 1024);
+    fileSizes.set(COPY_URI, 2000 * 1024 * 1024);
+
+    const error = await rejection(() => prepareMedia(video(), MESSAGE_MEDIA_PROFILE));
+
+    expect(error.reasonKey).toBe("messages.media.videoTooBig");
+    expect(error.params).toEqual({ max: 1000 });
+    expect(deleted).toEqual([COPY_URI]);
+  });
+
+  it("refuse une copie dont la taille est illisible, et l'efface", async () => {
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    fileSizes.set(COPY_URI, null);
+
+    const error = await rejection(() => prepareMedia(video(), FEEDBACK_MEDIA_PROFILE));
+
+    expect(error.reasonKey).toBe("feedback.media.unreadable");
+    expect(deleted).toEqual([COPY_URI]);
+  });
+
+  it("horodate une vidéo sans nom, copie ou original", async () => {
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    const copy = await prepareMedia(video({ fileName: undefined }), MESSAGE_MEDIA_PROFILE);
+    expect(copy.fileName).toMatch(/^video-\d+\.mp4$/);
+
+    fileSizes.set(SOURCE_URI, 3_000_000);
+    const original = await prepareMedia(
+      video({ fileName: undefined, width: 1280, height: 720 }),
+      MESSAGE_MEDIA_PROFILE,
+    );
+    expect(original.fileName).toMatch(/^video-\d+\.mp4$/);
   });
 
   it("refuse un format que le schéma n'accepte pas, et l'absence de format", async () => {
@@ -191,27 +341,29 @@ describe("prepareMedia — vidéo", () => {
     expect(error.params).toEqual({ max: 180 });
   });
 
-  it("refuse une vidéo trop lourde en citant le plafond en MÉGAOCTETS", async () => {
-    fileSizes.set("file:///dcim/clip.mp4", 2000 * 1024 * 1024);
-
-    const error = await rejection(() => prepareMedia(video(), MESSAGE_MEDIA_PROFILE));
-
-    expect(error.reasonKey).toBe("messages.media.videoTooBig");
-    expect(error.params).toEqual({ max: 1000 });
-  });
-
   /**
-   * La durée est connue de l'asset ; la taille demande une lecture disque. Contrôler la durée
-   * d'abord évite d'ouvrir le fichier d'une vidéo qu'on refusera de toute façon.
+   * La durée est connue de l'asset ; la taille et la compression demandent le fichier. Contrôler
+   * la durée d'abord évite de réencoder une vidéo qu'on refusera de toute façon.
    */
-  it("ne mesure même pas le fichier d'une vidéo déjà trop longue", async () => {
-    fileSizes.set("file:///dcim/clip.mp4", 2000 * 1024 * 1024);
+  it("ne mesure ni ne réencode une vidéo déjà trop longue", async () => {
+    fileSizes.set(SOURCE_URI, 2000 * 1024 * 1024);
 
     const error = await rejection(() =>
       prepareMedia(video({ duration: 240_000 }), MESSAGE_MEDIA_PROFILE),
     );
 
     expect(error.reasonKey).toBe("messages.media.videoTooLong");
+    expect(Video.compress).not.toHaveBeenCalled();
+  });
+});
+
+describe("releasePreparedMedia", () => {
+  it("efface la copie réencodée, jamais un fichier qui n'en est pas une", () => {
+    releasePreparedMedia({ uri: COPY_URI, compressed: true });
+    releasePreparedMedia({ uri: SOURCE_URI, compressed: false });
+    releasePreparedMedia({ uri: COMPRESSED_URI });
+
+    expect(deleted).toEqual([COPY_URI]);
   });
 });
 

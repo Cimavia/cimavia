@@ -31,6 +31,7 @@ const base = {
   progress: 0,
   retry: null,
   step: null,
+  compressing: false,
 };
 
 /** Le micro de `CmvAudioRecorder` au repos : c'est son icône qui l'identifie, il n'a pas de texte. */
@@ -129,6 +130,15 @@ describe("MediaPicker", () => {
     );
 
     expect(queryByText("feedback.media.retrying")).not.toBeNull();
+    expect(queryByText("feedback.media.uploading")).toBeNull();
+  });
+
+  it("dit la compression d'une vidéo à la place de l'envoi, tant qu'elle dure (#80)", () => {
+    const { queryByText } = renderRn(
+      <MediaPicker {...base} isUploading compressing progress={40} />,
+    );
+
+    expect(queryByText("feedback.media.compressing")).not.toBeNull();
     expect(queryByText("feedback.media.uploading")).toBeNull();
   });
 

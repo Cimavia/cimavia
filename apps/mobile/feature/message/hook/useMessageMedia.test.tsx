@@ -21,6 +21,7 @@ const {
   abortMock,
   prepareMediaMock,
   prepareAudioMock,
+  releaseMediaMock,
   uploadFileMock,
   sendPartMock,
   partFailureMock,
@@ -36,6 +37,7 @@ const {
   abortMock: vi.fn(),
   prepareMediaMock: vi.fn(),
   prepareAudioMock: vi.fn(),
+  releaseMediaMock: vi.fn(),
   uploadFileMock: vi.fn(),
   sendPartMock: vi.fn(),
   partFailureMock: vi.fn(),
@@ -72,6 +74,7 @@ vi.mock("@/shared/util/media.util", () => ({
   },
   prepareMedia: prepareMediaMock,
   prepareAudio: prepareAudioMock,
+  releasePreparedMedia: releaseMediaMock,
 }));
 
 vi.mock("@/shared/lib/upload", () => ({
@@ -224,6 +227,42 @@ describe("useSendMessageMedia", () => {
     expect(uploadFileMock).toHaveBeenCalledTimes(2);
     // Mais un seul geste : seul le premier prévient le destinataire (#537).
     expect(sendMessageMock.mock.calls.map((call) => call[1].continuesBatch)).toEqual([false, true]);
+    // Ce que la préparation a écrit sur l'appareil part après chaque envoi (#80).
+    expect(releaseMediaMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("dit la compression d'une vidéo tant qu'elle dure, puis l'envoi", async () => {
+    launchLibraryMock.mockResolvedValue({ canceled: false, assets: [asset("clip.mp4")] });
+    let finishCompression: () => void = () => undefined;
+    prepareMediaMock.mockImplementation(
+      (_asset: unknown, _profile: unknown, onCompress: (percent: number) => void) =>
+        new Promise((resolve) => {
+          onCompress(0);
+          finishCompression = () =>
+            resolve({
+              type: "IMAGE",
+              uri: "file://a",
+              fileName: "a",
+              mimeType: "image/jpeg",
+              size: 1,
+            });
+        }),
+    );
+    uploadFileMock.mockImplementation(() => new Promise<void>(() => undefined));
+    const { result } = setup();
+
+    await act(async () => {
+      void result.current.pickAndSend(onPickError, "media");
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.compressing).toBe(true));
+
+    await act(async () => {
+      finishCompression();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.compressing).toBe(false));
+    expect(result.current.isUploading).toBe(true);
   });
 
   it("ouvre la galerie sur une sélection multiple, bornée au plafond du lot", async () => {

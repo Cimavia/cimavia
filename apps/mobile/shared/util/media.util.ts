@@ -5,11 +5,16 @@ import {
   MediaType,
   megabytesOf,
   minutesOf,
+  type VideoCompression,
+  videoCompression,
 } from "@cmv/shared";
+import * as Sentry from "@sentry/react-native";
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { TFunction } from "i18next";
+import { Platform } from "react-native";
+import { Video } from "react-native-compressor";
 import type { RecordedAudio } from "@/shared/component";
 import { apiErrorMessage } from "@/shared/lib/api";
 
@@ -84,6 +89,9 @@ export type PreparedMedia =
       mimeType: FeedbackVideoMimeType;
       size: number;
       durationSeconds: number;
+      // Vrai : `uri` est la copie réencodée, à effacer après l'envoi (`releasePreparedMedia`).
+      // Faux : c'est le fichier de la galerie, qui n'est pas à nous.
+      compressed: boolean;
     }
   | {
       type: typeof MediaType.AUDIO;
@@ -168,16 +176,30 @@ async function preparePhoto(
 }
 
 /**
- * La vidéo n'est PAS transcodée : le picker borne la durée à la capture, et l'on refuse ce qui
- * dépasse les plafonds plutôt que d'embarquer un encodeur natif (cf. dettes P4-1/P4-2). Le refus
- * est explicite — jamais un upload tronqué.
- *
- * La durée est contrôlée AVANT la taille : elle est déjà connue de l'asset, là où mesurer le
- * fichier est une lecture disque qu'une vidéo trop longue ne mérite pas.
+ * Où en est la compression d'une vidéo, en pourcents. Appelé à 0 dès qu'elle commence : c'est ce
+ * qui dit à l'écran que la vidéo se prépare, avant que son envoi ne commence.
  */
-function prepareVideo(asset: ImagePickerAsset, profile: MediaProfile): PreparedMedia {
-  const mimeType = asset.mimeType;
-  if (mimeType == null || !isAllowedFeedbackVideoMime(mimeType)) {
+export type CompressionProgress = (percent: number) => void;
+
+/**
+ * La vidéo est réencodée en 720p avant l'envoi (#80), selon `videoCompression` (@cmv/shared) : un
+ * original de caméra pèse 53 à 69 Mbit/s, plus que ce que tient une 5G réelle (#809).
+ *
+ * La durée est contrôlée AVANT tout : elle est déjà connue de l'asset, là où mesurer et réencoder
+ * le fichier coûte, ce qu'une vidéo trop longue ne mérite pas. La taille, elle, l'est APRÈS la
+ * compression : c'est la taille finale qui est signée dans l'URL, et un original trop lourd peut
+ * passer une fois réduit.
+ *
+ * Une compression qui échoue n'empêche pas l'envoi : l'original part, comme avant #80, et l'échec
+ * remonte à Sentry. Refuser bloquerait un débrief pour une affaire de confort de lecture.
+ */
+async function prepareVideo(
+  asset: ImagePickerAsset,
+  profile: MediaProfile,
+  onCompress: CompressionProgress | undefined,
+): Promise<PreparedMedia> {
+  const sourceMime = asset.mimeType;
+  if (sourceMime == null || !isAllowedFeedbackVideoMime(sourceMime)) {
     throw new MediaRejectedError(profile.keys.videoFormat);
   }
 
@@ -192,21 +214,121 @@ function prepareVideo(asset: ImagePickerAsset, profile: MediaProfile): PreparedM
     });
   }
 
-  const size = fileSize(asset.uri, profile);
-  if (size > profile.videoMaxBytes) {
+  const sourceSize = fileSize(asset.uri, profile);
+  const decision = videoCompression({
+    width: asset.width,
+    height: asset.height,
+    sizeBytes: sourceSize,
+    durationSeconds,
+  });
+  const compressedUri =
+    decision.kind === "compress" ? await compressVideo(asset.uri, decision, onCompress) : null;
+  const prepared = describeVideo(asset, sourceMime, sourceSize, compressedUri, profile);
+
+  if (prepared.size > profile.videoMaxBytes) {
+    releasePreparedMedia(prepared);
     throw new MediaRejectedError(profile.keys.videoTooBig, {
       max: megabytesOf(profile.videoMaxBytes),
     });
   }
+  return { ...prepared, durationSeconds };
+}
 
+/**
+ * La vidéo qui partira : la copie réencodée — toujours un mp4, sous le nom source quand il y en a
+ * un —, ou l'original, tel quel. Une copie qui reviendrait à l'URI de l'original n'en est pas une :
+ * l'effacer après l'envoi effacerait la vidéo de l'utilisateur.
+ */
+function describeVideo(
+  asset: ImagePickerAsset,
+  sourceMime: FeedbackVideoMimeType,
+  sourceSize: number,
+  compressedUri: string | null,
+  profile: MediaProfile,
+): Omit<Extract<PreparedMedia, { type: typeof MediaType.VIDEO }>, "durationSeconds"> {
+  if (compressedUri == null || compressedUri === asset.uri) {
+    return {
+      type: MediaType.VIDEO,
+      uri: asset.uri,
+      fileName: asset.fileName ?? `video-${Date.now()}.mp4`,
+      mimeType: sourceMime,
+      size: sourceSize,
+      compressed: false,
+    };
+  }
+  const copy = { uri: compressedUri, compressed: true };
+  let size: number;
+  try {
+    size = fileSize(compressedUri, profile);
+  } catch (error) {
+    releasePreparedMedia(copy);
+    throw error;
+  }
   return {
+    ...copy,
     type: MediaType.VIDEO,
-    uri: asset.uri,
-    fileName: asset.fileName ?? `video-${Date.now()}.mp4`,
-    mimeType,
+    fileName: `${baseName(asset.fileName) ?? `video-${Date.now()}`}.mp4`,
+    mimeType: "video/mp4",
     size,
-    durationSeconds,
   };
+}
+
+/**
+ * L'encodeur natif : H.264 en mp4, le grand côté borné, le débit visé, et rien des métadonnées de
+ * l'original — sa position GPS ne quitte pas le téléphone. `null` quand il échoue : la vidéo
+ * partira telle quelle, et l'échec est dit à Sentry plutôt que tu.
+ */
+async function compressVideo(
+  uri: string,
+  decision: Extract<VideoCompression, { kind: "compress" }>,
+  onCompress: CompressionProgress | undefined,
+): Promise<string | null> {
+  onCompress?.(0);
+  // Le natif peut livrer son dernier avancement APRÈS avoir rendu la copie : relayé, il rallumerait
+  // « Compression… » pendant tout l'envoi qui suit.
+  let settled = false;
+  try {
+    return await Video.compress(
+      uri,
+      {
+        compressionMethod: "manual",
+        maxSize: decision.maxLongSidePx,
+        bitrate: decision.bitrateBps,
+        preserveMetadata: false,
+      },
+      (ratio) => {
+        if (!settled) onCompress?.(Math.round(ratio * 100));
+      },
+    );
+  } catch (error) {
+    Sentry.captureMessage("Compression d'une vidéo en échec", {
+      level: "warning",
+      tags: { platform: Platform.OS },
+      extra: {
+        nativeMessage: error instanceof Error ? error.message : null,
+        maxLongSidePx: decision.maxLongSidePx,
+        bitrateBps: decision.bitrateBps,
+      },
+    });
+    return null;
+  } finally {
+    settled = true;
+  }
+}
+
+/**
+ * Efface ce que la préparation a écrit sur l'appareil : la copie réencodée d'une vidéo, qui pèse
+ * des dizaines de Mo. À appeler après l'envoi, abouti ou non. Ce qui n'est pas une copie — la
+ * vidéo de la galerie, une photo, un fichier — n'est pas touché.
+ */
+export function releasePreparedMedia(media: { uri: string; compressed?: boolean }): void {
+  if (media.compressed !== true) return;
+  try {
+    const file = new File(media.uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Rien de plus à faire : le cache de l'OS finira par partir.
+  }
 }
 
 /**
@@ -218,9 +340,10 @@ function prepareVideo(asset: ImagePickerAsset, profile: MediaProfile): PreparedM
 export function prepareMedia(
   asset: ImagePickerAsset,
   profile: MediaProfile,
+  onCompress?: CompressionProgress,
 ): Promise<PreparedMedia> {
   return asset.type === "video"
-    ? Promise.resolve(prepareVideo(asset, profile))
+    ? prepareVideo(asset, profile, onCompress)
     : preparePhoto(asset, profile);
 }
 

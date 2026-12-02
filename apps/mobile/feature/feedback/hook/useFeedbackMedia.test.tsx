@@ -22,6 +22,7 @@ const {
   abortMock,
   prepareMediaMock,
   prepareAudioMock,
+  releaseMediaMock,
   uploadFileMock,
   sendPartMock,
   partFailureMock,
@@ -35,6 +36,7 @@ const {
   abortMock: vi.fn(),
   prepareMediaMock: vi.fn(),
   prepareAudioMock: vi.fn(),
+  releaseMediaMock: vi.fn(),
   uploadFileMock: vi.fn(),
   sendPartMock: vi.fn(),
   partFailureMock: vi.fn(),
@@ -79,6 +81,7 @@ vi.mock("@/shared/util/media.util", () => ({
   },
   prepareMedia: prepareMediaMock,
   prepareAudio: prepareAudioMock,
+  releasePreparedMedia: releaseMediaMock,
 }));
 
 vi.mock("@/shared/lib/upload", () => ({
@@ -211,6 +214,51 @@ describe("useAddFeedbackMedia", () => {
     });
     expect(result.current.step).toBeNull();
     expect(result.current.isUploading).toBe(false);
+  });
+
+  /**
+   * Une vidéo de trois minutes se réencode des dizaines de secondes avant son envoi (#80) : l'écran
+   * doit dire la compression et son avancement, puis repartir de zéro pour l'envoi.
+   */
+  it("dit la compression d'une vidéo et son avancement, puis l'envoi repart de zéro", async () => {
+    let finishCompression: () => void = () => undefined;
+    prepareMediaMock.mockImplementation(
+      (_asset: unknown, _profile: unknown, onCompress: (percent: number) => void) =>
+        new Promise((resolve) => {
+          onCompress(0);
+          onCompress(40);
+          finishCompression = () => resolve(prepared(1_000));
+        }),
+    );
+    uploadFileMock.mockImplementation(() => new Promise<void>(() => undefined));
+    const { result } = renderHook(() => useAddFeedbackMedia(SESSION_ID), { wrapper });
+
+    await act(async () => {
+      void result.current.addAssets(batch([asset("clip.mp4")]));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.compressing).toBe(true));
+    expect(result.current.progress).toBe(40);
+
+    await act(async () => {
+      finishCompression();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.compressing).toBe(false));
+    expect(result.current.progress).toBe(0);
+    expect(result.current.isUploading).toBe(true);
+  });
+
+  it("efface ce que la préparation a écrit, envoi abouti ou non", async () => {
+    const sent = prepared(1_000);
+    const failed = { ...prepared(2_000), uri: "file://perdu.jpg" };
+    prepareMediaMock.mockResolvedValueOnce(sent).mockResolvedValueOnce(failed);
+    uploadFileMock.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("réseau"));
+    const { result } = renderHook(() => useAddFeedbackMedia(SESSION_ID), { wrapper });
+
+    await act(() => result.current.addAssets(batch([asset("a.jpg"), asset("b.jpg")])));
+
+    expect(releaseMediaMock.mock.calls).toEqual([[sent], [failed]]);
   });
 
   // Le picker ne donne pas toujours de nom : `null` traverse plutôt qu'un libellé inventé ici —

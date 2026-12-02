@@ -2,6 +2,7 @@ import type { MediaBatchStep } from "@cmv/shared";
 import { draftAfterSend, MESSAGE_TEXT_MAX_LENGTH } from "@cmv/shared";
 import { cmvColors } from "@cmv/tokens";
 import { Ionicons } from "@expo/vector-icons";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
@@ -31,6 +32,8 @@ type ComposerProps = {
   mediaBusy: boolean;
   /** Le média en cours dans un lot, `null` hors envoi. */
   step: MediaBatchStep | null;
+  /** La vidéo en cours se réencode avant son envoi (#80). */
+  compressing: boolean;
 };
 
 /**
@@ -60,6 +63,7 @@ export function Composer({
   sending,
   mediaBusy,
   step,
+  compressing,
 }: Readonly<ComposerProps>) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
@@ -183,18 +187,25 @@ export function Composer({
       {mediaBusy ? (
         <View className="flex-row items-center gap-2 pt-2">
           <ActivityIndicator />
-          {/* Le rang n'est dit que s'il y a un rang à dire : « Envoi 1 / 1 » serait du bruit. */}
+          {/* Le rang n'est dit que s'il y a un rang à dire : « Envoi 1 / 1 » serait du bruit. La
+              compression passe devant : c'est elle qui tient l'écran, le rang revient à l'envoi. */}
           <CmvText className="text-cmv-text-mid text-xs">
-            {step != null && step.total > 1
-              ? t("messages.media.batchProgress", {
-                  index: step.index,
-                  total: step.total,
-                  fileName: step.fileName ?? t("messages.media.unnamedFile"),
-                })
-              : t("messages.media.uploading")}
+            {composerStatus(t, step, compressing)}
           </CmvText>
         </View>
       ) : null}
     </View>
   );
+}
+
+/** Ce que dit la barre pendant un envoi de média : la compression d'abord, puis le rang ou l'envoi. */
+function composerStatus(t: TFunction, step: MediaBatchStep | null, compressing: boolean): string {
+  if (compressing) return t("messages.media.compressing");
+  return step != null && step.total > 1
+    ? t("messages.media.batchProgress", {
+        index: step.index,
+        total: step.total,
+        fileName: step.fileName ?? t("messages.media.unnamedFile"),
+      })
+    : t("messages.media.uploading");
 }

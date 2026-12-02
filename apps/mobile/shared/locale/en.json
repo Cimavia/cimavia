@@ -276,6 +276,7 @@
       "addAudio": "Voice note",
       "remaining": "{{photos}} photo(s), {{videos}} video(s) and {{audios}} voice note(s) left.",
       "remove": "Remove",
+      "compressing": "Compressing the video… {{percent}}%",
       "uploading": "Uploading… {{percent}}%",
       "retrying": "Connection lost — retrying {{attempt}}/{{max}}…",
       "batchProgress": "Sending {{index}} / {{total}} — {{fileName}}",
@@ -366,6 +367,7 @@
       "action": "Go to “My coaches”"
     },
     "media": {
+      "compressing": "Compressing the video…",
       "uploading": "Uploading…",
       "batchProgress": "Sending {{index}} / {{total}} — {{fileName}}",
       "tooMany": "You can't send more than {{max}} files at once.",

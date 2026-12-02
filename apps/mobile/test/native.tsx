@@ -254,6 +254,14 @@ vi.mock("expo-image-manipulator", () => ({
   SaveFormat: { JPEG: "jpeg", PNG: "png" },
 }));
 
+/**
+ * L'encodeur vidéo (#80) est un module Nitro : sans pont natif, son import seul échouerait. Par
+ * défaut il rend une COPIE — une autre URI que la source, comme le vrai.
+ */
+vi.mock("react-native-compressor", () => ({
+  Video: { compress: vi.fn(async (uri: string) => `${uri}.compressed.mp4`) },
+}));
+
 // Connecté par défaut : le hors-ligne est un état qu'un test doit demander, pas subir.
 vi.mock("expo-network", () => ({
   useNetworkState: () => ({ isConnected: true, isInternetReachable: true }),
