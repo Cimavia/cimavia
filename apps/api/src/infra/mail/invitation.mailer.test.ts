@@ -17,6 +17,7 @@ function mailerWith(webUrl?: string) {
 }
 
 const PARAMS = { to: "invite@example.com", coachName: "Marc Keller" };
+const PRIVACY_URL = "https://app.cimavia.fr/legal/fr/privacy";
 
 describe("InvitationMailer", () => {
   /**
@@ -34,8 +35,24 @@ describe("InvitationMailer", () => {
         coachName: "Marc Keller",
         expiresInDays: 7,
         registerUrl: "https://app.cimavia.fr/register",
+        privacyUrl: PRIVACY_URL,
       }),
     });
+  });
+
+  /**
+   * L'adresse vient du Coach, pas de la personne : RGPD art. 14 veut qu'elle soit informée dès ce
+   * premier message (#943). Le lien vit dans les DEUX corps — un client qui refuse le HTML ne lit
+   * que le texte —, en français comme l'e-mail, et sans la barre finale de `WEB_URL`.
+   */
+  it("renvoie à la politique de confidentialité, dans le texte comme dans le html", () => {
+    const { mailer, send } = mailerWith("https://app.cimavia.fr/");
+
+    mailer.send({ ...PARAMS, expiresInDays: 7 });
+
+    const message = send.mock.calls[0]?.[0];
+    expect(message?.text).toContain(`Politique de confidentialité : ${PRIVACY_URL}`);
+    expect(message?.html).toContain(`<a href="${PRIVACY_URL}">${PRIVACY_URL}</a>`);
   });
 
   // Sans WEB_URL, le message part quand même : la consigne EST le contenu, le lien un raccourci.
@@ -51,6 +68,7 @@ describe("InvitationMailer", () => {
         coachName: null,
         expiresInDays: 3,
         registerUrl: null,
+        privacyUrl: null,
       }),
     });
     expect(message?.html).not.toContain("<a href");
@@ -74,7 +92,11 @@ describe("InvitationMailer", () => {
         organizationName: "Fontainebleau Escalade",
         expiresInDays: 7,
         registerUrl: "https://app.cimavia.fr/register",
+        privacyUrl: PRIVACY_URL,
       }),
     });
+    const message = send.mock.calls[0]?.[0];
+    expect(message?.text).toContain(`Politique de confidentialité : ${PRIVACY_URL}`);
+    expect(message?.html).toContain(`<a href="${PRIVACY_URL}">${PRIVACY_URL}</a>`);
   });
 });

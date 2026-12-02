@@ -113,6 +113,13 @@ export const fr = {
         "Si tu ne connais pas cette entreprise, ignore cet e-mail : rien ne se passera, et personne n'apprendra que tu l'as reçu.",
     },
   },
+  // « nous », et pas l'éditeur nommé : son identité est dans la politique (RG-6), qu'un texte
+  // recopié ici finirait par contredire.
+  invitationPrivacy: {
+    notice: (inviterName) =>
+      `${inviterName ?? "La personne qui t'invite"} nous a confié ton adresse pour t'envoyer cette invitation. Cimavia ne s'en sert que pour ça, et pour relier l'invitation à ton compte si tu en crées un. Combien de temps on la garde, et tes droits, dont celui d'en demander l'effacement : tout est dans notre politique de confidentialité.`,
+    linkLabel: "Politique de confidentialité :",
+  },
   /**
    * Un gabarit par type envoyable. Chacun a DEUX formulations, selon que le sujet est connu ou
    * non : `subjectLabel` est nullable (règle dure n°5), et une phrase à guillemets vides serait
