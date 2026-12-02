@@ -23,9 +23,10 @@ export const VIDEO_TARGET_BITRATE_BPS = 3_000_000;
 // borne que le grand côté, et viser 720 sur lui ramènerait le cas courant à 720 × 405.
 const DEFAULT_ASPECT_RATIO = 16 / 9;
 
-// L'encodeur recopie la piste audio telle quelle : le débit vidéo visé lui laisse sa part, sans quoi
-// la copie d'une source déjà légère pèserait plus lourd qu'elle. 256 kbit/s : l'AAC le plus riche
-// des caméras de téléphone.
+// L'audio garde sa part du débit, sans quoi la copie d'une source déjà légère pèserait plus lourd
+// qu'elle. Sur Android, l'encodeur recopie la piste audio telle quelle ; sur iOS, il la réencode
+// en AAC stéréo à 128 kbit/s, 44,1 kHz. 256 kbit/s : l'AAC le plus riche des caméras de
+// téléphone, donc la plus grosse part que l'audio peut prendre sur l'une ou l'autre plateforme.
 const AUDIO_ALLOWANCE_BPS = 256_000;
 
 // Le plancher du débit vidéo, celui que l'encodeur s'impose lui-même pour ses plus petites tailles.
