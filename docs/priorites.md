@@ -43,7 +43,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 
 | Issue | Nom | Prio | Fermée |
 |---|---|---|---|
-| #80 | Compression vidéo 720p sur le mobile avant envoi | 🟠 | |
+| #80 | Compression vidéo 720p sur le mobile avant envoi | 🟠 | ✅ |
 | #139 | Endpoint d'agrégat du dashboard coach | ⚪ | |
 | #140 | Pagination du tableau de suivi | ⚪ | |
 | #79 | Exercices et séances : `?page` / `?limit` | ⚪ | |
