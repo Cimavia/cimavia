@@ -100,6 +100,11 @@ export const en = {
         "If you do not know this company, ignore this email: nothing will happen, and nobody will learn that you received it.",
     },
   },
+  invitationPrivacy: {
+    notice: (inviterName) =>
+      `${inviterName ?? "The person inviting you"} gave us your address to send you this invitation. Cimavia only uses it for that, and to link the invitation to your account if you create one. How long we keep it, and your rights, including asking us to erase it, are set out in our privacy policy.`,
+    linkLabel: "Privacy policy:",
+  },
   // Deux formulations par gabarit, comme en français : le sujet est nullable, et des guillemets
   // vides seraient pires qu'une phrase générique.
   notification: {

@@ -1,6 +1,7 @@
-import type { EnvSchema, InvitationRole } from "@cmv/shared";
+import { type EnvSchema, type InvitationRole, legalDocumentUrl } from "@cmv/shared";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { webUrlOf } from "../../config/web-url";
 import { mailCatalog } from "./mail.catalog";
 import { MailDispatcher } from "./mail.dispatcher";
 import { webPage } from "./web-page";
@@ -21,7 +22,11 @@ import { webPage } from "./web-page";
  *
  * **La langue est le français**, faute de mieux : `mailStringsFor(null)` replie sur elle, et il n'y
  * a aucun `User.locale` à lire pour quelqu'un qui n'existe pas encore. C'est un écart assumé que
- * seule une invitation portant une langue pourrait fermer.
+ * seule une invitation portant une langue pourrait fermer (#951) — `INVITATION_LOCALE` est la
+ * seule chose à changer : elle choisit le texte ET la langue de la politique liée.
+ *
+ * **Il renvoie à la politique de confidentialité** (#943) : la personne n'a pas donné son adresse
+ * elle-même, et RGPD art. 14 veut qu'elle soit informée dès ce premier message.
  *
  * Ne lève jamais, comme les deux autres mailers : `MailService.send` absorbe l'échec, et
  * l'appelant est la création d'invitation, qui a déjà réussi et commité.
@@ -31,9 +36,14 @@ import { webPage } from "./web-page";
  * plus lentement pour une adresse inconnue, et sa durée disait au Coach, ou à l'entreprise, qui est
  * inscrit chez nous.
  */
+// La langue de l'e-mail et de la politique qu'il lie : une seule valeur, que `mailCatalog` et
+// `legalDocumentUrl` replient tous deux sur le français.
+const INVITATION_LOCALE = undefined;
+
 @Injectable()
 export class InvitationMailer {
   private readonly registerUrl: string | null;
+  private readonly privacyUrl: string | null;
 
   constructor(
     private readonly mail: MailDispatcher,
@@ -44,13 +54,19 @@ export class InvitationMailer {
     //
     // ⚠️ `apps/web/src/routes/register.tsx` — voir `webPage` (dette I-2).
     this.registerUrl = webPage(config, "/register");
+    // Sans `WEB_URL`, le paragraphe nomme la politique sans y mener. Le chemin vient de
+    // `@cmv/shared`, que le web et le mobile lisent aussi : pas de route recopiée ici (dette I-2).
+    const webUrl = webUrlOf(config);
+    this.privacyUrl =
+      webUrl == null ? null : legalDocumentUrl(webUrl, "privacy", INVITATION_LOCALE);
   }
 
   send(params: { to: string; coachName: string | null; expiresInDays: number }): void {
-    const template = mailCatalog(null).invitation({
+    const template = mailCatalog(INVITATION_LOCALE).invitation({
       coachName: params.coachName,
       expiresInDays: params.expiresInDays,
       registerUrl: this.registerUrl,
+      privacyUrl: this.privacyUrl,
     });
     this.mail.dispatch({ to: params.to, ...template });
   }
@@ -66,11 +82,12 @@ export class InvitationMailer {
     organizationName: string;
     expiresInDays: number;
   }): void {
-    const template = mailCatalog(null).organizationInvitation({
+    const template = mailCatalog(INVITATION_LOCALE).organizationInvitation({
       role: params.role,
       organizationName: params.organizationName,
       expiresInDays: params.expiresInDays,
       registerUrl: this.registerUrl,
+      privacyUrl: this.privacyUrl,
     });
     this.mail.dispatch({ to: params.to, ...template });
   }

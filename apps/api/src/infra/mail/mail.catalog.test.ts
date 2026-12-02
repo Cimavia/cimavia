@@ -339,7 +339,7 @@ describe("mailCatalog — gabarits de notification", () => {
 });
 
 describe("mailCatalog — gabarit d'invitation", () => {
-  const PARAMS = { coachName: "Marc Keller", expiresInDays: 7 };
+  const PARAMS = { coachName: "Marc Keller", expiresInDays: 7, privacyUrl: null };
 
   /**
    * La CONSIGNE est le contenu de ce message (#390) : sans code à recopier, la seule chose à
@@ -419,6 +419,7 @@ describe("mailCatalog — invitation d'une entreprise (#601, #602)", () => {
     role: InvitationRole.COACH,
     organizationName: "Fontainebleau Escalade",
     expiresInDays: 7,
+    privacyUrl: null,
   };
   const ROLES = [InvitationRole.COACH, InvitationRole.ATHLETE];
   const LOCALES = [Locale.FR, Locale.EN];
@@ -478,5 +479,86 @@ describe("mailCatalog — invitation d'une entreprise (#601, #602)", () => {
 
     expect(mail.text).toContain("3 jours");
     expect(mail.text).toContain(fr.organizationInvitation.COACH.ignore);
+  });
+});
+
+/**
+ * L'information de la personne invitée (#943) : son adresse vient de l'inviteur, et RGPD art. 14
+ * veut qu'elle sache dès ce premier message qui la traite, d'où elle vient et où lire le reste.
+ */
+describe("mailCatalog — information de la personne invitée (#943)", () => {
+  const PRIVACY_URL = "https://app.cimavia.fr/legal/fr/privacy";
+  const BASE = { expiresInDays: 7, registerUrl: null };
+  const ORGANIZATION = {
+    ...BASE,
+    role: InvitationRole.ATHLETE,
+    organizationName: "Fontainebleau Escalade",
+  };
+
+  // Les deux invitations, dans les deux langues : aucune ne doit partir sans l'information.
+  const MAILS = [Locale.FR, Locale.EN].flatMap((locale) => [
+    [
+      `${locale}, coach`,
+      (privacyUrl: string | null) =>
+        mailCatalog(locale).invitation({ ...BASE, coachName: "Marc Keller", privacyUrl }),
+      mailStringsFor(locale),
+      "Marc Keller",
+    ] as const,
+    [
+      `${locale}, entreprise`,
+      (privacyUrl: string | null) =>
+        mailCatalog(locale).organizationInvitation({ ...ORGANIZATION, privacyUrl }),
+      mailStringsFor(locale),
+      "Fontainebleau Escalade",
+    ] as const,
+  ]);
+
+  it.each(MAILS)(
+    "%s : nomme l'inviteur et lie la politique, dans le texte comme dans le html",
+    (_, render, strings, inviter) => {
+      const mail = render(PRIVACY_URL);
+
+      expect(mail.text).toContain(strings.invitationPrivacy.notice(inviter));
+      expect(mail.text).toContain(`${strings.invitationPrivacy.linkLabel} ${PRIVACY_URL}`);
+      expect(mail.html).toContain(`<a href="${PRIVACY_URL}">${PRIVACY_URL}</a>`);
+    },
+  );
+
+  // Sans WEB_URL, le paragraphe reste entier : il nomme la politique sans y mener.
+  it.each(MAILS)(
+    "%s : garde le paragraphe sans lien quand l'url manque",
+    (_, render, strings, inviter) => {
+      const mail = render(null);
+
+      expect(mail.text).toContain(strings.invitationPrivacy.notice(inviter));
+      expect(mail.text).not.toContain(strings.invitationPrivacy.linkLabel);
+      expect(mail.html).not.toContain("<a href");
+    },
+  );
+
+  // L'information suit la signature : le bouton d'inscription reste l'action du message.
+  it("place l'information après la signature", () => {
+    const mail = mailCatalog(Locale.FR).invitation({
+      ...BASE,
+      coachName: "Marc Keller",
+      registerUrl: "https://app.cimavia.fr/register",
+      privacyUrl: PRIVACY_URL,
+    });
+
+    expect(mail.text.indexOf(fr.common.signature)).toBeLessThan(mail.text.indexOf(PRIVACY_URL));
+    expect(mail.html.indexOf(fr.common.signature)).toBeLessThan(mail.html.indexOf(PRIVACY_URL));
+  });
+
+  // Un Coach sans nom lisible : la phrase dit quand même d'où vient l'adresse, sans « null ».
+  it.each([fr, en])("se replie sur une source générique sans nom d'inviteur", (strings) => {
+    const notice = strings.invitationPrivacy.notice(null);
+
+    expect(notice).not.toContain("null");
+    expect(notice).not.toBe(strings.invitationPrivacy.notice("Marc Keller"));
+  });
+
+  it("ne laisse aucun texte identique d'une langue à l'autre", () => {
+    expect(en.invitationPrivacy.notice(null)).not.toBe(fr.invitationPrivacy.notice(null));
+    expect(en.invitationPrivacy.linkLabel).not.toBe(fr.invitationPrivacy.linkLabel);
   });
 });

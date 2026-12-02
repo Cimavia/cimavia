@@ -171,6 +171,19 @@ export type MailStrings = {
     }
   >;
   /**
+   * L'information de la personne invitée (#943), en pied des deux invitations. Son adresse vient
+   * de celui qui l'invite, pas d'elle : RGPD art. 14 veut qu'elle sache, dès ce premier message,
+   * qui la traite, d'où elle vient et pourquoi. L'essentiel ici, le détail dans la politique — et
+   * pas la durée de conservation, que la politique porte seule : #944 la changera, et l'e-mail
+   * finirait par la contredire.
+   */
+  invitationPrivacy: {
+    /** L'inviteur : un Coach, nullable, ou une entreprise. Le paragraphe se lit sans le lien. */
+    notice: (inviterName: string | null) => string;
+    /** Précède l'URL de la politique, ponctuation comprise — elle diffère d'une langue à l'autre. */
+    linkLabel: string;
+  };
+  /**
    * Un gabarit par type envoyable. `Record<EmailableNotificationType, …>` et non un objet libre :
    * élargir `EMAILABLE_NOTIFICATION_TYPES` ne compile plus tant que les textes manquent, dans LES
    * DEUX langues.
@@ -251,12 +264,19 @@ export type NotificationMailInput = NotificationMailParams & {
   settingsUrl: string | null;
 };
 
-export type InvitationMailInput = InvitationMailParams & {
-  /** Lien vers l'inscription. `null` quand `WEB_URL` n'est pas configurée — la consigne reste. */
-  registerUrl: string | null;
-};
+/**
+ * La politique de confidentialité, dans la langue de l'e-mail. `null` sans `WEB_URL` : le
+ * paragraphe d'information part seul, il nomme la politique sans y mener.
+ */
+type PrivacyMailInput = { privacyUrl: string | null };
 
-export type OrganizationInvitationMailInput = {
+export type InvitationMailInput = InvitationMailParams &
+  PrivacyMailInput & {
+    /** Lien vers l'inscription. `null` quand `WEB_URL` n'est pas configurée — la consigne reste. */
+    registerUrl: string | null;
+  };
+
+export type OrganizationInvitationMailInput = PrivacyMailInput & {
   /** Ce que l'invité deviendra : Coach de l'entreprise, ou l'un de ses athlètes. */
   role: InvitationRole;
   organizationName: string;
@@ -318,6 +338,12 @@ export function mailCatalog(locale: string | null | undefined): MailCatalog {
       ...(url != null && { cta: notice.cta, url }),
     });
   }
+  function invitationFooter(inviterName: string | null, privacyUrl: string | null): MailFooter {
+    return {
+      paragraph: strings.invitationPrivacy.notice(inviterName),
+      ...(privacyUrl != null && { label: strings.invitationPrivacy.linkLabel, url: privacyUrl }),
+    };
+  }
   return {
     accountErased: () =>
       render(strings.accountErased.subject, {
@@ -353,7 +379,7 @@ export function mailCatalog(locale: string | null | undefined): MailCatalog {
     existingAccount: ({ loginUrl }) => accountNotice(strings.existingAccount, loginUrl),
     pendingAccount: ({ forgotPasswordUrl }) =>
       accountNotice(strings.pendingAccount, forgotPasswordUrl),
-    invitation: ({ registerUrl, coachName, expiresInDays }) => {
+    invitation: ({ registerUrl, privacyUrl, coachName, expiresInDays }) => {
       const body = {
         heading: strings.invitation.heading,
         paragraphs: [
@@ -365,10 +391,17 @@ export function mailCatalog(locale: string | null | undefined): MailCatalog {
           strings.invitation.ignore,
         ],
         ...(registerUrl != null && { cta: strings.invitation.cta, url: registerUrl }),
+        footer: invitationFooter(coachName, privacyUrl),
       };
       return render(strings.invitation.subject(coachName), body);
     },
-    organizationInvitation: ({ role, registerUrl, organizationName, expiresInDays }) => {
+    organizationInvitation: ({
+      role,
+      registerUrl,
+      privacyUrl,
+      organizationName,
+      expiresInDays,
+    }) => {
       const texts = strings.organizationInvitation[role];
       return render(texts.subject(organizationName), {
         heading: texts.heading(organizationName),
@@ -380,6 +413,7 @@ export function mailCatalog(locale: string | null | undefined): MailCatalog {
           texts.ignore,
         ],
         ...(registerUrl != null && { cta: texts.cta, url: registerUrl }),
+        footer: invitationFooter(organizationName, privacyUrl),
       });
     },
     notification: (type, { settingsUrl, ...params }) => {
@@ -408,7 +442,18 @@ export function mailCatalog(locale: string | null | undefined): MailCatalog {
 type MailBody = {
   heading: string;
   paragraphs: readonly string[];
+  footer?: MailFooter;
 } & ({ cta: string; url: string } | { cta?: undefined; url?: undefined });
+
+/**
+ * Ce qui suit la signature, en petit : une information, pas une action — son lien n'est pas le
+ * bouton du message. `label` et `url` vont ensemble, comme `cta` et `url` : sans `WEB_URL`, le
+ * paragraphe reste seul.
+ */
+type MailFooter = { paragraph: string } & (
+  | { label: string; url: string }
+  | { label?: undefined; url?: undefined }
+);
 
 /**
  * Échappement HTML, `&` en premier — sinon les entités produites juste après seraient
@@ -433,7 +478,14 @@ function renderText(body: MailBody, strings: MailStrings): string {
     body.paragraphs.join("\n\n"),
     ...(body.url != null ? [`${body.cta} : ${body.url}`] : []),
     strings.common.signature,
+    ...(body.footer != null ? [renderFooterText(body.footer)] : []),
   ].join("\n\n");
+}
+
+function renderFooterText(footer: MailFooter): string {
+  return footer.url == null
+    ? footer.paragraph
+    : `${footer.paragraph}\n${footer.label} ${footer.url}`;
 }
 
 function renderHtml(body: MailBody, strings: MailStrings): string {
@@ -449,8 +501,20 @@ function renderHtml(body: MailBody, strings: MailStrings): string {
     paragraphs,
     body.url == null ? "" : renderLink(body.url, body.cta, strings),
     `<p style="margin:0;font-size:13px">${escapeHtml(strings.common.signature)}</p>`,
+    body.footer == null ? "" : renderFooterHtml(body.footer),
     `</div></body></html>`,
   ].join("");
+}
+
+/**
+ * L'URL est le texte même du lien : on lit où il mène avant de cliquer, sans la répéter dessous
+ * comme `renderLink` le fait pour un bouton.
+ */
+function renderFooterHtml(footer: MailFooter): string {
+  const paragraph = `<p style="margin:24px 0 0;font-size:12px">${escapeHtml(footer.paragraph)}</p>`;
+  if (footer.url == null) return paragraph;
+  const href = escapeHtml(footer.url);
+  return `${paragraph}<p style="margin:4px 0 0;font-size:12px;word-break:break-all">${escapeHtml(footer.label)} <a href="${href}">${href}</a></p>`;
 }
 
 /**
