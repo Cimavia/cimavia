@@ -49,6 +49,12 @@ l'[index](../dette-technique.md).
 |---|---|---|---|
 | ~~SC-5~~ | ~~**Un objet sans ligne survit à l'effacement**~~ : envoi jamais rattaché (P2-1, U-5), ou ligne créée pendant les quelques secondes de l'effacement — la clé n'est lue que depuis les lignes. Un préfixe les atteindrait pour les médias d'athlète, mais pas sans risque pour les clés partagées. | ✅ | résolue en [#72](https://github.com/Cimavia/cimavia/issues/72) — le balayage part de la liste du bucket, pas des lignes lues à l'effacement : il trouve ces objets sans préfixe de compte, et sans risque pour les clés partagées, qu'il compte |
 
+### v1.0 — Informations légales et RGPD ([#778](https://github.com/Cimavia/cimavia/issues/778))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~RG-5~~ | ~~**L'e-mail d'invitation ne renvoie pas à la politique** : la personne invitée n'a pas fourni elle-même son adresse, et RGPD art. 14 veut qu'elle soit informée dès le premier contact. Laissé hors de la relecture des textes : c'est un changement de gabarit d'e-mail.~~ | ✅ | résolue en [#943](https://github.com/Cimavia/cimavia/issues/943) — les deux invitations, d'un Coach et d'une entreprise, disent en pied qui a confié l'adresse et pourquoi, puis lient la politique par `legalDocumentUrl`, dans la langue de l'e-mail ; sans `WEB_URL`, le paragraphe reste sans le lien. L'information n'est complète qu'avec RG-6 : la page liée nomme encore « prenom nom » pour responsable |
+
 ## Débrief et médias
 
 ### P4 — Débrief & Médias
