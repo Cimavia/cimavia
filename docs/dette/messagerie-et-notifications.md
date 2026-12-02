@@ -9,7 +9,7 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| P5-2 | **Audio non transcodé, durée déclarative** (comme la vidéo, P4-1/P4-2). | 🟢 | [#80](https://github.com/Cimavia/cimavia/issues/80) · [#81](https://github.com/Cimavia/cimavia/issues/81) |
+| P5-2 | **Audio non transcodé, durée déclarative** (comme la vidéo, P4-1/P4-2). Le mobile enregistre déjà du m4a/AAC : #80 ne l'a pas touché. | 🟢 | [#962](https://github.com/Cimavia/cimavia/issues/962) · [#81](https://github.com/Cimavia/cimavia/issues/81) |
 | P5-3 | **Interop note vocale web → iOS** : l'enregistreur web demande l'AAC en MP4, lu sur iPhone depuis Chrome (#394). Restent deux cas que la recette n'a pas vus : un Chromium sans encodeur AAC (Linux, sans doute Android) met de l'**Opus dans le MP4**, dont la lecture sur iOS n'est pas vérifiée ; Firefox n'a que le webm, refusé au débrief mais accepté en messagerie, où l'app iOS affiche la note « indisponible ». | 🟢 | — *(déclencheur : une note « indisponible » signalée sur iPhone, ou un Coach qui enregistre depuis Firefox ou Chromium sous Linux)* |
 
 *Résolues, à l'[archive](archive.md) : P5-1, P5-4, P5-5, P2-1 / P3-2.*

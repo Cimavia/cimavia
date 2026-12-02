@@ -43,7 +43,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 
 | Issue | Nom | Prio | Fermée |
 |---|---|---|---|
-| #80 | Pipeline de transcodage serveur | 🟠 | |
+| #80 | Compression vidéo 720p sur le mobile avant envoi | 🟠 | |
 | #139 | Endpoint d'agrégat du dashboard coach | ⚪ | |
 | #140 | Pagination du tableau de suivi | ⚪ | |
 | #79 | Exercices et séances : `?page` / `?limit` | ⚪ | |
@@ -112,4 +112,5 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
   ce qu'une 5G réelle ne tient pas.
 - **#255 et #418** sont descendus : depuis #287, un build `production` sans URL échoue au lieu
   de produire un binaire cassé, et #418 reste bloquée par #259.
-- **#81** attend #80 : une inspection serveur n'a de sens qu'avec le pipeline de transcodage.
+- **#81** attend #962 : une inspection serveur n'a de sens qu'avec le pipeline de transcodage, que
+  #80 n'a pas posé — la compression s'y fait sur le mobile.

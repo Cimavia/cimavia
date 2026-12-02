@@ -160,7 +160,7 @@ Ce qui est réellement appliqué, et où :
 - **mime, taille, durée** → dans le schéma Zod partagé (`@cmv/shared`) : rejet en 400 par le pipe, et le client réutilise les mêmes bornes avant capture ;
 - **la taille** est en plus **signée dans l'URL PUT** (`ContentLength`) : le storage rejette tout envoi d'un autre poids — sans quoi le plafond ne serait qu'une politesse ;
 - **le quota 3/5** dépend de l'état en base : il ne peut pas vivre dans le schéma. `maxFeedbackMediaCount()` en reste la source unique, partagée par le service (409) et le client (bouton éteint) ;
-- **le 720p** n'est ni appliqué ni vérifié (pas de transcodage — dette P4-1), et la **durée est déclarative** (le serveur ne décode pas le fichier — dette P4-2).
+- **le 720p** est appliqué par le **mobile**, qui réencode la vidéo avant l'envoi (`videoCompression`, #80) ; ni le web ni le serveur ne l'appliquent ou ne le vérifient (dette P4-1), et la **durée est déclarative** (le serveur ne décode pas le fichier — dette P4-2).
 
 ### Conversation / Message
 Échange entre **participants**, à deux (`DIRECT`) ou à plusieurs (`GROUP`, jusqu'à 20 autres participants — #611). Une conversation est **unique par ensemble de participants**, à deux comme à plusieurs (`participantKey`) — et par capacité : un compte à double capacité peut avoir deux fils avec la même personne, un par espace. `Message` = texte / audio / image / vidéo, rattachable à une séance ou un débrief **si tous les participants y ont accès** — et un débrief, seulement si son athlète participe. Asynchrone (polling TanStack Query + push) ; WebSocket temps réel **différé**.
