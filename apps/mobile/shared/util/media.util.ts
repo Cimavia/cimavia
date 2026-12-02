@@ -81,6 +81,9 @@ export type PreparedMedia =
       // bien qu'aucun autre mime ne peut sortir d'ici.
       mimeType: "image/jpeg";
       size: number;
+      // Toujours vrai : `uri` est le JPEG que `preparePhoto` a écrit dans le cache, à effacer après
+      // l'envoi comme la copie d'une vidéo.
+      compressed: true;
     }
   | {
       type: typeof MediaType.VIDEO;
@@ -172,6 +175,7 @@ async function preparePhoto(
     fileName: `${name}.jpg`,
     mimeType: "image/jpeg",
     size,
+    compressed: true,
   };
 }
 
@@ -343,8 +347,8 @@ function reportCompressionFailure(
 
 /**
  * Efface ce que la préparation a écrit sur l'appareil : la copie réencodée d'une vidéo, qui pèse
- * des dizaines de Mo. À appeler après l'envoi, abouti ou non. Ce qui n'est pas une copie — la
- * vidéo de la galerie, une photo, un fichier — n'est pas touché.
+ * des dizaines de Mo, et le JPEG d'une photo. À appeler après l'envoi, abouti ou non. Ce qui n'est
+ * pas une copie — la vidéo de la galerie, une note vocale, un fichier — n'est pas touché.
  */
 export function releasePreparedMedia(media: { uri: string; compressed?: boolean }): void {
   if (media.compressed !== true) return;

@@ -112,6 +112,7 @@ const prepared = (size: number) => ({
   fileName: "voie.jpg",
   mimeType: "image/jpeg",
   size,
+  compressed: true,
 });
 
 const batch = (

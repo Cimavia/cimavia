@@ -116,6 +116,7 @@ describe("prepareMedia — photo", () => {
       fileName: "voie-rouge-8a.jpg",
       mimeType: "image/jpeg",
       size: 400_000,
+      compressed: true,
     });
   });
 
@@ -412,9 +413,17 @@ describe("releasePreparedMedia", () => {
   it("efface la copie réencodée, jamais un fichier qui n'en est pas une", () => {
     releasePreparedMedia({ uri: COPY_URI, compressed: true });
     releasePreparedMedia({ uri: SOURCE_URI, compressed: false });
-    releasePreparedMedia({ uri: COMPRESSED_URI });
+    releasePreparedMedia({ uri: "file:///cache/note.m4a" });
 
     expect(deleted).toEqual([COPY_URI]);
+  });
+
+  it("efface le jpeg qu'une photo préparée a laissé dans le cache", async () => {
+    fileSizes.set(COMPRESSED_URI, 400_000);
+
+    releasePreparedMedia(await prepareMedia(photo(), FEEDBACK_MEDIA_PROFILE));
+
+    expect(deleted).toEqual([COMPRESSED_URI]);
   });
 
   it("ne lève pas quand la copie ne peut pas être effacée", () => {
