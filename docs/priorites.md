@@ -12,7 +12,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 
 | Issue | Nom | Prio | Fermée |
 |---|---|---|---|
-| #816 | La CSP du web n'est qu'observée : elle signale les violations sans en bloquer aucune | 🟠 | |
+| #816 | La CSP du web n'est qu'observée : elle signale les violations sans en bloquer aucune | 🟠 | ✅ |
 | #924 | La durée de « mot de passe oublié » révèle si le compte existe | 🟡 | ✅ |
 | #81 | Inspection serveur des durées (ffprobe) | ⚪ | |
 
