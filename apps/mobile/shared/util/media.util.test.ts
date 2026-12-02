@@ -186,6 +186,7 @@ describe("prepareMedia — vidéo", () => {
         maxSize: 1280,
         bitrate: VIDEO_TARGET_BITRATE_BPS,
         preserveMetadata: false,
+        progressDivider: 1,
       },
       expect.any(Function),
     );

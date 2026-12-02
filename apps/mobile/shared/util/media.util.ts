@@ -302,6 +302,10 @@ async function compressVideo(
         maxSize: decision.maxLongSidePx,
         bitrate: decision.bitrateBps,
         preserveMetadata: false,
+        // Sans diviseur, Android relaie l'avancement à CHAQUE image encodée — des milliers de
+        // rappels pour une centaine de valeurs utiles. À 1, le natif n'émet que lorsque le
+        // pourcentage entier progresse.
+        progressDivider: 1,
       },
       (ratio) => {
         if (!settled) onCompress?.(Math.round(ratio * 100));
