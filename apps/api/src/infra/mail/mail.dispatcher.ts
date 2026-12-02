@@ -33,8 +33,12 @@ export class MailDispatcher implements OnApplicationShutdown {
     });
   }
 
-  dispatch(message: MailMessage): void {
-    this.pending.run(this.mail.send(message));
+  /**
+   * `onSettled` reçoit ce qu'a rendu `MailService.send` — `false` pour un envoi qui n'est pas
+   * parti — pour qui doit défaire ce qu'il avait réservé en l'attendant (le plafond des avis).
+   */
+  dispatch(message: MailMessage, onSettled?: (sent: boolean) => void): void {
+    this.pending.run(this.mail.send(message).then(onSettled));
   }
 
   /** Attend les e-mails DÉJÀ partis — voir `PendingTasks.settled`. */

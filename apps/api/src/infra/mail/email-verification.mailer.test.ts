@@ -18,7 +18,7 @@ const BETTER_AUTH_URL =
 
 // Comme pour `PasswordResetMailer` : envoi, échec et détachement sont ceux de `MailDispatcher`.
 function mailerWith(webUrl?: string) {
-  const send = vi.fn<(message: MailMessage) => void>();
+  const send = vi.fn<(message: MailMessage, onSettled?: (sent: boolean) => void) => void>();
   const config = { get: () => webUrl } as unknown as ConfigService<EnvSchema, true>;
   const dispatcher = { dispatch: send } as unknown as MailDispatcher;
   return { mailer: new EmailVerificationMailer(dispatcher, config), send };
@@ -95,10 +95,13 @@ describe("EmailVerificationMailer — adresse déjà inscrite", () => {
       verified: true,
     });
 
-    expect(send).toHaveBeenCalledExactlyOnceWith({
-      to: "lea@example.com",
-      ...mailCatalog(Locale.FR).existingAccount({ loginUrl: "https://app.cimavia.fr/login" }),
-    });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      {
+        to: "lea@example.com",
+        ...mailCatalog(Locale.FR).existingAccount({ loginUrl: "https://app.cimavia.fr/login" }),
+      },
+      expect.any(Function),
+    );
   });
 
   it("envoie la consigne sans lien quand WEB_URL n'est pas configurée", () => {
@@ -125,12 +128,15 @@ describe("EmailVerificationMailer — adresse déjà inscrite", () => {
 
     mailer.sendExistingAccount({ to: "lea@example.com", locale: Locale.FR, verified: false });
 
-    expect(send).toHaveBeenCalledExactlyOnceWith({
-      to: "lea@example.com",
-      ...mailCatalog(Locale.FR).pendingAccount({
-        forgotPasswordUrl: "https://app.cimavia.fr/forgot-password",
-      }),
-    });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      {
+        to: "lea@example.com",
+        ...mailCatalog(Locale.FR).pendingAccount({
+          forgotPasswordUrl: "https://app.cimavia.fr/forgot-password",
+        }),
+      },
+      expect.any(Function),
+    );
   });
 });
 
@@ -168,5 +174,29 @@ describe("EmailVerificationMailer — plafond des avis", () => {
     mailer.sendExistingAccount(notice("lea@example.com"));
 
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * Un avis qui n'est pas parti rend son créneau : sans quoi un SMTP en panne au moment de la
+   * première tentative laisserait le propriétaire sans nouvelles pour l'heure entière.
+   */
+  it("rend le créneau d'un avis qui n'est pas parti", () => {
+    const { mailer, send } = mailerWith("https://app.cimavia.fr");
+
+    mailer.sendExistingAccount(notice("lea@example.com"));
+    send.mock.calls[0]?.[1]?.(false);
+    mailer.sendExistingAccount(notice("Lea@Example.com"));
+
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("garde le créneau d'un avis parti", () => {
+    const { mailer, send } = mailerWith("https://app.cimavia.fr");
+
+    mailer.sendExistingAccount(notice("lea@example.com"));
+    send.mock.calls[0]?.[1]?.(true);
+    mailer.sendExistingAccount(notice("lea@example.com"));
+
+    expect(send).toHaveBeenCalledOnce();
   });
 });

@@ -75,24 +75,31 @@ export class EmailVerificationMailer {
    * effacé (`auth.config.ts`) : l'avis mène au choix d'un mot de passe, pas à la connexion.
    *
    * Plafonné (`EXISTING_ACCOUNT_NOTICE_INTERVAL_MS`) : l'avis retenu est abandonné sans erreur — la
-   * réponse de l'inscription ne doit pas en dépendre.
+   * réponse de l'inscription ne doit pas en dépendre. Un avis qui n'est PAS parti (SMTP en panne,
+   * ou non configuré) rend son créneau : sans quoi le propriétaire ne serait plus prévenu de l'heure,
+   * sans avoir rien reçu.
    */
   sendExistingAccount(params: { to: string; locale: string | null; verified: boolean }): void {
-    if (!this.claimNotice(params.to)) return;
+    const address = params.to.toLowerCase();
+    if (!this.claimNotice(address)) return;
     const catalog = mailCatalog(params.locale);
     const template = params.verified
       ? catalog.existingAccount({ loginUrl: this.loginUrl })
       : catalog.pendingAccount({ forgotPasswordUrl: this.forgotPasswordUrl });
-    this.mail.dispatch({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template }, (sent) => {
+      if (!sent) this.lastNotice.delete(address);
+    });
   }
 
-  /** Vrai si l'avis peut partir, et le note ; purge au passage les entrées échues. */
-  private claimNotice(to: string): boolean {
+  /**
+   * Vrai si l'avis peut partir, et le note ; purge au passage les entrées échues. `address` est
+   * déjà en minuscules : le plafond vaut pour l'adresse, quelle qu'en soit la casse.
+   */
+  private claimNotice(address: string): boolean {
     const now = Date.now();
-    for (const [address, at] of this.lastNotice) {
-      if (now - at >= EXISTING_ACCOUNT_NOTICE_INTERVAL_MS) this.lastNotice.delete(address);
+    for (const [known, at] of this.lastNotice) {
+      if (now - at >= EXISTING_ACCOUNT_NOTICE_INTERVAL_MS) this.lastNotice.delete(known);
     }
-    const address = to.toLowerCase();
     if (this.lastNotice.has(address)) return false;
     this.lastNotice.set(address, now);
     return true;

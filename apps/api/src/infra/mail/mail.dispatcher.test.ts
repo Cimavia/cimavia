@@ -59,4 +59,14 @@ describe("MailDispatcher", () => {
       "Échec d'un e-mail parti après la réponse",
     );
   });
+
+  it("rend à `onSettled` ce qu'a rendu l'envoi", async () => {
+    const { dispatcher } = dispatcherWith(() => Promise.resolve(false));
+    const onSettled = vi.fn();
+
+    dispatcher.dispatch(MESSAGE, onSettled);
+    await dispatcher.settled();
+
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith(false);
+  });
 });
