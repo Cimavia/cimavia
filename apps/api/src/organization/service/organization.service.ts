@@ -135,6 +135,8 @@ export class OrganizationService {
    *   Lui écrire l'enverrait vers une inscription qu'il a déjà faite.
    *
    * Aucune branche ne fait échouer la création : notifications et e-mails absorbent leurs pannes.
+   * Aucune ne la fait attendre un envoi non plus : push et e-mail partent après la réponse (#350,
+   * #924) — sa durée, sinon, dirait ce que son corps tait.
    */
   private async announce(invitation: Invitation): Promise<void> {
     const organizationId = issuingOrganization(invitation);
@@ -147,7 +149,7 @@ export class OrganizationService {
         (await this.users.namesByIds([organizationId])).get(organizationId),
         `[organization] entreprise introuvable pour l'invitation ${invitation.id}`,
       );
-      await this.mailer.sendOrganizationInvitation({
+      this.mailer.sendOrganizationInvitation({
         to: invitation.email,
         role: invitation.role,
         organizationName,

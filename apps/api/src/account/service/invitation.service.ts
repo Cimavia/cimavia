@@ -89,7 +89,9 @@ export class InvitationService {
    *   exactement lui qui ne recevait rien jusqu'ici.
    *
    * Aucune des deux branches ne fait échouer la création : les deux appelés absorbent leurs
-   * pannes, comme le veut la règle 2 de `NotificationService`.
+   * pannes, comme le veut la règle 2 de `NotificationService`. Et aucune ne la fait attendre un
+   * envoi : push et e-mail partent après la réponse (#350, #924) — sa durée, sinon, dirait ce que
+   * son corps tait.
    */
   private async announce(invitation: Invitation) {
     const coachId = issuingCoach(invitation);
@@ -110,7 +112,7 @@ export class InvitationService {
       return;
     }
 
-    await this.mailer.send({
+    this.mailer.send({
       to: invitation.email,
       coachName,
       // L'e-mail part à la création : la durée annoncée est exactement celle qui reste.
