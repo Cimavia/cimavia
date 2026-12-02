@@ -312,13 +312,18 @@ jobs:
           IMAGE: ghcr.io/${{ steps.ns.outputs.owner }}/cimavia-web@${{ steps.build.outputs.digest }}
         run: |
           config=(CMV_API_URL=https://api.example.invalid CMV_APP_ENV=preview CMV_SENTRY_DSN= CMV_MEDIA_URL=https://s3.example.invalid)
-          for missing in CMV_API_URL CMV_APP_ENV CMV_SENTRY_DSN CMV_MEDIA_URL; do
+          # args_without <variable> : les `-e` de la config valide, sauf celle-là.
+          args_without() {
             args=()
             for pair in "${config[@]}"; do
-              if [ "${pair%%=*}" != "$missing" ]; then
+              if [ "${pair%%=*}" != "$1" ]; then
                 args+=(-e "$pair")
               fi
             done
+          }
+
+          for missing in CMV_API_URL CMV_APP_ENV CMV_SENTRY_DSN CMV_MEDIA_URL; do
+            args_without "$missing"
             if timeout 30 docker run --rm "${args[@]}" "$IMAGE" >"$RUNNER_TEMP/refus" 2>&1; then
               echo "::error::Le web a démarré sans ${missing}."
               exit 1
@@ -326,6 +331,23 @@ jobs:
             if ! grep -qF "unknown \"${missing,,}\" variable" "$RUNNER_TEMP/refus"; then
               cat "$RUNNER_TEMP/refus"
               echo "::error::Sans ${missing}, le web n'a pas refusé de démarrer pour la raison attendue."
+              exit 1
+            fi
+          done
+
+          # Et une valeur PRÉSENTE que la CSP rendrait muette (#816, `05-cmv-config.sh`) : un DSN dont
+          # nginx ne tire aucune origine — préfixe de chemin d'un Sentry auto-hébergé —, une origine
+          # des médias vide, ou avec un chemin : une source au chemin exact pour la CSP.
+          for bad in CMV_SENTRY_DSN=https://cle@sentry.example.invalid/sentry/2 CMV_MEDIA_URL= CMV_MEDIA_URL=https://s3.example.invalid/cimavia; do
+            name="${bad%%=*}"
+            args_without "$name"
+            if timeout 30 docker run --rm "${args[@]}" -e "$bad" "$IMAGE" >"$RUNNER_TEMP/refus" 2>&1; then
+              echo "::error::Le web a démarré avec ${bad}."
+              exit 1
+            fi
+            if ! grep -qF "05-cmv-config.sh: ${name} " "$RUNNER_TEMP/refus"; then
+              cat "$RUNNER_TEMP/refus"
+              echo "::error::Avec ${bad}, le web n'a pas refusé de démarrer pour la raison attendue."
               exit 1
             fi
           done

@@ -131,6 +131,11 @@ FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28
 # visiteur.
 COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 ENV NGINX_ENVSUBST_FILTER=^CMV_
+
+# Le garde-fou de la CSP (#816) : un DSN ou une origine des médias qu'elle rendrait muets arrêtent le
+# conteneur, au lieu de couper Sentry ou les médias en silence. Joué par l'entrypoint de l'image
+# avant la substitution du template (`05-` < `20-`). À root, lisible et exécutable par l'uid 101.
+COPY --chmod=755 apps/web/docker-entrypoint.d/05-cmv-config.sh /docker-entrypoint.d/
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 
 # L'image de base tourne déjà en uid 101 ; le redire ici n'est pas redondant : c'est ce qu'un
