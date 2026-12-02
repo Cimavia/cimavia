@@ -161,4 +161,15 @@ describe("MediaPicker", () => {
     );
     expect(queryByText("feedback.media.batchProgress")).not.toBeNull();
   });
+
+  it("tait le rang du lot pendant la compression : l'envoi n'a pas commencé", () => {
+    const step = { index: 2, total: 3, fileName: "clip.mp4", continuesBatch: true };
+    const { queryByText, rerender } = renderRn(
+      <MediaPicker {...base} isUploading compressing step={step} />,
+    );
+    expect(queryByText("feedback.media.batchProgress")).toBeNull();
+
+    rerender(<MediaPicker {...base} isUploading step={step} />);
+    expect(queryByText("feedback.media.batchProgress")).not.toBeNull();
+  });
 });

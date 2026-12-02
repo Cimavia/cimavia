@@ -110,10 +110,11 @@ export function MediaPicker({
 
       {/* Une vidéo longue en 4G prend des dizaines de secondes, et davantage encore depuis que
           l'envoi découpé lève le plafond : sans indicateur, l'écran paraît figé. Le rang n'est dit
-          que s'il y a un rang à dire — « Envoi 1 / 1 » serait du bruit. */}
+          que s'il y a un rang à dire — « Envoi 1 / 1 » serait du bruit —, et se tait pendant la
+          compression, qui précède l'envoi : comme dans le fil (`Composer`). */}
       {isUploading ? (
         <View className="gap-1">
-          {step != null && step.total > 1 ? (
+          {step != null && step.total > 1 && !compressing ? (
             <CmvText className="text-cmv-text-mid text-xs">
               {t("feedback.media.batchProgress", {
                 index: step.index,
