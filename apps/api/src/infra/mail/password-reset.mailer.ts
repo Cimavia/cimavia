@@ -1,7 +1,7 @@
 import { RESET_PASSWORD_TOKEN_TTL_HOURS } from "@cmv/shared";
 import { Injectable } from "@nestjs/common";
 import { mailCatalog } from "./mail.catalog";
-import { MailService } from "./mail.service";
+import { MailDispatcher } from "./mail.dispatcher";
 
 /**
  * Compose et envoie l'e-mail de réinitialisation de mot de passe.
@@ -16,21 +16,22 @@ import { MailService } from "./mail.service";
  */
 @Injectable()
 export class PasswordResetMailer {
-  constructor(private readonly mail: MailService) {}
+  constructor(private readonly mail: MailDispatcher) {}
 
   /**
    * `locale` vient de `User.locale` et peut être n'importe quelle chaîne : le champ est un
    * `String` en base, pas un enum Prisma. Le catalogue replie donc sur le français plutôt que de
    * faire confiance à l'appelant.
    *
-   * Ne lève pas — `MailService.send` non plus. Un envoi impossible ne doit pas transformer une
-   * demande de réinitialisation réussie en 500, ni révéler par sa réponse que le compte existe.
+   * Ne lève pas et n'attend pas l'envoi (`MailDispatcher`, #924) : un envoi impossible ne doit pas
+   * transformer une demande de réinitialisation réussie en 500, ni un envoi lent révéler par la
+   * durée de la réponse que le compte existe.
    */
-  async send(params: { to: string; locale: string | null; url: string }): Promise<void> {
+  send(params: { to: string; locale: string | null; url: string }): void {
     const template = mailCatalog(params.locale).resetPassword({
       url: params.url,
       expiresInHours: RESET_PASSWORD_TOKEN_TTL_HOURS,
     });
-    await this.mail.send({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template });
   }
 }

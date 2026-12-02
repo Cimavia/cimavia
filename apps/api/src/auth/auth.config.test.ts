@@ -14,9 +14,9 @@ function authWith(overrides: Partial<AuthConfig> = {}, prisma = {} as PrismaClie
     baseURL: "http://localhost:3001",
     trustedOrigins: ["http://localhost:5173"],
     clientIpHeader: null,
-    sendResetPassword: () => Promise.resolve(),
-    sendVerificationEmail: () => Promise.resolve(),
-    notifyExistingAccount: () => Promise.resolve(),
+    sendResetPassword: () => undefined,
+    sendVerificationEmail: () => undefined,
+    notifyExistingAccount: () => undefined,
     mayCreateAccount: () => Promise.resolve(true),
     logging: { log: () => undefined, onError: () => undefined },
     ...overrides,
@@ -81,7 +81,7 @@ describe("createAuth — en-tête de l'IP du client (#781)", () => {
 
 describe("createAuth — langue de l'e-mail de réinitialisation", () => {
   async function localeSentFor(user: Record<string, unknown>) {
-    const sendResetPassword = vi.fn<SendAuthLink>(() => Promise.resolve());
+    const sendResetPassword = vi.fn<SendAuthLink>();
     const reset = authWith({ sendResetPassword }).options.emailAndPassword?.sendResetPassword;
     await reset?.({ user: { email: "a@cmv.test", ...user } as never, url: "u", token: "t" });
     return sendResetPassword.mock.calls[0]?.[0];
@@ -125,7 +125,7 @@ describe("createAuth — vérification d'adresse (#270)", () => {
   });
 
   it("envoie le lien à l'adresse, dans la langue du compte", async () => {
-    const sendVerificationEmail = vi.fn<SendAuthLink>(() => Promise.resolve());
+    const sendVerificationEmail = vi.fn<SendAuthLink>();
     const send = authWith({ sendVerificationEmail }).options.emailVerification
       ?.sendVerificationEmail;
     await send?.({ user: { email: "a@cmv.test", locale: "en" } as never, url: "u", token: "t" });
@@ -138,9 +138,7 @@ describe("createAuth — vérification d'adresse (#270)", () => {
 
   describe("inscription sur une adresse déjà prise", () => {
     function setup() {
-      const notifyExistingAccount = vi.fn<AuthConfig["notifyExistingAccount"]>(() =>
-        Promise.resolve(),
-      );
+      const notifyExistingAccount = vi.fn<AuthConfig["notifyExistingAccount"]>();
       const deleteMany = vi.fn(() => Promise.resolve({ count: 1 }));
       const prisma = { account: { deleteMany } } as unknown as PrismaClient;
       const notify = authWith({ notifyExistingAccount }, prisma).options.emailAndPassword
@@ -172,6 +170,30 @@ describe("createAuth — vérification d'adresse (#270)", () => {
       expect(notifyExistingAccount).toHaveBeenCalledWith(
         expect.objectContaining({ verified: false }),
       );
+    });
+
+    /**
+     * L'avis part sans être attendu (#924), l'effacement non : la réponse ne doit pas arriver avant
+     * lui — une connexion relancée aussitôt avec l'ancien mot de passe passerait encore.
+     */
+    it("ne rend la main qu'une fois le mot de passe effacé", async () => {
+      let erase: () => void = () => undefined;
+      const deleteMany = vi.fn(() => new Promise<void>((resolve) => (erase = resolve)));
+      const prisma = { account: { deleteMany } } as unknown as PrismaClient;
+      const notify = authWith({}, prisma).options.emailAndPassword?.onExistingUserSignUp;
+      let answered = false;
+
+      const answer = notify?.({
+        user: { id: "u1", email: "a@cmv.test", emailVerified: false } as never,
+      }).then(() => {
+        answered = true;
+      });
+      await Promise.resolve();
+      expect(answered).toBe(false);
+
+      erase();
+      await answer;
+      expect(answered).toBe(true);
     });
   });
 

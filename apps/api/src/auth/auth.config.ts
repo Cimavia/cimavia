@@ -23,12 +23,14 @@ import { personaOf } from "./persona";
  *
  * `locale` est typé `string | null` et non `Locale` : c'est un `String` en base, pas un enum
  * Prisma. Le catalogue de mails replie sur le français ; on ne ment pas ici sur ce qu'on sait.
+ *
+ * `void` et non une promesse (#924) : l'envoi part sans que la réponse l'attende. Ces e-mails ne
+ * partent que si le compte existe — attendre le SMTP rallongeait la réponse de ce seul côté, et sa
+ * DURÉE disait ce que son corps tait. Le type le DIT sans l'imposer — TypeScript accepte une
+ * fonction `async` là où `void` est attendu : c'est l'e2e `mail-timing` qui le vérifie, avec un
+ * serveur SMTP qui ne répond pas.
  */
-export type SendAuthLink = (params: {
-  to: string;
-  locale: string | null;
-  url: string;
-}) => Promise<void>;
+export type SendAuthLink = (params: { to: string; locale: string | null; url: string }) => void;
 
 export type AuthConfig = {
   secret: string;
@@ -50,12 +52,10 @@ export type AuthConfig = {
    *
    * `verified: false` — le compte n'avait jamais été confirmé, et son mot de passe vient d'être
    * effacé : l'avis doit mener au choix d'un mot de passe, pas à la connexion.
+   *
+   * `void` pour la même raison que `SendAuthLink` : la réponse n'attend pas l'avis (#924).
    */
-  notifyExistingAccount: (params: {
-    to: string;
-    locale: string | null;
-    verified: boolean;
-  }) => Promise<void>;
+  notifyExistingAccount: (params: { to: string; locale: string | null; verified: boolean }) => void;
   /**
    * L'environnement accepte-t-il de créer un compte pour cette adresse (#263) ?
    *
@@ -268,8 +268,11 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
       // que l'e-mail annonce. Laissée implicite, une mise à jour de Better Auth la changerait sans
       // toucher au texte, et le message mentirait sans qu'aucun test ne le voie.
       resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_TTL_SECONDS,
-      sendResetPassword: async ({ user, url }) => {
-        await config.sendResetPassword({ to: user.email, locale: localeOf(user), url });
+      // L'envoi n'est pas attendu (`SendAuthLink`, #924) : sans quoi une adresse inscrite
+      // répondrait plus lentement qu'une inconnue, que Better Auth traite en simple lecture.
+      sendResetPassword: ({ user, url }) => {
+        config.sendResetPassword({ to: user.email, locale: localeOf(user), url });
+        return Promise.resolve();
       },
       /**
        * Pas de session sans adresse vérifiée (#270). L'adresse est le verrou des invitations
@@ -297,13 +300,16 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
        * l'adresse (`onPasswordReset`). Le prix : celui qui avait seulement oublié son inscription
        * choisit lui aussi un mot de passe — l'avis qu'il reçoit le lui dit.
        *
-       * La réponse HTTP, elle, ne change pas : toujours celle d'une adresse neuve.
+       * La réponse HTTP, elle, ne change pas : toujours celle d'une adresse neuve. Sa durée non
+       * plus, à l'écriture près (dette AV-2) : l'avis part sans être attendu (#924), comme le lien
+       * d'une adresse neuve. L'effacement, lui, reste attendu — il doit avoir eu lieu quand la
+       * réponse arrive.
        */
       onExistingUserSignUp: async ({ user }) => {
         if (!user.emailVerified) {
           await prisma.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
         }
-        await config.notifyExistingAccount({
+        config.notifyExistingAccount({
           to: user.email,
           locale: localeOf(user),
           verified: user.emailVerified,
@@ -323,8 +329,9 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
       // Le lien part à l'inscription (le défaut quand la vérification est requise) et repart à
       // chaque connexion refusée faute de vérification. Les écrans « vérifie ta boîte » passent,
       // eux, par `/send-verification-email`, publique : elle n'écrit qu'à l'adresse même, avec un
-      // délai plancher qui ne trahit pas son existence, et Better Auth la limite comme la
-      // demande de réinitialisation.
+      // délai plancher qui ne trahit pas son existence — tant que l'envoi ne le dépasse pas, d'où
+      // l'envoi détaché ci-dessous (#924) —, et Better Auth la limite comme la demande de
+      // réinitialisation.
       //
       // ⚠️ Le jeton ne porte que l'adresse : un lien ouvert confirme le compte qui la détient, quel
       // que soit celui qui en a choisi le mot de passe. L'effacement ci-dessus couvre le cas où le
@@ -340,8 +347,12 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
       // Posée pour la même raison que `resetPasswordTokenExpiresIn` : c'est la durée que l'e-mail
       // annonce.
       expiresIn: EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
-      sendVerificationEmail: async ({ user, url }) => {
-        await config.sendVerificationEmail({ to: user.email, locale: localeOf(user), url });
+      // Pas attendu non plus (#924) : le plancher de 500 ms de `/send-verification-email` ne
+      // tenait pas devant un SMTP plus lent que lui, et l'inscription d'une adresse neuve aurait
+      // répondu plus lentement que celle d'une adresse prise.
+      sendVerificationEmail: ({ user, url }) => {
+        config.sendVerificationEmail({ to: user.email, locale: localeOf(user), url });
+        return Promise.resolve();
       },
       /**
        * Un lien ouvert sur un compte dont le mot de passe a été effacé (`onExistingUserSignUp`) :

@@ -2,7 +2,7 @@ import { EMAIL_VERIFICATION_TOKEN_TTL_HOURS, type EnvSchema } from "@cmv/shared"
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { mailCatalog } from "./mail.catalog";
-import { MailService } from "./mail.service";
+import { MailDispatcher } from "./mail.dispatcher";
 import { webPage } from "./web-page";
 
 /**
@@ -23,8 +23,9 @@ export const EXISTING_ACCOUNT_NOTICE_INTERVAL_MS = 60 * 60 * 1000;
  * selon que l'adresse a déjà un compte, sans que la réponse HTTP le dise jamais. Même raison d'être
  * que `PasswordResetMailer` : `auth.config.ts` ne connaît ni Nest ni SMTP, il reçoit des callbacks.
  *
- * Ne lève jamais : `MailService.send` absorbe l'échec. Un envoi impossible ne doit ni transformer
- * une inscription en 500, ni distinguer par sa réponse une adresse neuve d'une adresse inscrite.
+ * Ne lève jamais et n'attend pas l'envoi (`MailDispatcher`, #924) : un envoi impossible ne doit pas
+ * transformer une inscription en 500, et ni sa réponse ni sa DURÉE ne doivent distinguer une adresse
+ * neuve d'une adresse inscrite.
  */
 @Injectable()
 export class EmailVerificationMailer {
@@ -39,7 +40,7 @@ export class EmailVerificationMailer {
   private readonly lastNotice = new Map<string, number>();
 
   constructor(
-    private readonly mail: MailService,
+    private readonly mail: MailDispatcher,
     config: ConfigService<EnvSchema, true>,
   ) {
     // ⚠️ `apps/web/src/routes/verify-email.tsx`, `login.tsx`, `forgot-password.tsx` — voir
@@ -59,16 +60,12 @@ export class EmailVerificationMailer {
    * Sans `WEB_URL`, le lien reste celui de Better Auth : il vérifie l'adresse quand même, seule la
    * page d'arrivée manque.
    */
-  async sendVerification(params: {
-    to: string;
-    locale: string | null;
-    url: string;
-  }): Promise<void> {
+  sendVerification(params: { to: string; locale: string | null; url: string }): void {
     const template = mailCatalog(params.locale).verifyEmail({
       url: this.withVerifiedPage(params.url),
       expiresInHours: EMAIL_VERIFICATION_TOKEN_TTL_HOURS,
     });
-    await this.mail.send({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template });
   }
 
   /**
@@ -80,17 +77,13 @@ export class EmailVerificationMailer {
    * Plafonné (`EXISTING_ACCOUNT_NOTICE_INTERVAL_MS`) : l'avis retenu est abandonné sans erreur — la
    * réponse de l'inscription ne doit pas en dépendre.
    */
-  async sendExistingAccount(params: {
-    to: string;
-    locale: string | null;
-    verified: boolean;
-  }): Promise<void> {
+  sendExistingAccount(params: { to: string; locale: string | null; verified: boolean }): void {
     if (!this.claimNotice(params.to)) return;
     const catalog = mailCatalog(params.locale);
     const template = params.verified
       ? catalog.existingAccount({ loginUrl: this.loginUrl })
       : catalog.pendingAccount({ forgotPasswordUrl: this.forgotPasswordUrl });
-    await this.mail.send({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template });
   }
 
   /** Vrai si l'avis peut partir, et le note ; purge au passage les entrées échues. */

@@ -56,6 +56,10 @@ type SmtpConfig = {
  * l'EXISTENCE du compte, que les deux écrans « mot de passe oublié » s'appliquent justement à
  * taire. L'appelant reçoit un booléen : il sait ce qui s'est passé, il n'est pas forcé d'en tenir
  * compte.
+ *
+ * Ne pas lever ne suffit pas à taire le compte : ATTENDRE l'envoi rallonge la réponse du seul côté
+ * où il part, et sa durée parle à la place du corps. Un e-mail qui ne part que si un compte existe
+ * passe donc par `MailDispatcher`, que la requête n'attend pas (#924).
  */
 @Injectable()
 export class MailService {
