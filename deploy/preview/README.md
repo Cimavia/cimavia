@@ -169,17 +169,20 @@ pas. Depuis #357, sur ce tier :
 - `BETTER_AUTH_SECRET` fait **32 caractères au moins**, et `REMINDER_TICK_SECRET` aussi s'il est posé ;
 - `PUBLIC_API_URL` est en **https** ;
 - `EXPO_ACCESS_TOKEN` est posé ;
-- la ligne `SENTRY_DSN_WEB=` existe, même vide (#417) : absente, le compose est refusé ;
+- la ligne `SENTRY_DSN_WEB=` existe, même vide (#417) : absente, le compose est refusé. Non vide,
+  elle a la forme `https://<clé>@<hôte>/<projet>` (#816) : sinon le web refuse de démarrer, sa CSP
+  couperait Sentry sans bruit ;
 - `PUBLIC_S3_URL` est posée et **non vide** (#780) : le web en tire l'origine des médias de sa CSP,
-  et le compose refuse une valeur vide.
+  et le compose refuse une valeur vide. Depuis #816, c'est une **origine**, sans chemin : sinon le
+  web refuse de démarrer, sa CSP bloquerait chaque média.
 
 Dans le dossier du `.env`, ce contrôle n'affiche que des **longueurs**, jamais les valeurs :
 
 ```bash
 for v in BETTER_AUTH_SECRET REMINDER_TICK_SECRET EXPO_ACCESS_TOKEN; do awk -F= -v k=$v '$1==k{print k" : "length(substr($0,index($0,"=")+1))" caractères"}' .env; done
 grep -o '^PUBLIC_API_URL=https\?' .env                 # doit afficher PUBLIC_API_URL=https
-grep -c '^SENTRY_DSN_WEB=' .env                        # doit afficher 1
-grep -c '^PUBLIC_S3_URL=.' .env                        # doit afficher 1
+grep -cE '^SENTRY_DSN_WEB=(https?://[^@/]+@[^/]+/[0-9]+)?$' .env    # doit afficher 1
+grep -cE '^PUBLIC_S3_URL=https?://[^/ ;,]+/?$' .env                  # doit afficher 1
 ```
 
 Attendu : 32 ou plus pour les deux secrets, une longueur non nulle pour le jeton Expo.

@@ -14,9 +14,8 @@ liste des domaines vivent dans l'index.
 | P7-5 | **Le profil EAS `production` ne déclare ni `EXPO_PUBLIC_API_URL` ni `EXPO_PUBLIC_WEB_URL`** : Metro les inline au build, le `.env` du poste n'est pas envoyé à EAS, et `api.ts`, `auth.ts` et `ForgotPasswordScreen` se replient alors sur `localhost`. Le build réussit, l'app ne joint jamais l'API. Jamais vue parce qu'aucun build `production` n'est parti. **Jamais inscrite ici** — découverte en #134 en préparant la sortie store. Le web porte le même repli, tenu par le seul workflow de déploiement. **Périmètre réduit en #287** : `app.config.ts` refuse désormais toute variante hors `development` sans les deux URL — le build `production` échoue au lieu de produire un binaire muet, et un update aussi. Les variables vivent dans les environnements EAS, plus dans `eas.json`. Reste l'URL elle-même. | 🟡 | [#255](https://github.com/Cimavia/cimavia/issues/255) — garde posée en [#287](https://github.com/Cimavia/cimavia/issues/287) |
 | P7-7 | **Les sauvegardes du NAS ne sortent pas du NAS** : depuis [#268](https://github.com/Cimavia/cimavia/issues/268), `backup.sh` écrit chaque nuit un `pg_dump` relu et un miroir du bucket dans `backup/`, à côté du `.env` — mais sur le même disque que les données qu'il protège. Ça couvre le `down -v`, le bug qui efface, la migration fautive et la suppression par erreur, c'est-à-dire les pannes les plus probables. Ça ne couvre ni la panne de disque, ni le rançongiciel, ni le vol ou l'incendie. Le hors-site est **manuel** (archive chiffrée, `deploy/preview/README.md`), donc oubliable. **Jamais inscrite ici avant #268** : le NAS n'a longtemps porté que des données synthétiques. | 🟡 | — *(déclencheur : preview qui dure, un second Coach, ou une copie manuelle qui date de plus d'un mois)* |
 | P7-10 | **Les médias de la preview ne sortent du cache Cloudflare que par un réglage du dashboard** : depuis [#649](https://github.com/Cimavia/cimavia/issues/649), l'API appelle SILO par `S3_INTERNAL_ENDPOINT` (`http://silo:9000`) et ne traverse plus Cloudflare, qui envoyait ses `HEAD` en `GET` vers un `.pdf` ou un `.jpg` — signature cassée, 403, chaque pièce jointe en 500. Mais les URLs signées, elles, passent toujours par `s3-preview`, et c'est la règle **Bypass cache** posée à la main sur ce hostname qui garde des médias privés hors du cache. Rien dans le dépôt ne la décrit ni ne vérifie qu'elle tient. | 🟢 | [#411](https://github.com/Cimavia/cimavia/issues/411) — Cloudflare décrit en code |
-| P7-11 | **La CSP du web n'est qu'observée** : depuis [#780](https://github.com/Cimavia/cimavia/issues/780), nginx envoie la politique complète en `Content-Security-Policy-Report-Only` — un script injecté s'exécute encore, seul un rapport part chez Sentry. Seuls `frame-ancestors`, `object-src` et `base-uri` bloquent (encadré « Tranché en #780 »). Les seize parcours Playwright, joués derrière nginx, n'ont levé aucune violation ; les médias, que les e2e n'exercent pas, restent à éprouver sur la preview. | 🔴 | [#816](https://github.com/Cimavia/cimavia/issues/816) — après un cycle de preview |
 
-*Résolues, à l'[archive](archive.md) : P7-3, P7-4, P7-6, P7-8, P7-9.*
+*Résolues, à l'[archive](archive.md) : P7-3, P7-4, P7-6, P7-8, P7-9, P7-11.*
 
 > **Tranché en #266** (on promeut une VERSION, jamais un merge) : jusqu'ici, chaque push sur `main`
 > partait sur le NAS dans la minute, migrations comprises — une migration fautive frappait les
@@ -1091,7 +1090,7 @@ liste des domaines vivent dans l'index.
 > - **bloquant**, ce que l'app ne peut pas utiliser : `frame-ancestors 'none'; object-src 'none';
 >   base-uri 'none'` ;
 > - **observé**, la politique complète, jusqu'à [#816](https://github.com/Cimavia/cimavia/issues/816)
->   (P7-11). `script-src 'self'` sans `'unsafe-inline'` — c'est lui qui neutralise un lien
+>   (P7-11), qui l'a passée en bloquant (encadré ci-dessous). `script-src 'self'` sans `'unsafe-inline'` — c'est lui qui neutralise un lien
 >   `javascript:` (#324) ; `'unsafe-inline'` pour les styles seulement (le `<style>` de TipTap, celui
 >   des pages légales) ; `blob:` pour l'aperçu local d'un média.
 >
@@ -1110,7 +1109,7 @@ liste des domaines vivent dans l'index.
 > `server` — se règle par **`add_header_inherit merge`** (nginx ≥ 1.29.3, l'image est en 1.30)
 > plutôt que par un `include` répété dans chaque bloc, qu'une `location` ajoutée oublierait.
 > `always` pose les en-têtes sur les 404 aussi. Le smoke test de `web-image.yml` les vérifie sur
-> chaque sorte de réponse, la CSP observée en entier.
+> chaque sorte de réponse, la CSP en entier.
 >
 > **Zod ne compile plus de code, dans les trois couches** (`packages/shared/src/zod-config.ts`) :
 > Zod 4 compile ses schémas d'objets par `new Function`. Sous une CSP bloquante il retombe de lui-même
@@ -1131,6 +1130,31 @@ liste des domaines vivent dans l'index.
 > le rend explicite, il ne colmate pas de fuite. Le jeton de `/reset-password` s'écrivait en revanche
 > dans les logs d'nginx, ce que cet en-tête ne change pas : réglé en
 > [#817](https://github.com/Cimavia/cimavia/issues/817), ci-dessous.
+
+> **Tranché en #816** (la CSP bloque, en un seul en-tête, et l'image refuse ce qui la rendrait
+> muette) : le cycle d'observation de #780 terminé, la politique complète part en
+> `Content-Security-Policy` bloquant, `frame-ancestors 'none'` compris — l'en-tête à part n'existait
+> que parce que `Report-Only` l'ignore. `report-uri` est conservé : une violation est refusée ET
+> signalée. Le smoke test de `web-image.yml` exige une CSP et une seule : une seconde bloquante
+> s'intersecterait avec la première, une Report-Only laisserait croire qu'elle protège.
+>
+> - **La politique de #780 n'a pas bougé** : rien de ce que le web a appris depuis n'appelle une
+>   origine nouvelle — photos de profil, images de consigne et notes vocales passent toutes par le
+>   stockage, et les images de consigne sont des `mediaId`, jamais des URLs externes.
+> - **Deux valeurs du conteneur se taisaient sous une CSP bloquante**, et l'image refuse désormais
+>   de démarrer sur elles (`apps/web/docker-entrypoint.d/05-cmv-config.sh`, joué avant la
+>   substitution du template) : un DSN dont la `map` d'nginx ne tire aucune origine — un Sentry
+>   auto-hébergé sous un préfixe de chemin, par exemple — couperait le SDK et les rapports sans un
+>   mot ; une origine des médias vide, qui casserait l'en-tête, ou avec un chemin — une source au
+>   chemin EXACT pour la CSP, qui refuserait `/<bucket>/<clé>` — bloquerait chaque média. Le
+>   compose du NAS refusait déjà le vide — pas une autre forme, et la prod n'aura pas ce compose. Une
+>   variable **absente** reste refusée par nginx, son message inchangé. Le script recopie la regex de
+>   la `map` : les deux se citent, l'une change, l'autre suit.
+> - **Zod reste sans compilation** (`zod-config.ts`) : sous une CSP bloquante, sa sonde `new
+>   Function` échoue et il retombe sur l'interprétation, mais chaque échec part encore chez Sentry.
+> - **Mesuré** : les seize parcours Playwright, joués derrière le nginx de l'image en bloquant, ne
+>   lèvent aucune violation ; un contrôle injectant un `<script>` inline et une image externe voit les
+>   deux refusées et signalées au collecteur.
 
 > **Tranché en #817** (la chaîne de requête est coupée des logs d'nginx, pas blanchie) : le format
 > `main` de l'image écrivait `/reset-password?token=…` par **trois** canaux, quand l'issue n'en
