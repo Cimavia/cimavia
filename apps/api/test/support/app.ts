@@ -91,11 +91,13 @@ export function holdMails(): () => Promise<void> {
   // avec eux : mieux vaut le dire au cas qui l'a fait.
   if (heldMails != null) throw new Error("holdMails : une retenue est déjà en cours");
   let release: () => void = () => undefined;
-  heldMails = new Promise((resolve) => {
+  const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  heldMails = held;
+  // Rappelable sans dommage : seule SA retenue est levée, jamais une retenue posée depuis.
   return async () => {
-    heldMails = null;
+    if (heldMails === held) heldMails = null;
     release();
     await settleDeliveries();
   };
