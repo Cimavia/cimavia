@@ -202,10 +202,12 @@ jobs:
       # Les en-têtes de sécurité (#780), sur CHAQUE sorte de réponse : une route de l'app, un asset,
       # `/config.js` et un document légal — chacun dans une `location` qui pose son propre
       # `Cache-Control`, ce qui effaçait ceux du `server` avant `add_header_inherit` — et le 404 de
-      # la garde `/legal`, qui ne les porte qu'avec `always`. La CSP observée est comparée EN ENTIER :
-      # elle prouve que l'origine des médias est substituée et que le DSN est bien lu. Puis les deux
-      # cas où elle part SANS rapport : la page qui porte un jeton, et un conteneur sans DSN — le
-      # « pas de Sentry » que le `.env` du NAS permet.
+      # la garde `/legal`, qui ne les porte qu'avec `always`. La CSP est comparée EN ENTIER : elle
+      # prouve que l'origine des médias est substituée et que le DSN est bien lu. Elle est SEULE :
+      # aucune seconde CSP, ni bloquante — leur intersection s'appliquerait — ni Report-Only, qui
+      # laisserait croire qu'une politique observée bloque (#816). Puis les deux cas où elle part
+      # SANS rapport : la page qui porte un jeton, et un conteneur sans DSN — le « pas de Sentry »
+      # que le `.env` du NAS permet.
       - name: En-têtes de sécurité sur chaque réponse
         env:
           IMAGE: ghcr.io/${{ steps.ns.outputs.owner }}/cimavia-web@${{ steps.build.outputs.digest }}
@@ -213,20 +215,24 @@ jobs:
         run: |
           set -o pipefail
           policy="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: https://s3.example.invalid; media-src 'self' blob: https://s3.example.invalid; connect-src 'self' https://api.example.invalid https://s3.example.invalid"
-          tail="font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+          tail="font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
           sentry=" https://o1.ingest.example.invalid; ${tail}"
           report="; report-uri https://o1.ingest.example.invalid/api/2/security/?sentry_key=cle&sentry_environment=preview"
 
-          # check <port> <chemin> <CSP observée attendue>
+          # check <port> <chemin> <CSP attendue>
           check() {
             local port="$1"
             local target="$2"
             local expected_csp="$3"
             curl -sS --max-time 10 --path-as-is -o /dev/null -D - "http://127.0.0.1:${port}${target}" \
               | tr -d '\r' >"$RUNNER_TEMP/recus"
+            if [ "$(grep -ci '^content-security-policy' "$RUNNER_TEMP/recus")" -ne 1 ]; then
+              cat "$RUNNER_TEMP/recus"
+              echo "::error::${target} (port ${port}) : une seule CSP attendue, bloquante."
+              exit 1
+            fi
             for header in \
-              "content-security-policy: frame-ancestors 'none'; object-src 'none'; base-uri 'none'" \
-              "content-security-policy-report-only: ${expected_csp}" \
+              "content-security-policy: ${expected_csp}" \
               "x-content-type-options: nosniff" \
               "referrer-policy: strict-origin-when-cross-origin" \
               "permissions-policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=()"
