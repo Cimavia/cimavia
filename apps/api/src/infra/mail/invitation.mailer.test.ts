@@ -4,12 +4,16 @@ import type { ConfigService } from "@nestjs/config";
 import { describe, expect, it, vi } from "vitest";
 import { InvitationMailer } from "./invitation.mailer";
 import { mailCatalog } from "./mail.catalog";
-import type { MailMessage, MailService } from "./mail.service";
+import type { MailDispatcher } from "./mail.dispatcher";
+import type { MailMessage } from "./mail.service";
 
 function mailerWith(webUrl?: string) {
-  const send = vi.fn<(message: MailMessage) => Promise<boolean>>(() => Promise.resolve(true));
+  const send = vi.fn<(message: MailMessage) => void>();
   const config = { get: () => webUrl } as unknown as ConfigService<EnvSchema, true>;
-  return { mailer: new InvitationMailer({ send } as unknown as MailService, config), send };
+  return {
+    mailer: new InvitationMailer({ dispatch: send } as unknown as MailDispatcher, config),
+    send,
+  };
 }
 
 const PARAMS = { to: "invite@example.com", coachName: "Marc Keller" };
@@ -19,10 +23,10 @@ describe("InvitationMailer", () => {
    * Le lien pointe sur la route d'inscription du web, barre finale de `WEB_URL` retirée : un
    * `https://app.cimavia.fr//register` passe chez certains serveurs et pas chez d'autres.
    */
-  it("envoie le gabarit français, avec le lien d'inscription tiré de WEB_URL", async () => {
+  it("envoie le gabarit français, avec le lien d'inscription tiré de WEB_URL", () => {
     const { mailer, send } = mailerWith("https://app.cimavia.fr/");
 
-    await mailer.send({ ...PARAMS, expiresInDays: 7 });
+    mailer.send({ ...PARAMS, expiresInDays: 7 });
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
       to: "invite@example.com",
@@ -35,10 +39,10 @@ describe("InvitationMailer", () => {
   });
 
   // Sans WEB_URL, le message part quand même : la consigne EST le contenu, le lien un raccourci.
-  it("envoie la consigne sans lien quand WEB_URL n'est pas configurée", async () => {
+  it("envoie la consigne sans lien quand WEB_URL n'est pas configurée", () => {
     const { mailer, send } = mailerWith(undefined);
 
-    await mailer.send({ ...PARAMS, coachName: null, expiresInDays: 3 });
+    mailer.send({ ...PARAMS, coachName: null, expiresInDays: 3 });
 
     const message = send.mock.calls[0]?.[0];
     expect(message).toEqual({
@@ -53,10 +57,10 @@ describe("InvitationMailer", () => {
   });
 
   // L'invitation d'une entreprise (#601) : même transport, même lien, son propre gabarit.
-  it("envoie l'invitation d'une entreprise avec le même lien d'inscription", async () => {
+  it("envoie l'invitation d'une entreprise avec le même lien d'inscription", () => {
     const { mailer, send } = mailerWith("https://app.cimavia.fr");
 
-    await mailer.sendOrganizationInvitation({
+    mailer.sendOrganizationInvitation({
       to: "julie@example.com",
       role: InvitationRole.ATHLETE,
       organizationName: "Fontainebleau Escalade",

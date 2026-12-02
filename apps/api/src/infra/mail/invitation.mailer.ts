@@ -2,7 +2,7 @@ import type { EnvSchema, InvitationRole } from "@cmv/shared";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { mailCatalog } from "./mail.catalog";
-import { MailService } from "./mail.service";
+import { MailDispatcher } from "./mail.dispatcher";
 import { webPage } from "./web-page";
 
 /**
@@ -25,13 +25,18 @@ import { webPage } from "./web-page";
  *
  * Ne lève jamais, comme les deux autres mailers : `MailService.send` absorbe l'échec, et
  * l'appelant est la création d'invitation, qui a déjà réussi et commité.
+ *
+ * Et n'attend pas l'envoi (`MailDispatcher`, #924) : cet e-mail ne part que vers une adresse SANS
+ * compte — un compte reçoit une notification à la place. L'attendre faisait répondre la création
+ * plus lentement pour une adresse inconnue, et sa durée disait au Coach, ou à l'entreprise, qui est
+ * inscrit chez nous.
  */
 @Injectable()
 export class InvitationMailer {
   private readonly registerUrl: string | null;
 
   constructor(
-    private readonly mail: MailService,
+    private readonly mail: MailDispatcher,
     config: ConfigService<EnvSchema, true>,
   ) {
     // Sans `WEB_URL`, le lien disparaît et le message part quand même : la consigne — s'inscrire
@@ -41,17 +46,13 @@ export class InvitationMailer {
     this.registerUrl = webPage(config, "/register");
   }
 
-  async send(params: {
-    to: string;
-    coachName: string | null;
-    expiresInDays: number;
-  }): Promise<void> {
+  send(params: { to: string; coachName: string | null; expiresInDays: number }): void {
     const template = mailCatalog(null).invitation({
       coachName: params.coachName,
       expiresInDays: params.expiresInDays,
       registerUrl: this.registerUrl,
     });
-    await this.mail.send({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template });
   }
 
   /**
@@ -59,18 +60,18 @@ export class InvitationMailer {
    * ses athlètes (#602). Même lien d'inscription : c'est là que se coche la capacité du rôle, sans
    * quoi l'invitation resterait inacceptable.
    */
-  async sendOrganizationInvitation(params: {
+  sendOrganizationInvitation(params: {
     to: string;
     role: InvitationRole;
     organizationName: string;
     expiresInDays: number;
-  }): Promise<void> {
+  }): void {
     const template = mailCatalog(null).organizationInvitation({
       role: params.role,
       organizationName: params.organizationName,
       expiresInDays: params.expiresInDays,
       registerUrl: this.registerUrl,
     });
-    await this.mail.send({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template });
   }
 }

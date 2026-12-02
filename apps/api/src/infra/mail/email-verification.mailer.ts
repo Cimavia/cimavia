@@ -2,7 +2,7 @@ import { EMAIL_VERIFICATION_TOKEN_TTL_HOURS, type EnvSchema } from "@cmv/shared"
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { mailCatalog } from "./mail.catalog";
-import { MailService } from "./mail.service";
+import { MailDispatcher } from "./mail.dispatcher";
 import { webPage } from "./web-page";
 
 /**
@@ -23,8 +23,9 @@ export const EXISTING_ACCOUNT_NOTICE_INTERVAL_MS = 60 * 60 * 1000;
  * selon que l'adresse a déjà un compte, sans que la réponse HTTP le dise jamais. Même raison d'être
  * que `PasswordResetMailer` : `auth.config.ts` ne connaît ni Nest ni SMTP, il reçoit des callbacks.
  *
- * Ne lève jamais : `MailService.send` absorbe l'échec. Un envoi impossible ne doit ni transformer
- * une inscription en 500, ni distinguer par sa réponse une adresse neuve d'une adresse inscrite.
+ * Ne lève jamais et n'attend pas l'envoi (`MailDispatcher`, #924) : un envoi impossible ne doit pas
+ * transformer une inscription en 500, et ni sa réponse ni sa DURÉE ne doivent distinguer une adresse
+ * neuve d'une adresse inscrite.
  */
 @Injectable()
 export class EmailVerificationMailer {
@@ -39,7 +40,7 @@ export class EmailVerificationMailer {
   private readonly lastNotice = new Map<string, number>();
 
   constructor(
-    private readonly mail: MailService,
+    private readonly mail: MailDispatcher,
     config: ConfigService<EnvSchema, true>,
   ) {
     // ⚠️ `apps/web/src/routes/verify-email.tsx`, `login.tsx`, `forgot-password.tsx` — voir
@@ -59,16 +60,12 @@ export class EmailVerificationMailer {
    * Sans `WEB_URL`, le lien reste celui de Better Auth : il vérifie l'adresse quand même, seule la
    * page d'arrivée manque.
    */
-  async sendVerification(params: {
-    to: string;
-    locale: string | null;
-    url: string;
-  }): Promise<void> {
+  sendVerification(params: { to: string; locale: string | null; url: string }): void {
     const template = mailCatalog(params.locale).verifyEmail({
       url: this.withVerifiedPage(params.url),
       expiresInHours: EMAIL_VERIFICATION_TOKEN_TTL_HOURS,
     });
-    await this.mail.send({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template });
   }
 
   /**
@@ -78,28 +75,31 @@ export class EmailVerificationMailer {
    * effacé (`auth.config.ts`) : l'avis mène au choix d'un mot de passe, pas à la connexion.
    *
    * Plafonné (`EXISTING_ACCOUNT_NOTICE_INTERVAL_MS`) : l'avis retenu est abandonné sans erreur — la
-   * réponse de l'inscription ne doit pas en dépendre.
+   * réponse de l'inscription ne doit pas en dépendre. Un avis qui n'est PAS parti (SMTP en panne,
+   * ou non configuré) rend son créneau : sans quoi le propriétaire ne serait plus prévenu de l'heure,
+   * sans avoir rien reçu.
    */
-  async sendExistingAccount(params: {
-    to: string;
-    locale: string | null;
-    verified: boolean;
-  }): Promise<void> {
-    if (!this.claimNotice(params.to)) return;
+  sendExistingAccount(params: { to: string; locale: string | null; verified: boolean }): void {
+    const address = params.to.toLowerCase();
+    if (!this.claimNotice(address)) return;
     const catalog = mailCatalog(params.locale);
     const template = params.verified
       ? catalog.existingAccount({ loginUrl: this.loginUrl })
       : catalog.pendingAccount({ forgotPasswordUrl: this.forgotPasswordUrl });
-    await this.mail.send({ to: params.to, ...template });
+    this.mail.dispatch({ to: params.to, ...template }, (sent) => {
+      if (!sent) this.lastNotice.delete(address);
+    });
   }
 
-  /** Vrai si l'avis peut partir, et le note ; purge au passage les entrées échues. */
-  private claimNotice(to: string): boolean {
+  /**
+   * Vrai si l'avis peut partir, et le note ; purge au passage les entrées échues. `address` est
+   * déjà en minuscules : le plafond vaut pour l'adresse, quelle qu'en soit la casse.
+   */
+  private claimNotice(address: string): boolean {
     const now = Date.now();
-    for (const [address, at] of this.lastNotice) {
-      if (now - at >= EXISTING_ACCOUNT_NOTICE_INTERVAL_MS) this.lastNotice.delete(address);
+    for (const [known, at] of this.lastNotice) {
+      if (now - at >= EXISTING_ACCOUNT_NOTICE_INTERVAL_MS) this.lastNotice.delete(known);
     }
-    const address = to.toLowerCase();
     if (this.lastNotice.has(address)) return false;
     this.lastNotice.set(address, now);
     return true;

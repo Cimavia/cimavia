@@ -2,23 +2,23 @@ import { Locale, RESET_PASSWORD_TOKEN_TTL_HOURS } from "@cmv/shared";
 import { describe, expect, it, vi } from "vitest";
 import { en } from "./locale/en";
 import { fr } from "./locale/fr";
-import type { MailMessage, MailService } from "./mail.service";
+import type { MailDispatcher } from "./mail.dispatcher";
+import type { MailMessage } from "./mail.service";
 import { PasswordResetMailer } from "./password-reset.mailer";
 
 const URL = "https://app.cimavia.fr/reset-password?token=abc&callbackURL=%2F";
 
-// `MailService` ne lève jamais (c'est son contrat, éprouvé par son propre test) : le double se
-// contente donc de rendre le booléen d'envoi, sans cas de rejet — le simuler ferait affirmer ce
-// test sur une défense que le mailer n'a pas à porter.
-function mailerWithSpy(sent = true) {
-  const send = vi.fn<(message: MailMessage) => Promise<boolean>>(() => Promise.resolve(sent));
-  return { mailer: new PasswordResetMailer({ send } as unknown as MailService), send };
+// L'envoi lui-même, son échec et son détachement sont ceux de `MailDispatcher`, éprouvés par son
+// propre test : le double se contente d'enregistrer le message confié.
+function mailerWithSpy() {
+  const send = vi.fn<(message: MailMessage) => void>();
+  return { mailer: new PasswordResetMailer({ dispatch: send } as unknown as MailDispatcher), send };
 }
 
 describe("PasswordResetMailer", () => {
-  it("compose le message dans la langue du compte", async () => {
+  it("compose le message dans la langue du compte", () => {
     const { mailer, send } = mailerWithSpy();
-    await mailer.send({ to: "coach@example.com", locale: Locale.EN, url: URL });
+    mailer.send({ to: "coach@example.com", locale: Locale.EN, url: URL });
 
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ to: "coach@example.com", subject: en.resetPassword.subject }),
@@ -27,9 +27,9 @@ describe("PasswordResetMailer", () => {
 
   // `User.locale` est un `String` en base, pas un enum Prisma : le service reçoit ce que la base
   // contient, y compris une valeur qu'aucune version du produit n'a jamais posée.
-  it.each([[null], ["es"]])("replie sur le français pour la langue %p", async (locale) => {
+  it.each([[null], ["es"]])("replie sur le français pour la langue %p", (locale) => {
     const { mailer, send } = mailerWithSpy();
-    await mailer.send({ to: "coach@example.com", locale, url: URL });
+    mailer.send({ to: "coach@example.com", locale, url: URL });
 
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ subject: fr.resetPassword.subject }),
@@ -38,17 +38,17 @@ describe("PasswordResetMailer", () => {
 
   // La durée annoncée doit être celle que Better Auth applique vraiment — d'où la constante
   // partagée, lue des deux côtés plutôt que réécrite dans le texte.
-  it("annonce la durée de validité réellement configurée", async () => {
+  it("annonce la durée de validité réellement configurée", () => {
     const { mailer, send } = mailerWithSpy();
-    await mailer.send({ to: "coach@example.com", locale: Locale.FR, url: URL });
+    mailer.send({ to: "coach@example.com", locale: Locale.FR, url: URL });
 
     const message = send.mock.calls[0]?.[0];
     expect(message?.text).toContain(fr.common.linkExpiry(RESET_PASSWORD_TOKEN_TTL_HOURS));
   });
 
-  it("porte le lien dans les deux corps", async () => {
+  it("porte le lien dans les deux corps", () => {
     const { mailer, send } = mailerWithSpy();
-    await mailer.send({ to: "coach@example.com", locale: Locale.FR, url: URL });
+    mailer.send({ to: "coach@example.com", locale: Locale.FR, url: URL });
 
     const message = send.mock.calls[0]?.[0];
     expect(message?.text).toContain(URL);
@@ -56,14 +56,13 @@ describe("PasswordResetMailer", () => {
   });
 
   /**
-   * Le contrat qui compte : un envoi impossible ne remonte jamais à Better Auth. Sans quoi la
-   * demande de réinitialisation deviendrait un 500 — et sa réponse, différente de celle d'une
-   * adresse inconnue, révélerait l'existence du compte.
+   * Le contrat qui compte (#924) : rien à attendre. Better Auth ne reçoit pas de promesse de
+   * l'envoi — sans quoi la demande pour une adresse inscrite paierait le SMTP, et sa durée,
+   * différente de celle d'une adresse inconnue, révélerait l'existence du compte.
    */
-  it("reste muet quand le smtp n'est pas configuré", async () => {
-    const { mailer } = mailerWithSpy(false);
-    await expect(
-      mailer.send({ to: "coach@example.com", locale: Locale.FR, url: URL }),
-    ).resolves.toBeUndefined();
+  it("confie le message sans rien rendre à attendre", () => {
+    const { mailer, send } = mailerWithSpy();
+    expect(mailer.send({ to: "coach@example.com", locale: Locale.FR, url: URL })).toBeUndefined();
+    expect(send).toHaveBeenCalledOnce();
   });
 });

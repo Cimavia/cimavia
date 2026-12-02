@@ -1444,8 +1444,10 @@ liste des domaines vivent dans l'index.
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
 | AV-1 | **Un compte pris avec l'adresse d'un autre n'est pas tout à fait neutralisé** : depuis #270, il ne sert à rien sans le lien — pas de connexion, et il compte comme « pas de compte » pour les invitations —, et une seconde inscription sur l'adresse en efface le mot de passe. Restent deux cas. (1) **Personne ne conteste** : le tiers peut faire envoyer le lien à l'adresse (connexion refusée, renvoi public) ; si son propriétaire l'ouvre sans avoir rien demandé, le compte du tiers est confirmé — l'e-mail dit d'ignorer un lien non sollicité, c'est la seule parade. (2) **Le propriétaire reprend le compte** par « mot de passe oublié » et retrouve le nom et les capacités choisis par le tiers — une entreprise à la place d'un athlète, que rien ne défait. Rien n'efface un compte jamais confirmé. | 🟢 | — *(déclencheur : un premier compte usurpé signalé, ou l'ouverture des inscriptions au public ; une purge des comptes non confirmés après la durée du lien fermerait le cas 1 hors de cette fenêtre, et le cas 2 entièrement)* |
-| AV-2 | **L'inscription trahit encore une adresse prise par sa durée** : la réponse est la même pour une adresse neuve et une adresse prise, mais pas le temps qu'elle met — la neuve hache un mot de passe et crée le compte, la prise efface un mot de passe ou ne fait rien. Un écart de quelques dizaines de millisecondes, mesurable en répétant la requête, sous le plafond par IP de Better Auth. | 🟢 | — *(déclencheur : ouverture des inscriptions au public ; égaliser exigerait un hachage factice sur la branche « adresse prise », que Better Auth n'offre pas)* |
+| AV-2 | **Une réponse qui dépend de l'existence d'un compte en trahit encore un peu par sa durée, à l'écriture près** : depuis #924, aucun e-mail n'y est plus attendu, et Better Auth hache le mot de passe sur les deux branches de l'inscription. Restent les écritures en base : l'adresse neuve crée le compte et ses identifiants quand la prise efface un mot de passe ou rien ; « mot de passe oublié » écrit un jeton pour un compte et ne fait qu'une lecture factice sinon ; l'invitation d'un Coach écrit une notification pour un compte athlète et rien sinon ; celle d'une entreprise écrit une notification pour un compte qui porte la capacité du rôle, et rien sinon (son nom, elle le lit dans tous les cas). Quelques millisecondes, à extraire du bruit du réseau sous le plafond par IP — loin des centaines que coûtait l'envoi SMTP. | 🟢 | — *(déclencheur : ouverture des inscriptions au public ; égaliser demanderait une écriture factice sur chaque branche courte)* |
 | AV-3 | **Le plafond des avis « tu as déjà un compte » vit en mémoire** (`EmailVerificationMailer`) : une instance, une table. Plusieurs instances d'API multiplient le plafond, un redémarrage le remet à zéro. | 🟢 | — *(déclencheur : plus d'une instance d'API ; le déplacer alors en base ou dans le stockage secondaire de Better Auth)* |
+| AV-4 | **Un e-mail d'auth parti après la réponse se perd si l'API est arrêtée de force pendant l'envoi** (#924) : la demande a déjà répondu 200, rien ne le renverra. L'arrêt normal l'attend (`MailDispatcher.onApplicationShutdown`, APRÈS la fermeture du serveur HTTP : une requête servie pendant l'arrêt est comptée), dans le délai de grâce du conteneur (10 s) — plus court que le délai de socket du transport (30 s) : seul un fournisseur lent au moment d'une promotion le perd. Le client peut toujours redemander le lien. | 🟢 | — *(déclencheur : un lien manquant signalé autour d'une promotion ; la sortie est une file persistée)* |
+| AV-5 | **Un effacement de mot de passe qui échoue passe inaperçu** (#270, vu en revue de #924) : sur une seconde inscription visant un compte jamais confirmé, si `deleteMany` échoue (base coupée), Better Auth journalise l'erreur et répond 200 comme d'habitude. Le mot de passe du tiers survit, l'avis au propriétaire ne part pas, et rien ne refera l'effacement. Le faire échouer changerait la réponse pour une adresse prise seulement — l'oracle que #270 ferme. | 🟢 | — *(déclencheur : un échec d'effacement vu dans Axiom ; la sortie est une purge des comptes non confirmés, celle d'AV-1)* |
 
 > **Tranché en #270** (une adresse se prouve avant toute connexion) : P7-9 laissait qui connaissait
 > l'adresse d'un Athlete invité créer le compte à sa place. Better Auth porte la vérification
@@ -1495,6 +1497,39 @@ liste des domaines vivent dans l'index.
 > - **La page de retour ne recopie pas le code d'erreur** : `?error=` se réduit à trois issues —
 >   confirmée, lien invalide (expiré ou forgé : se connecter renvoie un lien neuf), compte sans mot
 >   de passe (mène à « mot de passe oublié »).
+
+> **Tranché en [#924](https://github.com/Cimavia/cimavia/issues/924)** (la réponse n'attend pas
+> l'e-mail qui dépend d'un compte) : la réinitialisation, l'inscription, le renvoi du lien, la
+> connexion non vérifiée et les deux invitations répondaient pareil pour une adresse inscrite et une
+> inconnue, mais attendaient l'aller-retour SMTP du seul côté où l'e-mail part — des centaines de
+> millisecondes mesurables de l'extérieur.
+>
+> - **Détaché par l'API (`MailDispatcher`), pas par `advanced.backgroundTasks` de Better Auth**, que
+>   l'issue proposait. Ce mécanisme ne couvre pas `/send-verification-email`, qui appelle son
+>   callback directement sous un plancher de 500 ms qu'un SMTP lent dépasse ; et il aurait mis en
+>   arrière-plan TOUT `onExistingUserSignUp`, effacement du mot de passe compris (#270) — une
+>   connexion relancée aussitôt avec l'ancien mot de passe serait passée. L'effacement reste attendu,
+>   seul l'avis part après la réponse.
+> - **Les callbacks d'auth rendent `void`** (`SendAuthLink`) : le type dit que rien n'est à
+>   attendre, sans l'imposer — TypeScript accepte une fonction `async` à sa place. C'est l'e2e
+>   `mail-timing` qui le tient.
+> - **L'envoi part dans une micro-tâche** (`detach`, constat de revue) : appelé sur place, une
+>   exception levée en composant le message remontait dans la route, hors du `try` de Better Auth —
+>   un 500 pour une adresse inscrite seulement. Une implémentation `async` du callback n'y est pas
+>   attendue non plus, et son rejet est journalisé.
+> - **Un avis « adresse déjà inscrite » qui n'est pas parti rend son créneau** (constat de revue,
+>   antérieur à #924) : le plafond d'une heure se réservait avant l'envoi, et un SMTP en panne
+>   laissait le propriétaire sans nouvelles pour l'heure entière.
+> - **L'attente à l'arrêt est `onApplicationShutdown`, pas `onModuleDestroy`** (constat de revue) :
+>   Nest détruit les modules avant de fermer le serveur HTTP, et une requête servie entre les deux
+>   aurait lancé un envoi que personne n'attendait. Les notifications, elles, restent sur
+>   `onModuleDestroy` : leur e-mail lit encore Prisma, qui se déconnecte avant l'arrêt (#350).
+> - **Les invitations suivent** : leur e-mail ne part que vers une adresse sans compte, et leur
+>   durée disait au Coach ou à l'entreprise qui est inscrit. Seul un compte connecté pouvait le
+>   mesurer, sous la limite de #782 — même mécanisme, rien à garder à part.
+> - **On prouve l'absence d'attente, on ne mesure pas l'écart** : l'e2e `mail-timing` retient le
+>   SMTP (`holdMails`) et chaque route doit répondre quand même. Une mesure de durée serait instable
+>   en CI ; le résidu d'écriture est consigné (AV-2), la perte à l'arrêt forcé aussi (AV-4).
 
 ## Suppression de compte ([#256](https://github.com/Cimavia/cimavia/issues/256))
 

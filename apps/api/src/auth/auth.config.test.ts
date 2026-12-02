@@ -14,9 +14,9 @@ function authWith(overrides: Partial<AuthConfig> = {}, prisma = {} as PrismaClie
     baseURL: "http://localhost:3001",
     trustedOrigins: ["http://localhost:5173"],
     clientIpHeader: null,
-    sendResetPassword: () => Promise.resolve(),
-    sendVerificationEmail: () => Promise.resolve(),
-    notifyExistingAccount: () => Promise.resolve(),
+    sendResetPassword: () => undefined,
+    sendVerificationEmail: () => undefined,
+    notifyExistingAccount: () => undefined,
     mayCreateAccount: () => Promise.resolve(true),
     logging: { log: () => undefined, onError: () => undefined },
     ...overrides,
@@ -81,7 +81,7 @@ describe("createAuth — en-tête de l'IP du client (#781)", () => {
 
 describe("createAuth — langue de l'e-mail de réinitialisation", () => {
   async function localeSentFor(user: Record<string, unknown>) {
-    const sendResetPassword = vi.fn<SendAuthLink>(() => Promise.resolve());
+    const sendResetPassword = vi.fn<SendAuthLink>();
     const reset = authWith({ sendResetPassword }).options.emailAndPassword?.sendResetPassword;
     await reset?.({ user: { email: "a@cmv.test", ...user } as never, url: "u", token: "t" });
     return sendResetPassword.mock.calls[0]?.[0];
@@ -125,7 +125,7 @@ describe("createAuth — vérification d'adresse (#270)", () => {
   });
 
   it("envoie le lien à l'adresse, dans la langue du compte", async () => {
-    const sendVerificationEmail = vi.fn<SendAuthLink>(() => Promise.resolve());
+    const sendVerificationEmail = vi.fn<SendAuthLink>();
     const send = authWith({ sendVerificationEmail }).options.emailVerification
       ?.sendVerificationEmail;
     await send?.({ user: { email: "a@cmv.test", locale: "en" } as never, url: "u", token: "t" });
@@ -138,9 +138,7 @@ describe("createAuth — vérification d'adresse (#270)", () => {
 
   describe("inscription sur une adresse déjà prise", () => {
     function setup() {
-      const notifyExistingAccount = vi.fn<AuthConfig["notifyExistingAccount"]>(() =>
-        Promise.resolve(),
-      );
+      const notifyExistingAccount = vi.fn<AuthConfig["notifyExistingAccount"]>();
       const deleteMany = vi.fn(() => Promise.resolve({ count: 1 }));
       const prisma = { account: { deleteMany } } as unknown as PrismaClient;
       const notify = authWith({ notifyExistingAccount }, prisma).options.emailAndPassword
@@ -172,6 +170,30 @@ describe("createAuth — vérification d'adresse (#270)", () => {
       expect(notifyExistingAccount).toHaveBeenCalledWith(
         expect.objectContaining({ verified: false }),
       );
+    });
+
+    /**
+     * L'avis part sans être attendu (#924), l'effacement non : la réponse ne doit pas arriver avant
+     * lui — une connexion relancée aussitôt avec l'ancien mot de passe passerait encore.
+     */
+    it("ne rend la main qu'une fois le mot de passe effacé", async () => {
+      let erase: () => void = () => undefined;
+      const deleteMany = vi.fn(() => new Promise<void>((resolve) => (erase = resolve)));
+      const prisma = { account: { deleteMany } } as unknown as PrismaClient;
+      const notify = authWith({}, prisma).options.emailAndPassword?.onExistingUserSignUp;
+      let answered = false;
+
+      const answer = notify?.({
+        user: { id: "u1", email: "a@cmv.test", emailVerified: false } as never,
+      }).then(() => {
+        answered = true;
+      });
+      await Promise.resolve();
+      expect(answered).toBe(false);
+
+      erase();
+      await answer;
+      expect(answered).toBe(true);
     });
   });
 
@@ -372,4 +394,77 @@ describe("createAuth — capacités verrouillées hors de PATCH /me/capabilities
   it("laisse passer un renommage, image absente", async () => {
     await expect(update({ name: "Léa", image: undefined })).resolves.toBeUndefined();
   });
+});
+
+describe("createAuth — e-mails d'auth détachés de la route (#924)", () => {
+  const USER = { id: "u1", email: "a@cmv.test", emailVerified: true } as never;
+
+  /** Les trois rappels de Better Auth qui envoient un e-mail, chacun branché sur `send`. */
+  function callbacksWith(send: () => void) {
+    const logging = { log: vi.fn(), onError: vi.fn() };
+    const prisma = { account: { deleteMany: vi.fn() } } as unknown as PrismaClient;
+    const { options } = authWith(
+      {
+        sendResetPassword: send,
+        sendVerificationEmail: send,
+        notifyExistingAccount: send,
+        logging,
+      },
+      prisma,
+    );
+    const callbacks = {
+      reset: () =>
+        options.emailAndPassword?.sendResetPassword?.({ user: USER, url: "u", token: "t" }),
+      verify: () =>
+        options.emailVerification?.sendVerificationEmail?.({ user: USER, url: "u", token: "t" }),
+      notice: () => options.emailAndPassword?.onExistingUserSignUp?.({ user: USER }),
+    };
+    return { callbacks, logging };
+  }
+
+  /** Laisse passer la micro-tâche de l'envoi et celle de son éventuel échec. */
+  const flush = () => new Promise((tick) => setImmediate(tick));
+
+  /**
+   * Levée en composant le message, l'exception remonterait sinon dans la route, hors du `try` de
+   * Better Auth : un 500 pour une adresse inscrite seulement.
+   */
+  it.each(["reset", "verify", "notice"] as const)(
+    "%s : une exception de l'envoi n'atteint pas la route, elle est journalisée",
+    async (name) => {
+      const failure = new Error("gabarit cassé");
+      const { callbacks, logging } = callbacksWith(() => {
+        throw failure;
+      });
+
+      await expect(callbacks[name]()).resolves.toBeUndefined();
+      await flush();
+
+      expect(logging.log).toHaveBeenCalledWith(
+        "error",
+        "Échec d'un e-mail d'auth parti après la réponse",
+        failure,
+      );
+    },
+  );
+
+  // Le type `void` laisse passer une implémentation `async` : elle n'est pas attendue non plus.
+  it.each(["reset", "verify", "notice"] as const)(
+    "%s : une implémentation async n'est pas attendue, son rejet est journalisé",
+    async (name) => {
+      let fail: (error: Error) => void = () => undefined;
+      const pending = new Promise<void>((_, reject) => (fail = reject));
+      const { callbacks, logging } = callbacksWith(() => pending);
+
+      await expect(callbacks[name]()).resolves.toBeUndefined();
+      fail(new Error("smtp injoignable"));
+      await flush();
+
+      expect(logging.log).toHaveBeenCalledWith(
+        "error",
+        "Échec d'un e-mail d'auth parti après la réponse",
+        expect.objectContaining({ message: "smtp injoignable" }),
+      );
+    },
+  );
 });

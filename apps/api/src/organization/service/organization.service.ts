@@ -135,19 +135,23 @@ export class OrganizationService {
    *   Lui écrire l'enverrait vers une inscription qu'il a déjà faite.
    *
    * Aucune branche ne fait échouer la création : notifications et e-mails absorbent leurs pannes.
+   * Aucune ne la fait attendre un envoi non plus : push et e-mail partent après la réponse (#350,
+   * #924) — sa durée, sinon, dirait ce que son corps tait.
    */
   private async announce(invitation: Invitation): Promise<void> {
     const organizationId = issuingOrganization(invitation);
+    // Lu avant de choisir la branche, même quand elle n'en a pas besoin (#924) : lu dans la seule
+    // branche « pas de compte », il la rendait plus lente que « compte sans la capacité », et la
+    // durée distinguait les deux. L'entreprise est l'acteur courant : son nom introuvable serait
+    // une incohérence, pas un e-mail anonyme.
+    const organizationName = required(
+      (await this.users.namesByIds([organizationId])).get(organizationId),
+      `[organization] entreprise introuvable pour l'invitation ${invitation.id}`,
+    );
     const account = await this.users.accountByEmail(invitation.email);
 
     if (account == null) {
-      // L'entreprise est l'acteur courant : son nom introuvable serait une incohérence, pas un
-      // e-mail anonyme.
-      const organizationName = required(
-        (await this.users.namesByIds([organizationId])).get(organizationId),
-        `[organization] entreprise introuvable pour l'invitation ${invitation.id}`,
-      );
-      await this.mailer.sendOrganizationInvitation({
+      this.mailer.sendOrganizationInvitation({
         to: invitation.email,
         role: invitation.role,
         organizationName,

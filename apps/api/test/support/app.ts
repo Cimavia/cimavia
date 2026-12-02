@@ -4,6 +4,7 @@ import { ThrottlerStorage } from "@nestjs/throttler";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { AppModule } from "../../src/app.module";
 import { configureApp, createHttpAdapter } from "../../src/app.setup";
+import { MailDispatcher } from "../../src/infra/mail/mail.dispatcher";
 import type { MailMessage } from "../../src/infra/mail/mail.service";
 import { MailService } from "../../src/infra/mail/mail.service";
 import { PRISMA_LOG, PrismaService } from "../../src/infra/prisma/prisma.service";
@@ -67,30 +68,61 @@ export let baseURL: string;
  * été livré.
  */
 export const sentMails: MailMessage[] = [];
+/** Le serveur SMTP qui tarde à répondre, posé par `holdMails` ; `null` : il répond aussitôt. */
+let heldMails: Promise<void> | null = null;
 const mailServiceDouble = {
   isConfigured: true,
   send: (message: MailMessage) => {
     sentMails.push(message);
-    return Promise.resolve(true);
+    return heldMails == null ? Promise.resolve(true) : heldMails.then(() => true);
   },
 };
 
 /**
- * Les e-mails partis, une fois livré tout ce que les notifications ont lancé après la réponse.
+ * Retient chaque envoi jusqu'à la libération : un serveur SMTP qui ne répond pas encore. Une route
+ * qui attendrait l'envoi n'aurait alors pas de réponse — c'est ce qui prouve qu'elle n'en dépend
+ * pas (#924).
  *
- * Depuis #350, push et e-mail d'une notification ne sont plus attendus par la requête : lire
+ * Le message est noté dès l'appel, comme d'habitude : seule sa livraison est retenue. La fonction
+ * rendue libère, puis attend que tout ce qui était retenu ait abouti.
+ */
+export function holdMails(): () => Promise<void> {
+  // Écraser une retenue en cours laisserait ses envois pendus pour toujours, et l'arrêt de l'app
+  // avec eux : mieux vaut le dire au cas qui l'a fait.
+  if (heldMails != null) throw new Error("holdMails : une retenue est déjà en cours");
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  heldMails = held;
+  // Rappelable sans dommage : seule SA retenue est levée, jamais une retenue posée depuis.
+  return async () => {
+    if (heldMails === held) heldMails = null;
+    release();
+    await settleDeliveries();
+  };
+}
+
+/**
+ * Les e-mails partis, une fois livré tout ce qui a été lancé après la réponse.
+ *
+ * Depuis #350, push et e-mail d'une notification ne sont plus attendus par la requête ; depuis
+ * #924, les e-mails d'auth (réinitialisation, vérification, adresse déjà inscrite) et ceux des
+ * invitations (Coach et entreprise) non plus. Lire
  * `sentMails` dès la réponse reçue, c'est lire avant l'envoi — et un « aucun e-mail » y passerait
- * au vert sans rien prouver. Les e-mails envoyés directement (invitation, réinitialisation) restent
- * attendus par leur requête, et se lisent sans ce détour.
+ * au vert sans rien prouver.
  */
 export async function deliveredMails(): Promise<MailMessage[]> {
   await settleDeliveries();
   return sentMails;
 }
 
-/** Attend la fin des push et e-mails que les notifications ont lancés après leur réponse (#350). */
-export function settleDeliveries(): Promise<void> {
-  return app.get(NotificationService).settled();
+/**
+ * Attend la fin de ce qui est parti après la réponse : push et e-mails des notifications (#350),
+ * e-mails d'auth et d'invitation (#924).
+ */
+export async function settleDeliveries(): Promise<void> {
+  await Promise.all([app.get(NotificationService).settled(), app.get(MailDispatcher).settled()]);
 }
 
 const throttlerStorage = new ResettableThrottlerStorage();
