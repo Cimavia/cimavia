@@ -202,6 +202,21 @@ describe("prepareMedia — vidéo", () => {
     });
   });
 
+  it("mesure le débit d'un clip court sur sa durée exacte, pas sur la durée arrondie", async () => {
+    // 1,1 s à 5 Mbit/s : compté pour 2 s, le débit tomberait à 2,75 Mbit/s, sous la cible.
+    fileSizes.set(SOURCE_URI, 687_500);
+    fileSizes.set(COPY_URI, 400_000);
+
+    const media = await prepareMedia(
+      video({ width: 720, height: 1280, duration: 1_100 }),
+      FEEDBACK_MEDIA_PROFILE,
+    );
+
+    expect(Video.compress).toHaveBeenCalled();
+    // L'API, elle, reçoit toujours la durée arrondie à la seconde supérieure.
+    expect(media).toMatchObject({ uri: COPY_URI, durationSeconds: 2 });
+  });
+
   it("laisse partir telle quelle une vidéo déjà en 720p et légère", async () => {
     // 12 s à 2 Mbit/s.
     fileSizes.set(SOURCE_URI, 3_000_000);

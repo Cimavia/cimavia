@@ -223,7 +223,9 @@ async function prepareVideo(
     width: asset.width,
     height: asset.height,
     sizeBytes: sourceSize,
-    durationSeconds,
+    // La durée EXACTE, et non celle arrondie pour l'API : un clip de 1,1 s compté pour 2 verrait
+    // son débit presque divisé par deux, et partirait tel quel au-dessus de la cible.
+    durationSeconds: asset.duration / 1000,
   });
   let copy =
     decision.kind === "compress" ? await compressVideo(asset.uri, decision, onCompress) : null;
