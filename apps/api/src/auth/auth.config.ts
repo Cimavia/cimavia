@@ -24,11 +24,12 @@ import { personaOf } from "./persona";
  * `locale` est typé `string | null` et non `Locale` : c'est un `String` en base, pas un enum
  * Prisma. Le catalogue de mails replie sur le français ; on ne ment pas ici sur ce qu'on sait.
  *
- * `void` et non une promesse (#924) : l'envoi part sans que la réponse l'attende. Ces e-mails ne
- * partent que si le compte existe — attendre le SMTP rallongeait la réponse de ce seul côté, et sa
- * DURÉE disait ce que son corps tait. Le type le DIT sans l'imposer — TypeScript accepte une
- * fonction `async` là où `void` est attendu : c'est l'e2e `mail-timing` qui le vérifie, avec un
- * serveur SMTP qui ne répond pas.
+ * `void` et non une promesse (#924) : l'envoi part sans que la réponse l'attende. Ces e-mails
+ * partent SELON que le compte existe — la réinitialisation pour une adresse inscrite, le lien de
+ * vérification de l'inscription pour une adresse neuve : attendre le SMTP rallongeait la réponse
+ * d'un seul côté, et sa DURÉE disait ce que son corps tait. Le type le dit sans l'imposer —
+ * TypeScript accepte une fonction `async` là où `void` est attendu ; `detach` ne l'attendrait pas
+ * davantage, et l'e2e `mail-timing` le vérifie avec un serveur SMTP qui ne répond pas.
  */
 export type SendAuthLink = (params: { to: string; locale: string | null; url: string }) => void;
 
@@ -217,6 +218,26 @@ function passwordRequired(request: Request | undefined, baseURL: string): APIErr
 }
 
 /**
+ * Lance un e-mail d'auth sans l'attendre (#924), et sans que rien de lui n'atteigne la route.
+ *
+ * Dans une micro-tâche plutôt que sur place : une exception levée en composant le message (gabarit,
+ * URL) remonterait sinon dans la route, hors du `try` de Better Auth — un 500 pour une adresse
+ * inscrite seulement, quand une inconnue répond 200, l'oracle même que #924 ferme. Et une
+ * implémentation `async`, que le type `void` laisse passer, n'est pas attendue non plus : son
+ * rejet est journalisé ici (Pino → Axiom, Sentry), au lieu d'une `unhandledRejection`.
+ *
+ * Rend une promesse déjà résolue : la forme qu'attend Better Auth, sans rien à attendre.
+ */
+function detach(send: () => unknown, logging: BetterAuthLogging): Promise<void> {
+  void Promise.resolve()
+    .then(send)
+    .catch((error: unknown) => {
+      logging.log("error", "Échec d'un e-mail d'auth parti après la réponse", error);
+    });
+  return Promise.resolve();
+}
+
+/**
  * Où Better Auth lit l'IP du client (#781) : elle sépare les compteurs de sa limite de débit — 3
  * tentatives par 10 s sur `/sign-in` et `/sign-up`, active en production — et il l'inscrit sur la
  * session. Sans en-tête, son défaut (`x-forwarded-for`) : pourquoi il ne tient pas derrière un
@@ -268,12 +289,13 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
       // que l'e-mail annonce. Laissée implicite, une mise à jour de Better Auth la changerait sans
       // toucher au texte, et le message mentirait sans qu'aucun test ne le voie.
       resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_TTL_SECONDS,
-      // L'envoi n'est pas attendu (`SendAuthLink`, #924) : sans quoi une adresse inscrite
-      // répondrait plus lentement qu'une inconnue, que Better Auth traite en simple lecture.
-      sendResetPassword: ({ user, url }) => {
-        config.sendResetPassword({ to: user.email, locale: localeOf(user), url });
-        return Promise.resolve();
-      },
+      // L'envoi n'est pas attendu (`detach`, #924) : sans quoi une adresse inscrite répondrait
+      // plus lentement qu'une inconnue, que Better Auth traite en simple lecture.
+      sendResetPassword: ({ user, url }) =>
+        detach(
+          () => config.sendResetPassword({ to: user.email, locale: localeOf(user), url }),
+          config.logging,
+        ),
       /**
        * Pas de session sans adresse vérifiée (#270). L'adresse est le verrou des invitations
        * nominatives (#146, #390) et de la porte d'un environnement fermé (#263) : sans cette
@@ -302,18 +324,23 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
        *
        * La réponse HTTP, elle, ne change pas : toujours celle d'une adresse neuve. Sa durée non
        * plus, à l'écriture près (dette AV-2) : l'avis part sans être attendu (#924), comme le lien
-       * d'une adresse neuve. L'effacement, lui, reste attendu — il doit avoir eu lieu quand la
-       * réponse arrive.
+       * d'une adresse neuve. L'effacement, lui, reste attendu : il a eu lieu quand la réponse
+       * arrive. S'il échoue, Better Auth journalise l'erreur et répond quand même 200, sans avis —
+       * le mot de passe du tiers survit (dette AV-5).
        */
       onExistingUserSignUp: async ({ user }) => {
         if (!user.emailVerified) {
           await prisma.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
         }
-        config.notifyExistingAccount({
-          to: user.email,
-          locale: localeOf(user),
-          verified: user.emailVerified,
-        });
+        await detach(
+          () =>
+            config.notifyExistingAccount({
+              to: user.email,
+              locale: localeOf(user),
+              verified: user.emailVerified,
+            }),
+          config.logging,
+        );
       },
       /**
        * Le lien de réinitialisation est arrivé dans la boîte de l'adresse : il la prouve aussi
@@ -350,10 +377,11 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
       // Pas attendu non plus (#924) : le plancher de 500 ms de `/send-verification-email` ne
       // tenait pas devant un SMTP plus lent que lui, et l'inscription d'une adresse neuve aurait
       // répondu plus lentement que celle d'une adresse prise.
-      sendVerificationEmail: ({ user, url }) => {
-        config.sendVerificationEmail({ to: user.email, locale: localeOf(user), url });
-        return Promise.resolve();
-      },
+      sendVerificationEmail: ({ user, url }) =>
+        detach(
+          () => config.sendVerificationEmail({ to: user.email, locale: localeOf(user), url }),
+          config.logging,
+        ),
       /**
        * Un lien ouvert sur un compte dont le mot de passe a été effacé (`onExistingUserSignUp`) :
        * un lien parti avant l'effacement, ou un renvoi demandé depuis « vérifie ta boîte ».
