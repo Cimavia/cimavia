@@ -21,6 +21,7 @@ import { type PushStrings, type PushText, pushStringsFor } from "../infra/mail/m
 import { NotificationMailer } from "../infra/mail/notification.mailer";
 import { PrismaService } from "../infra/prisma/prisma.service";
 import { TENANT_CLS_KEY, type TenantContext } from "../tenancy/tenant-context.type";
+import { PendingTasks } from "../util/pending-tasks.util";
 
 export type PlanPublishedEvent = {
   athleteId: string;
@@ -235,7 +236,9 @@ type PlanChangeType =
 export class NotificationService implements OnModuleDestroy {
   private readonly expo: Expo;
   /** Push et e-mails partis après la réponse, pas encore aboutis (`deliverLater`). */
-  private readonly deliveries = new Set<Promise<void>>();
+  private readonly deliveries = new PendingTasks((error) => {
+    this.logger.error({ err: error }, "Échec d'une notification partie après la réponse");
+  });
 
   constructor(
     @InjectPinoLogger(NotificationService.name) private readonly logger: PinoLogger,
@@ -666,33 +669,17 @@ export class NotificationService implements OnModuleDestroy {
    * erreur et le renvoyait. La trace, elle, reste attendue : c'est une écriture en base, et le
    * centre que le client relit juste après doit la porter.
    *
-   * `push` et `email` absorbent chacun leur échec et le journalisent (Pino → Axiom, et Sentry par
-   * son intégration Pino). Ce qui leur échapperait quand même — une lecture posée un jour hors de
-   * leur `try` — est rattrapé ici : plus personne n'attend la promesse, un rejet deviendrait une
-   * `unhandledRejection`, qui arrête le process, et ferait échouer l'attente de l'arrêt avant les
-   * autres envois. Chaque envoi est suivi jusqu'à son terme, pour l'arrêt et les tests (`settled`).
+   * `push` et `email` absorbent chacun leur échec et le journalisent. Ce qui leur échapperait quand
+   * même — une lecture posée un jour hors de leur `try` — est rattrapé et journalisé par
+   * `PendingTasks`, qui suit chaque envoi jusqu'à son terme, pour l'arrêt et les tests (`settled`).
    */
   private deliverLater(delivery: Promise<void>): void {
-    const tracked = delivery
-      .catch((error: unknown) => {
-        this.logger.error({ err: error }, "Échec d'une notification partie après la réponse");
-      })
-      .finally(() => this.deliveries.delete(tracked));
-    this.deliveries.add(tracked);
+    this.deliveries.run(delivery);
   }
 
-  /**
-   * Attend que ce qui est DÉJÀ parti soit livré ou abandonné. Une suite de tests s'en sert avant
-   * d'affirmer qu'un e-mail est parti, ou surtout qu'il ne l'est PAS : sans elle, un non-envoi se
-   * lirait avant l'envoi.
-   *
-   * Un instantané, pas « jusqu'à ce que plus rien ne soit en route » : à l'arrêt, Nest détruit les
-   * modules AVANT de fermer le serveur HTTP, et sous trafic une attente qui recommencerait tant
-   * qu'arrivent des envois ne rendrait jamais la main. Ce qui part pendant l'attente n'a rien de
-   * plus que ce qu'avait une requête en vol à l'arrêt avant #350.
-   */
+  /** Attend que ce qui est DÉJÀ parti soit livré ou abandonné — voir `PendingTasks.settled`. */
   async settled(): Promise<void> {
-    await Promise.all(this.deliveries);
+    await this.deliveries.settled();
   }
 
   /**
