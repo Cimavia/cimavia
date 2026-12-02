@@ -192,6 +192,10 @@ export type CompressionProgress = (percent: number) => void;
  *
  * Une compression qui échoue n'empêche pas l'envoi : l'original part, comme avant #80, et l'échec
  * remonte à Sentry. Refuser bloquerait un débrief pour une affaire de confort de lecture.
+ *
+ * Une copie qui ne pèse pas MOINS que l'original est écartée, et l'original part : le plancher de
+ * l'encodeur, l'audio recopié ou réencodé, un encodeur matériel qui dépasse sa cible peuvent
+ * alourdir une source déjà légère — l'athlète enverrait alors plus lourd, et moins net.
  */
 async function prepareVideo(
   asset: ImagePickerAsset,
@@ -221,9 +225,13 @@ async function prepareVideo(
     sizeBytes: sourceSize,
     durationSeconds,
   });
-  const compressedUri =
+  let copy =
     decision.kind === "compress" ? await compressVideo(asset.uri, decision, onCompress) : null;
-  const prepared = describeVideo(asset, sourceMime, sourceSize, compressedUri, profile);
+  if (copy != null && copy.size >= sourceSize) {
+    releasePreparedMedia({ uri: copy.uri, compressed: true });
+    copy = null;
+  }
+  const prepared = describeVideo(asset, sourceMime, sourceSize, copy);
 
   if (prepared.size > profile.videoMaxBytes) {
     releasePreparedMedia(prepared);
@@ -234,19 +242,20 @@ async function prepareVideo(
   return { ...prepared, durationSeconds };
 }
 
+/** La copie réencodée d'une vidéo, mesurée. */
+type VideoCopy = { uri: string; size: number };
+
 /**
  * La vidéo qui partira : la copie réencodée — toujours un mp4, sous le nom source quand il y en a
- * un —, ou l'original, tel quel. Une copie qui reviendrait à l'URI de l'original n'en est pas une :
- * l'effacer après l'envoi effacerait la vidéo de l'utilisateur.
+ * un —, ou l'original, tel quel.
  */
 function describeVideo(
   asset: ImagePickerAsset,
   sourceMime: FeedbackVideoMimeType,
   sourceSize: number,
-  compressedUri: string | null,
-  profile: MediaProfile,
+  copy: VideoCopy | null,
 ): Omit<Extract<PreparedMedia, { type: typeof MediaType.VIDEO }>, "durationSeconds"> {
-  if (compressedUri == null || compressedUri === asset.uri) {
+  if (copy == null) {
     return {
       type: MediaType.VIDEO,
       uri: asset.uri,
@@ -256,39 +265,37 @@ function describeVideo(
       compressed: false,
     };
   }
-  const copy = { uri: compressedUri, compressed: true };
-  let size: number;
-  try {
-    size = fileSize(compressedUri, profile);
-  } catch (error) {
-    releasePreparedMedia(copy);
-    throw error;
-  }
   return {
-    ...copy,
     type: MediaType.VIDEO,
+    uri: copy.uri,
     fileName: `${baseName(asset.fileName) ?? `video-${Date.now()}`}.mp4`,
     mimeType: "video/mp4",
-    size,
+    size: copy.size,
+    compressed: true,
   };
 }
 
 /**
  * L'encodeur natif : H.264 en mp4, le grand côté borné, le débit visé, et rien des métadonnées de
- * l'original — sa position GPS ne quitte pas le téléphone. `null` quand il échoue : la vidéo
- * partira telle quelle, et l'échec est dit à Sentry plutôt que tu.
+ * l'original — sa position GPS ne quitte pas le téléphone.
+ *
+ * `null` quand il n'a pas de copie à rendre : la vidéo partira telle quelle. Un échec, ou une copie
+ * dont la taille est illisible, est dit à Sentry plutôt que tu — et la copie illisible effacée, la
+ * vidéo de la galerie restant, elle, lisible. Une copie rendue à l'URI de l'original n'en est pas
+ * une : l'effacer après l'envoi effacerait la vidéo de l'utilisateur.
  */
 async function compressVideo(
   uri: string,
   decision: Extract<VideoCompression, { kind: "compress" }>,
   onCompress: CompressionProgress | undefined,
-): Promise<string | null> {
+): Promise<VideoCopy | null> {
   onCompress?.(0);
   // Le natif peut livrer son dernier avancement APRÈS avoir rendu la copie : relayé, il rallumerait
   // « Compression… » pendant tout l'envoi qui suit.
   let settled = false;
+  let copyUri: string;
   try {
-    return await Video.compress(
+    copyUri = await Video.compress(
       uri,
       {
         compressionMethod: "manual",
@@ -301,19 +308,31 @@ async function compressVideo(
       },
     );
   } catch (error) {
-    Sentry.captureMessage("Compression d'une vidéo en échec", {
-      level: "warning",
-      tags: { platform: Platform.OS },
-      extra: {
-        nativeMessage: error instanceof Error ? error.message : null,
-        maxLongSidePx: decision.maxLongSidePx,
-        bitrateBps: decision.bitrateBps,
-      },
-    });
+    reportCompressionFailure(decision, error instanceof Error ? error.message : null);
     return null;
   } finally {
     settled = true;
   }
+
+  if (copyUri === uri) return null;
+  const size = new File(copyUri).size;
+  if (size == null) {
+    releasePreparedMedia({ uri: copyUri, compressed: true });
+    reportCompressionFailure(decision, "taille de la copie illisible");
+    return null;
+  }
+  return { uri: copyUri, size };
+}
+
+function reportCompressionFailure(
+  decision: Extract<VideoCompression, { kind: "compress" }>,
+  cause: string | null,
+): void {
+  Sentry.captureMessage("Compression d'une vidéo en échec", {
+    level: "warning",
+    tags: { platform: Platform.OS },
+    extra: { cause, maxLongSidePx: decision.maxLongSidePx, bitrateBps: decision.bitrateBps },
+  });
 }
 
 /**

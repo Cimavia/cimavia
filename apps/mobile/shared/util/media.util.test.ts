@@ -19,10 +19,12 @@ import {
  * (`size = 0`, `manipulate` qui ne rend rien). Ici on les redéclare pour pouvoir les PILOTER : la
  * taille mesurée est précisément ce que ce module décide d'accepter ou de refuser.
  */
-const { fileSizes, deleted, resize, saveAsync } = vi.hoisted(() => ({
+const { fileSizes, deleted, undeletable, resize, saveAsync } = vi.hoisted(() => ({
   fileSizes: new Map<string, number | null>(),
   // Les fichiers effacés : une copie réencodée doit partir, l'original de la galerie jamais.
   deleted: [] as string[],
+  // Les fichiers dont l'effacement lève, comme un fichier que l'OS a déjà repris.
+  undeletable: new Set<string>(),
   resize: vi.fn(),
   saveAsync: vi.fn(),
 }));
@@ -35,6 +37,7 @@ vi.mock("expo-file-system", () => ({
       this.size = fileSizes.has(uri) ? (fileSizes.get(uri) ?? null) : 0;
     }
     delete() {
+      if (undeletable.has(this.uri)) throw new Error("fichier introuvable");
       deleted.push(this.uri);
     }
   },
@@ -97,6 +100,7 @@ async function rejection(run: () => unknown): Promise<MediaRejectedError> {
 beforeEach(() => {
   fileSizes.clear();
   deleted.length = 0;
+  undeletable.clear();
   saveAsync.mockResolvedValue({ uri: COMPRESSED_URI });
 });
 
@@ -254,7 +258,7 @@ describe("prepareMedia — vidéo", () => {
       "Compression d'une vidéo en échec",
       expect.objectContaining({
         level: "warning",
-        extra: { nativeMessage: "codec indisponible", maxLongSidePx: 1280, bitrateBps: 3_000_000 },
+        extra: { cause: "codec indisponible", maxLongSidePx: 1280, bitrateBps: 3_000_000 },
       }),
     );
   });
@@ -290,14 +294,45 @@ describe("prepareMedia — vidéo", () => {
     expect(deleted).toEqual([COPY_URI]);
   });
 
-  it("refuse une copie dont la taille est illisible, et l'efface", async () => {
+  it("refuse l'original trop lourd quand l'encodeur échoue, sans rien effacer", async () => {
+    fileSizes.set(SOURCE_URI, 2000 * 1024 * 1024);
+    vi.mocked(Video.compress).mockRejectedValue(new Error("codec indisponible"));
+
+    const error = await rejection(() => prepareMedia(video(), MESSAGE_MEDIA_PROFILE));
+
+    expect(error.reasonKey).toBe("messages.media.videoTooBig");
+    expect(error.params).toEqual({ max: 1000 });
+    expect(deleted).toEqual([]);
+  });
+
+  /**
+   * Le plancher de l'encodeur, l'audio recopié, un encodeur matériel au-delà de sa cible : la copie
+   * d'une source déjà légère peut peser plus qu'elle. L'athlète enverrait plus lourd, et moins net.
+   */
+  it("envoie l'original quand la copie ne pèse pas moins que lui, et efface la copie", async () => {
+    fileSizes.set(SOURCE_URI, 3_000_000);
+    fileSizes.set(COPY_URI, 3_000_000);
+
+    const media = await prepareMedia(video(), FEEDBACK_MEDIA_PROFILE);
+
+    expect(media).toMatchObject({ uri: SOURCE_URI, size: 3_000_000, compressed: false });
+    expect(deleted).toEqual([COPY_URI]);
+  });
+
+  it("envoie l'original quand la copie est illisible, l'efface et le dit à Sentry", async () => {
     fileSizes.set(SOURCE_URI, 96_000_000);
     fileSizes.set(COPY_URI, null);
 
-    const error = await rejection(() => prepareMedia(video(), FEEDBACK_MEDIA_PROFILE));
+    const media = await prepareMedia(video(), FEEDBACK_MEDIA_PROFILE);
 
-    expect(error.reasonKey).toBe("feedback.media.unreadable");
+    expect(media).toMatchObject({ uri: SOURCE_URI, size: 96_000_000, compressed: false });
     expect(deleted).toEqual([COPY_URI]);
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      "Compression d'une vidéo en échec",
+      expect.objectContaining({
+        extra: expect.objectContaining({ cause: "taille de la copie illisible" }),
+      }),
+    );
   });
 
   it("horodate une vidéo sans nom, copie ou original", async () => {
@@ -364,6 +399,12 @@ describe("releasePreparedMedia", () => {
     releasePreparedMedia({ uri: COMPRESSED_URI });
 
     expect(deleted).toEqual([COPY_URI]);
+  });
+
+  it("ne lève pas quand la copie ne peut pas être effacée", () => {
+    undeletable.add(COPY_URI);
+
+    expect(() => releasePreparedMedia({ uri: COPY_URI, compressed: true })).not.toThrow();
   });
 });
 

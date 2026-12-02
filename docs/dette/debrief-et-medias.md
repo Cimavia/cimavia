@@ -88,6 +88,9 @@ liste des domaines vivent dans l'index.
 >   l'autolinking suffit.
 > - **Un échec de compression n'empêche pas l'envoi** : l'original part, comme avant #80, et
 >   l'échec remonte à Sentry. Refuser bloquerait un débrief pour une affaire de confort de lecture.
+>   Une copie dont la taille est illisible compte pour un échec, et une copie qui ne pèse pas
+>   **moins** que l'original est écartée : le plancher de l'encodeur et l'audio peuvent
+>   alourdir une source déjà légère.
 > - **La taille maximale reste à 1000 Mo** (choix de Kylian) : la redescendre aurait rendu le 720p
 >   opposable, mais refusé toute vidéo brute de plus de 20 s déposée depuis le web.
 > - **Les vidéos déjà stockées restent telles quelles** (choix de Kylian) : un vieux débrief se
