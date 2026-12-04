@@ -30,6 +30,7 @@ import {
   type PreparedMedia,
   prepareAudio,
   prepareMedia,
+  releasePreparedMedia,
 } from "@/shared/util/media.util";
 
 // Après un ajout/retrait de média, la séance a pu passer en DONE : le planning et le détail
@@ -60,6 +61,9 @@ export function useAddFeedbackMedia(sessionId: string) {
   const invalidate = useInvalidateFeedback(sessionId);
   const [progress, setProgress] = useState(0);
   const [step, setStep] = useState<MediaBatchStep | null>(null);
+  // Vrai tant que la vidéo en cours se réencode (#80) : `progress` dit alors la compression, pas
+  // l'envoi — une vidéo de trois minutes y passe des dizaines de secondes.
+  const [compressing, setCompressing] = useState(false);
   // Ce que la barre dit quand elle n'avance plus : sans ça, trois minutes de silence.
   const [retry, setRetry] = useState<MultipartRetry | null>(null);
 
@@ -71,13 +75,19 @@ export function useAddFeedbackMedia(sessionId: string) {
     setStep(current);
     setProgress(0);
     setRetry(null);
-    await uploadAndAttach(
-      sessionId,
-      await prepareMedia(asset, FEEDBACK_MEDIA_PROFILE),
-      setProgress,
-      setRetry,
-      current.continuesBatch,
-    );
+    // Un média précédent a pu échouer en pleine compression : celui-ci repart de zéro.
+    setCompressing(false);
+    const media = await prepareMedia(asset, FEEDBACK_MEDIA_PROFILE, (percent) => {
+      setCompressing(true);
+      setProgress(percent);
+    });
+    setCompressing(false);
+    setProgress(0);
+    try {
+      await uploadAndAttach(sessionId, media, setProgress, setRetry, current.continuesBatch);
+    } finally {
+      releasePreparedMedia(media);
+    }
     invalidate();
   };
 
@@ -89,9 +99,10 @@ export function useAddFeedbackMedia(sessionId: string) {
     sendMediaBatch({ ...batch, send: upload }).finally(() => {
       setStep(null);
       setRetry(null);
+      setCompressing(false);
     });
 
-  return { addAssets, isUploading: step != null, step, progress, retry };
+  return { addAssets, isUploading: step != null, step, compressing, progress, retry };
 }
 
 /**

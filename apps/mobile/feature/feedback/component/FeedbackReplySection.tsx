@@ -142,6 +142,7 @@ export function FeedbackReplyComposer({
         sending={reply.sending || !reply.ready}
         mediaBusy={reply.mediaBusy || !reply.ready}
         step={reply.step}
+        compressing={reply.compressing}
       />
     </View>
   );

@@ -50,6 +50,7 @@ export function useFeedbackReply(
     recordAndSend: media.recordAndSend,
     mediaBusy: media.isUploading,
     step: media.step,
+    compressing: media.compressing,
     audioError: media.audioError,
     clearAudioError: media.clearAudioError,
   };

@@ -31,6 +31,7 @@ const base = {
   progress: 0,
   retry: null,
   step: null,
+  compressing: false,
 };
 
 /** Le micro de `CmvAudioRecorder` au repos : c'est son icône qui l'identifie, il n'a pas de texte. */
@@ -132,6 +133,15 @@ describe("MediaPicker", () => {
     expect(queryByText("feedback.media.uploading")).toBeNull();
   });
 
+  it("dit la compression d'une vidéo à la place de l'envoi, tant qu'elle dure (#80)", () => {
+    const { queryByText } = renderRn(
+      <MediaPicker {...base} isUploading compressing progress={40} />,
+    );
+
+    expect(queryByText("feedback.media.compressing")).not.toBeNull();
+    expect(queryByText("feedback.media.uploading")).toBeNull();
+  });
+
   it("ne dit le rang du lot que s'il y a un rang à dire", () => {
     const { queryByText, rerender } = renderRn(
       <MediaPicker
@@ -149,6 +159,17 @@ describe("MediaPicker", () => {
         step={{ index: 2, total: 3, fileName: "a.jpg", continuesBatch: true }}
       />,
     );
+    expect(queryByText("feedback.media.batchProgress")).not.toBeNull();
+  });
+
+  it("tait le rang du lot pendant la compression : l'envoi n'a pas commencé", () => {
+    const step = { index: 2, total: 3, fileName: "clip.mp4", continuesBatch: true };
+    const { queryByText, rerender } = renderRn(
+      <MediaPicker {...base} isUploading compressing step={step} />,
+    );
+    expect(queryByText("feedback.media.batchProgress")).toBeNull();
+
+    rerender(<MediaPicker {...base} isUploading step={step} />);
     expect(queryByText("feedback.media.batchProgress")).not.toBeNull();
   });
 });

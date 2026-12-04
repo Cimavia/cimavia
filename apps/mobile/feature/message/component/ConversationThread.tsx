@@ -232,6 +232,7 @@ export function ConversationThread({ conversation }: Readonly<ConversationThread
             sending={send.isPending}
             mediaBusy={media.isUploading}
             step={media.step}
+            compressing={media.compressing}
           />
         )}
       </KeyboardAvoidingView>

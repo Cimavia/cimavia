@@ -9,10 +9,11 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| P4-1 | **Vidéo non transcodée** : le fichier d'origine est servi tel quel, et un original de caméra pèse **60 à 69 Mbit/s** (mesuré en #809) — plus que ce que tient une 5G réelle : hors wifi, la lecture charge sans fin. Le plafond 720p n'est ni appliqué ni vérifié ; seules la durée (180 s) et la taille (1000 Mo) sont bornées, si bien que presque rien n'est refusé. **Rectifié en #809** : la ligne disait « une vidéo hors plafonds est refusée », vrai à 50 Mo, plus depuis l'envoi découpé — et taisait le coût réel, payé à la lecture. | 🟡 | [#80](https://github.com/Cimavia/cimavia/issues/80) |
+| P4-1 | **Vidéo non transcodée hors du mobile** : depuis [#80](https://github.com/Cimavia/cimavia/issues/80), le mobile réencode en 720p avant l'envoi ; mais une vidéo déposée depuis le **web** part telle quelle, les vidéos **stockées avant #80** restent à 53–69 Mbit/s (8 sur 15 en preview, mesuré en #809), et le 720p n'est **pas opposable** — un client modifié l'ignore, la taille maximale est restée à 1000 Mo. **Rectifié en #809** puis **en #80** : la ligne disait « refusée hors plafonds », vrai à 50 Mo, plus depuis l'envoi découpé — puis « non transcodée » tout court. | 🟢 | [#962](https://github.com/Cimavia/cimavia/issues/962) *(déclencheur : l'hébergeur de production choisi en #259, ou des lectures lentes remontées à Sentry sur des vidéos venues du web)* |
 | P4-2 | **Durée vidéo déclarative** : `durationSeconds` vient du client, le serveur ne décode pas le fichier. | 🟢 | [#81](https://github.com/Cimavia/cimavia/issues/81) |
 | P4-6 | **La boîte des débriefs est bornée en réponse, pas en lecture** : depuis [#201](https://github.com/Cimavia/cimavia/issues/201), `GET /feedbacks` sert une page de 30 et `GET /feedbacks/counts` des chiffres, mais leurs lectures parcourent toute la boîte du Coach — ses athlètes (`groupBy`), les deux comptes, le filtre « à traiter » —, et le tri du curseur (`updatedAt`, `id`) n'a pas d'index. La recherche lit les noms des athlètes de la boîte et les compare en mémoire (`searchMatcher`) ; « à traiter » pose une branche `NOT EXISTS` par athlète. Le sondage de 30 s du web relit **toutes** les pages chargées, l'une après l'autre (requête infinie de TanStack) : un onglet ouvert coûte d'autant plus qu'on y a défilé. Le coût se compte en athlètes (des dizaines) et en débriefs (une centaine par athlète et par an). **Rectifié en #201** : le registre n'avait aucune ligne sur `GET /feedbacks`, qui chargeait tout en quatre requêtes et que `markRead` rappelait en entier. | 🟢 | — *(déclencheur : `GET /feedbacks` ou `GET /feedbacks/counts` au-delà de 300 ms au p95 dans Axiom, ou un Coach au-delà de 5 000 débriefs — un index `(updatedAt, id)` d'abord, la forme comparable des noms ensuite)* |
 | P4-7 | **Le détail mobile d'un débrief se lit en deux temps** : ouvert par sa séance (notification, lien profond), il attend `GET /feedbacks/session/:id` pour connaître l'id du débrief, puis lit son résumé (`GET /feedbacks/:id`, #201) — le nom, l'état lu et le marquage « lu » arrivent un aller-retour plus tard, et un Coach qui repart avant laisse le débrief « à relire ». Depuis la boîte, le résumé est déjà en cache : seul le lien profond paie. | 🟢 | — *(déclencheur : un retour bêta sur un débrief ouvert par notification resté « à relire » — porter l'état lu du Coach dans `SessionFeedbackDto`, ou l'id du débrief dans la route)* |
+| P4-8 | **La compression s'arrête si l'app passe en arrière-plan** : `activateBackgroundTask` (iOS) n'est pas appelé, et rien ne garde l'encodeur vivant sur Android. Une compression interrompue rejette, et l'original part — le comportement d'avant #80, pas une perte. Sa copie partielle, elle, reste dans le cache de l'app : la bibliothèque ne l'efface pas sur un échec, et son `clearCache` ne vise que le dossier des vignettes — l'OS la reprend quand l'espace manque. | 🟢 | — *(déclencheur : « Compression d'une vidéo en échec » récurrent dans Sentry, surtout sur iOS)* |
 
 *Résolues, à l'[archive](archive.md) : P4-3, P4-4, P4-5, P2-1 / P3-2.*
 
@@ -65,6 +66,37 @@ liste des domaines vivent dans l'index.
 >   d'une vidéo et celui du lien.
 > - **iOS seul** : `videoQuality` d'expo-image-picker réencoderait à l'import sur iPhone, mais
 >   Android n'a pas d'équivalent — et les 15 vidéos de la preview sont des `mp4` d'Android.
+
+> **Tranché en [#80](https://github.com/Cimavia/cimavia/issues/80)** (la vidéo réencodée en 720p) :
+> sur le **téléphone**, avant l'envoi, et non par un pipeline serveur. Le serveur demandait ffmpeg
+> dans l'image, une file de travaux, un état « en traitement » dans les deux interfaces, et surtout
+> un worker en production — or la cible étudiée (Scaleway Serverless Containers) s'éteint sans
+> trafic, c'est pourquoi le tick des rappels est déclenché de l'extérieur. Le choisir, c'était
+> trancher #259 par la bande. Le téléphone règle la plainte de #809 (la lecture en 5G), allège
+> l'envoi du même geste, et ne dépend d'aucun hébergeur. Le serveur reste possible : #962.
+>
+> - **La règle se décide dans `videoCompression`** (`@cmv/shared`) : 720p compté sur le **petit
+>   côté** (un portrait 1080 × 1920 devient 720 × 1280), 3 Mbit/s — un 720p de 180 s y pèse
+>   68 Mo, vingt fois moins qu'un original. Une vidéo déjà en 720p et sous ce débit part telle
+>   quelle : la réencoder dégraderait l'image pour rien. Le débit visé ne dépasse jamais celui de
+>   la source.
+> - **`react-native-compressor`** (module Nitro) plutôt qu'ffmpeg embarqué : il passe par les
+>   encodeurs matériels (MediaCodec, AVFoundation), sort un mp4 au `moov` en tête — Android le
+>   réécrit « streamable », iOS l'optimise pour le réseau —, et `preserveMetadata: false` laisse
+>   la position GPS de l'original sur le téléphone. Son plugin Expo n'est **pas** déclaré : il ne
+>   fait rien (`config => config`) et requiert `@expo/config-plugins` sans le déclarer ;
+>   l'autolinking suffit.
+> - **Un échec de compression n'empêche pas l'envoi** : l'original part, comme avant #80, et
+>   l'échec remonte à Sentry. Refuser bloquerait un débrief pour une affaire de confort de lecture.
+>   Une copie dont la taille est illisible compte pour un échec, et une copie qui ne pèse pas
+>   **moins** que l'original est écartée : le plancher de l'encodeur et l'audio peuvent
+>   alourdir une source déjà légère.
+> - **La taille maximale reste à 1000 Mo** (choix de Kylian) : la redescendre aurait rendu le 720p
+>   opposable, mais refusé toute vidéo brute de plus de 20 s déposée depuis le web.
+> - **Les vidéos déjà stockées restent telles quelles** (choix de Kylian) : un vieux débrief se
+>   revoit rarement, et une reprise demandait ffmpeg sur le NAS.
+> - **`useCaching`** (écarté en #809) reste écarté : les fichiers sont dix fois plus légers, mais
+>   la clé de cache reste l'URL signée, qui change toutes les 5 min.
 
 > **Résolu en P4** : ~~P3-1~~ (push non envoyé) — `expo-server-sdk` est branché dans
 > `NotificationService`, sans que les appelants aient bougé. ~~P3-6~~ côté débriefs — la tuile

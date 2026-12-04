@@ -1,4 +1,5 @@
 import type { MediaBatchStep, MultipartRetry } from "@cmv/shared";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, View } from "react-native";
@@ -31,6 +32,8 @@ type MediaPickerProps = {
   retry: MultipartRetry | null;
   /** Le média en cours dans un lot, `null` hors envoi. */
   step: MediaBatchStep | null;
+  /** La vidéo en cours se réencode (#80) : `progress` dit alors la compression. */
+  compressing: boolean;
 };
 
 /**
@@ -54,6 +57,7 @@ export function MediaPicker({
   progress,
   retry,
   step,
+  compressing,
 }: Readonly<MediaPickerProps>) {
   const { t } = useTranslation();
   // La note s'est arrêtée au plafond faute de relais (#856) : dit jusqu'au prochain enregistrement.
@@ -106,10 +110,11 @@ export function MediaPicker({
 
       {/* Une vidéo longue en 4G prend des dizaines de secondes, et davantage encore depuis que
           l'envoi découpé lève le plafond : sans indicateur, l'écran paraît figé. Le rang n'est dit
-          que s'il y a un rang à dire — « Envoi 1 / 1 » serait du bruit. */}
+          que s'il y a un rang à dire — « Envoi 1 / 1 » serait du bruit —, et se tait pendant la
+          compression, qui précède l'envoi : comme dans le fil (`Composer`). */}
       {isUploading ? (
         <View className="gap-1">
-          {step != null && step.total > 1 ? (
+          {step != null && step.total > 1 && !compressing ? (
             <CmvText className="text-cmv-text-mid text-xs">
               {t("feedback.media.batchProgress", {
                 index: step.index,
@@ -120,19 +125,31 @@ export function MediaPicker({
           ) : null}
           <View className="flex-row items-center gap-2">
             <ActivityIndicator />
-            {/* Un réessai PREND la place du pourcentage : c'est lui qui explique pourquoi la
-                barre n'avance plus. */}
             <CmvText className="text-cmv-text-mid text-xs">
-              {retry == null
-                ? t("feedback.media.uploading", { percent: progress })
-                : t("feedback.media.retrying", {
-                    attempt: retry.attempt,
-                    max: retry.maxAttempts,
-                  })}
+              {uploadStatus(t, progress, retry, compressing)}
             </CmvText>
           </View>
         </View>
       ) : null}
     </View>
   );
+}
+
+/**
+ * La ligne d'état de l'envoi. Un réessai PREND la place du pourcentage : c'est lui qui explique
+ * pourquoi la barre n'avance plus. Avant l'envoi, la compression d'une vidéo dit son propre
+ * avancement (#80).
+ */
+function uploadStatus(
+  t: TFunction,
+  progress: number,
+  retry: MultipartRetry | null,
+  compressing: boolean,
+): string {
+  if (retry != null) {
+    return t("feedback.media.retrying", { attempt: retry.attempt, max: retry.maxAttempts });
+  }
+  return compressing
+    ? t("feedback.media.compressing", { percent: progress })
+    : t("feedback.media.uploading", { percent: progress });
 }

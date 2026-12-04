@@ -45,6 +45,7 @@ import {
   type PreparedMedia,
   prepareAudio,
   prepareMedia,
+  releasePreparedMedia,
 } from "@/shared/util/media.util";
 import { assetMediaKind } from "@/shared/util/media-kind.util";
 
@@ -87,6 +88,8 @@ export function useSendMessageMedia(
   const queryClient = useQueryClient();
   const as = useExercisedCapability(options?.pinned);
   const [step, setStep] = useState<MediaBatchStep | null>(null);
+  // Vrai tant que la vidéo en cours se réencode (#80), avant son envoi.
+  const [compressing, setCompressing] = useState(false);
 
   const attachment = options?.attachment;
   const invalidate = () => {
@@ -119,13 +122,21 @@ export function useSendMessageMedia(
     current: MediaBatchStep,
   ) => {
     setStep(current);
-    await uploadAndSend(
-      conversationId,
-      await prepare(),
-      as,
-      // La suite d'un lot ne pousse pas : le premier envoi abouti a déjà prévenu (#537).
-      { ...attachment, continuesBatch: current.continuesBatch },
-    );
+    // Un média précédent a pu échouer en pleine compression : celui-ci repart de zéro.
+    setCompressing(false);
+    const media = await prepare();
+    setCompressing(false);
+    try {
+      await uploadAndSend(
+        conversationId,
+        media,
+        as,
+        // La suite d'un lot ne pousse pas : le premier envoi abouti a déjà prévenu (#537).
+        { ...attachment, continuesBatch: current.continuesBatch },
+      );
+    } finally {
+      releasePreparedMedia(media);
+    }
     invalidate();
   };
 
@@ -147,7 +158,9 @@ export function useSendMessageMedia(
       : pickThenSend(pickImagesOrVideos, onPickError, {
           kindOf: assetMediaKind,
           nameOf: (asset) => asset.fileName ?? null,
-          prepare: (asset) => prepareMedia(asset, MESSAGE_MEDIA_PROFILE),
+          // Le fil ne chiffre pas l'avancement (U-3) : il ne dit que le début de la compression.
+          prepare: (asset) =>
+            prepareMedia(asset, MESSAGE_MEDIA_PROFILE, () => setCompressing(true)),
         });
 
   /** Le lot lui-même, quelle que soit la source. */
@@ -186,6 +199,7 @@ export function useSendMessageMedia(
       failureReason,
     }).finally(() => {
       setStep(null);
+      setCompressing(false);
       if (item.release != null) for (const one of picked) item.release(one);
     });
   };
@@ -195,6 +209,7 @@ export function useSendMessageMedia(
     recordAndSend: audio.send,
     isUploading: step != null || audio.isPending,
     step,
+    compressing,
     /**
      * L'échec d'une NOTE VOCALE seule : les refus d'un lot vivent dans son récapitulatif. Retenu
      * jusqu'à `clearAudioError`, qu'une note partie ensuite n'appelle pas (#858).

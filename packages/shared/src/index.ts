@@ -328,7 +328,6 @@ export {
   FEEDBACK_INBOX_PAGE_SIZE,
   FEEDBACK_INBOX_SEARCH_MAX_LENGTH,
   FEEDBACK_PHOTO_MAX_DIMENSION_PX,
-  FEEDBACK_VIDEO_MAX_HEIGHT_PX,
   FeedbackInboxSegment,
   feedbackAudioMimeTypeSchema,
   feedbackBlockTrackingSchema,
@@ -1436,6 +1435,12 @@ export {
 } from "./util/training-duration.util";
 export { trimTrailingSlashes } from "./util/url.util";
 export { FILTERED, redactUrlSecrets } from "./util/url-secret.util";
+export type { VideoCompression, VideoSource } from "./util/video-compression.util";
+export {
+  VIDEO_MAX_SHORT_SIDE_PX,
+  VIDEO_TARGET_BITRATE_BPS,
+  videoCompression,
+} from "./util/video-compression.util";
 export type {
   VideoPlaybackEvent,
   VideoPlaybackReport,

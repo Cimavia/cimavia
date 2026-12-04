@@ -44,10 +44,9 @@ export const MAX_FEEDBACK_AUDIOS = 20;
 export const MAX_FEEDBACK_AUDIO_SIZE_BYTES = 100 * 1024 * 1024;
 export const MAX_FEEDBACK_AUDIO_DURATION_SECONDS = 300;
 
-// Cibles de compression CLIENT (le serveur ne transcode pas — cf. dette P4) : la photo est
-// réduite à cette dimension max, la vidéo capturée à cette hauteur max.
+// Cible de compression CLIENT de la photo (le serveur ne transcode pas — cf. dette P4) : réduite à
+// cette dimension max. Celle de la vidéo se décide dans `videoCompression` (#80).
 export const FEEDBACK_PHOTO_MAX_DIMENSION_PX = 1600;
-export const FEEDBACK_VIDEO_MAX_HEIGHT_PX = 720;
 
 // Note vocale : m4a/AAC (capture native iOS/Android via expo-audio). Le débrief se débriefe sur
 // mobile — pas de webm (enregistrement navigateur), contrairement à la messagerie.
