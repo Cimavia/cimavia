@@ -46,13 +46,13 @@ const FIXTURES = join(ROOT, "scripts/bundle-duplicates/fixtures");
 // version et les pairs, et pnpm le raccourcit en hash quand il est trop long.
 const PNPM_SOURCE = /(?:^|\/)node_modules\/\.pnpm\/([^/]+)\/node_modules\/((?:@[^/]+\/)?[^/]+)\//;
 
-/** Les doublons admis, et pourquoi. Une raison dit pourquoi deux copies ne cassent rien. */
-const EXCEPTIONS = new Map([
-  [
-    "nanoid",
-    "sans état partagé : deux copies ne font que dupliquer un générateur d'identifiants. Ses dépendants acceptent tous ^3.3.x, mais seul `pnpm dedupe` les réaligne, et il déplace metro, babel et postcss avec.",
-  ],
-]);
+/**
+ * Les doublons admis, et pourquoi. Une raison dit pourquoi deux copies ne cassent rien. Vide depuis
+ * #945 : la seconde copie de `nanoid`, seule exception jusque-là, venait de `@react-navigation/core`.
+ *
+ * @type {Map<string, string>}
+ */
+const EXCEPTIONS = new Map();
 
 /**
  * Les dossiers `.pnpm` d'où vient chaque paquet des `sources`.

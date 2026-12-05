@@ -51,6 +51,10 @@
       "includes": ["**/apps/web/src/shared/**", "**/apps/mobile/shared/**", "!**/*.test.*"]
     },
     {
+      "path": "./scripts/lint-rules/noReactNavigationImport.grit",
+      "includes": ["**/apps/mobile/**"]
+    },
+    {
       "path": "./scripts/lint-rules/noStateColorAsText.grit",
       "includes": ["**/apps/web/src/**", "**/apps/mobile/**", "!**/*.test.*", "!**/test/**"]
     },

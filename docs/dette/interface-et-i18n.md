@@ -144,11 +144,12 @@ liste des domaines vivent dans l'index.
 >   (pièce jointe PDF, coches de l'inscription et de la nouvelle conversation, bouton d'envoi),
 >   pour qu'un même élément ait la même nuance des deux côtés. L'onglet actif et le retour
 >   d'en-tête passent aussi à `on`, parce qu'ils colorent un libellé (4.44:1 sur `bg-1`). Le
->   second reste lettre morte pour l'instant : le `ThemeProvider` importé de
->   `@react-navigation/native` n'atteint pas la copie de React Navigation qu'embarque expo-router
->   56, si bien que le thème entier est ignoré (la pastille d'onglet tombait sur le rouge par
->   défaut, d'où sa couleur posée par `tabBarBadgeStyle`). Ce défaut est antérieur à #218 et
->   suivi à part (issue proposée). Seuls les contrôles natifs teintés gardent le `DEFAULT`
+>   second est resté lettre morte jusqu'à #945 : le `ThemeProvider` importé de
+>   `@react-navigation/native` n'atteignait pas la copie de React Navigation qu'embarque
+>   expo-router 56, si bien que le thème entier était ignoré (la pastille d'onglet tombait sur le
+>   rouge par défaut, d'où sa couleur posée par `tabBarBadgeStyle`, gardée depuis). Ce défaut,
+>   antérieur à #218, est corrigé en #945 : le thème vient d'`expo-router`, le paquet a quitté
+>   les dépendances, et `noReactNavigationImport` refuse son retour. Seuls les contrôles natifs teintés gardent le `DEFAULT`
 >   (spinner du rafraîchissement, curseur de l'interrupteur) : un élément non textuel se juge à
 >   3:1 (WCAG 1.4.11), et `accent` y tient partout (≥ 3.67:1).
 > - **Texte posé sur un aplat : blanc, sur un aplat foncé de 5 %** (`accent-fill`, `error-fill`,

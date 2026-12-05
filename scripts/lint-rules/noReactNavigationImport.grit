@@ -1,0 +1,18 @@
+language js
+
+// Le mobile n'importe rien de `@react-navigation/*` (tranché en #945). Expo-router 56 embarque sa
+// propre copie de React Navigation, avec ses propres contextes : un `ThemeProvider` importé du
+// paquet compile, se monte, et n'atteint aucun de ses navigateurs — le thème entier était ignoré
+// sans qu'aucun outil le signale. Tout ce qu'il en faut (`ThemeProvider`, `Theme`, `useTheme`,
+// `DarkTheme`…) s'importe d'`expo-router`. Toute chaîne qui nomme le paquet compte : `import`,
+// `export … from`, `import()`, `require()`, entre guillemets ou en gabarit. Les tests aussi —
+// `vi.mock`, `vi.importActual` : un mock du paquet testerait un contexte que l'application ne lit
+// pas. Le dossier `node_modules/` est hors de vue de Biome, qui suit le `.gitignore`.
+or {
+  JsModuleSource(),
+  JsStringLiteralExpression(),
+  JsTemplateExpression()
+} as $import where {
+  $import <: r"[\"'`]@react-navigation/[^\"'`]*[\"'`]",
+  register_diagnostic(span=$import, message="Le mobile importe React Navigation par expo-router, qui en embarque sa propre copie : le contexte de @react-navigation/* n'atteint pas ses navigateurs (#945).", severity="error")
+}
