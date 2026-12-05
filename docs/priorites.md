@@ -31,7 +31,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | Issue | Nom | Prio | Fermée |
 |---|---|---|---|
 | #922 | Débrief : un texte de réponse qui ne part pas ne dit rien | 🟡 | ✅ |
-| #921 | Débrief : hors ligne et sans cache, l'écran reste sur un spinner | 🟡 | |
+| #921 | Débrief : hors ligne et sans cache, l'écran reste sur un spinner | 🟡 | ✅ |
 | #945 | Le thème de navigation du mobile est ignoré : `ThemeProvider` vient de `@react-navigation/native` | 🟡 | |
 | #946 | Le rappel « le cycle se termine » garde l'ancienne fin d'un cycle reporté | 🟡 | |
 | #947 | Un document hors ligne coupé en plein téléchargement est cru présent | 🟡 | |
