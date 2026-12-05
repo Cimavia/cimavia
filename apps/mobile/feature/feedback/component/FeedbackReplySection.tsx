@@ -8,6 +8,7 @@ import { MessageBubble, type ResolveMediaUrl } from "@/feature/message/component
 import { MESSAGE_MEDIA_PROFILE } from "@/feature/message/constant";
 import { CmvText } from "@/shared/component";
 import { useVoiceNoteChain } from "@/shared/hook/useVoiceNoteChain";
+import { apiErrorMessage } from "@/shared/lib/api";
 import { mediaErrorMessage } from "@/shared/util/media.util";
 
 type Reply = ReturnType<typeof useFeedbackReply>;
@@ -109,6 +110,15 @@ export function FeedbackReplyComposer({
           {t("feedback.reply.threadError")}
         </CmvText>
       ) : null}
+
+      {/* Le texte refusé reste dans le champ (#339) : sans cette ligne, rien ne dirait qu'il n'est
+          pas parti (#922). Un suivi terminé retire tout ce plancher (#911) : le refus qui l'a
+          fermé ne se redit pas sous la phrase de fin. */}
+      {reply.sendError == null ? null : (
+        <CmvText className="px-4 pb-1 text-cmv-error-on text-sm">
+          {apiErrorMessage(reply.sendError) ?? t("messages.sendError")}
+        </CmvText>
+      )}
 
       {mediaError == null ? null : (
         <CmvText className="px-4 pb-1 text-cmv-error-on text-sm">{mediaError}</CmvText>

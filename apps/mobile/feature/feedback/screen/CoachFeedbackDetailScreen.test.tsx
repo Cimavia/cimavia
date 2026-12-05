@@ -5,7 +5,7 @@ import type {
   SessionFeedbackDto,
   VoiceNoteCue,
 } from "@cmv/shared";
-import { athleteKeys, coachFeedbackKeys, STRUCTURE_PRESETS } from "@cmv/shared";
+import { ApiError, athleteKeys, coachFeedbackKeys, STRUCTURE_PRESETS } from "@cmv/shared";
 import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAthletes } from "@/feature/athlete/hook/useAthletes";
@@ -176,6 +176,11 @@ beforeEach(() => {
   vi.mocked(useMarkFeedbackRead).mockReturnValue({ mutate: markRead } as unknown as ReturnType<
     typeof useMarkFeedbackRead
   >);
+  mockReply(null);
+});
+
+/** La barre de réponse ; `sendError` : le dernier texte refusé (#922), `null` s'il n'y en a pas. */
+function mockReply(sendError: unknown): void {
   vi.mocked(useFeedbackReply).mockReturnValue({
     ready: true,
     hasThreadError: false,
@@ -187,8 +192,9 @@ beforeEach(() => {
     mediaBusy: false,
     step: null,
     audioError: null,
+    sendError,
   } as unknown as ReturnType<typeof useFeedbackReply>);
-});
+}
 
 describe("CoachFeedbackDetailScreen", () => {
   it("nomme l'athlète et sa séance depuis le résumé", () => {
@@ -242,6 +248,17 @@ describe("CoachFeedbackDetailScreen", () => {
     press(send);
 
     expect(sendText).toHaveBeenCalledWith("Reçu");
+  });
+
+  // Le texte refusé reste dans le champ (#339) : sans cette ligne, le coach croit sa réponse
+  // partie (#922). Le message de l'API se dit tel quel, une panne retombe sur la phrase du fil.
+  it.each([
+    ["le message de l'api", new ApiError(400, "Message trop long", null), "Message trop long"],
+    ["une panne serveur", new ApiError(500, "Internal server error", null), "messages.sendError"],
+  ])("dit le refus d'une réponse : %s", (_, error, shown) => {
+    mockReply(error);
+
+    expect(renderRn(<CoachFeedbackDetailScreen />).queryByText(shown)).not.toBeNull();
   });
 
   // L'échec de RÉSOLUTION du fil ne vient pas de ce qu'on a écrit : le masquer laisserait croire
@@ -501,6 +518,16 @@ describe("CoachFeedbackDetailScreen — suivi terminé (#911)", () => {
     expect(queryByText("Bien joué")).not.toBeNull();
     expect(composer(container)).toBeNull();
     expect(vi.mocked(useConversationWith)).toHaveBeenLastCalledWith(null);
+  });
+
+  // Le refus qui a fermé le fil ne se redit pas sous la phrase de fin (#922).
+  it("ne redit pas le refus d'une réponse sous la phrase de fin", () => {
+    mockLinks({ data: [ENDED] });
+    mockReply(new ApiError(409, "Ce suivi est terminé", null));
+    const { queryByText } = renderRn(<CoachFeedbackDetailScreen />);
+
+    expect(queryByText("feedback.reply.followEnded")).not.toBeNull();
+    expect(queryByText("Ce suivi est terminé")).toBeNull();
   });
 
   // Un champ posé puis retiré à l'arrivée d'un suivi terminé emporterait la frappe.

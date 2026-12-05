@@ -12,10 +12,15 @@ const mutateAsync = vi.fn().mockResolvedValue(undefined);
 const onSent = vi.fn();
 const onFollowEnded = vi.fn();
 
-function setup(feedbackId: string | null, conversationId: string | undefined) {
+function setup(
+  feedbackId: string | null,
+  conversationId: string | undefined,
+  send: { isError: boolean; error: unknown } = { isError: false, error: null },
+) {
   vi.mocked(useSendMessage).mockReturnValue({
     mutateAsync,
     isPending: false,
+    ...send,
   } as unknown as ReturnType<typeof useSendMessage>);
   vi.mocked(useSendMessageMedia).mockReturnValue({
     pickAndSend: vi.fn(),
@@ -79,6 +84,14 @@ describe("useFeedbackReply (mobile)", () => {
     options.onError(new ApiError(409, "Refus", null, true, type));
 
     expect(onFollowEnded).toHaveBeenCalledTimes(relu);
+  });
+
+  // Le texte refusé reste dans le champ (#339) : c'est cette erreur qui dira pourquoi (#922).
+  it("rend le refus du dernier envoi, et rien tant qu'aucun n'a échoué", () => {
+    const refused = new ApiError(400, "Message trop long", null);
+
+    expect(setup("f-1", "c-1").sendError).toBeNull();
+    expect(setup("f-1", "c-1", { isError: true, error: refused }).sendError).toBe(refused);
   });
 
   it("n'est pas prêt tant que le fil n'est pas résolu", () => {

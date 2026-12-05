@@ -19,6 +19,13 @@ import { useSendMessageMedia } from "@/feature/message/hook/useMessageMedia";
  * dit la fin du suivi avant la rupture, et c'est à lui de le relire (la séance côté athlète, les
  * liens côté coach) pour que la barre laisse place à la phrase de fin. Relire la seule liste des
  * fils, comme le fait l'envoi, ne fermerait rien : ces écrans ne la lisent pas.
+ *
+ * `sendError` : le dernier texte refusé, `null` s'il n'y en a pas (#922). Le texte reste dans le
+ * champ (#339), c'est l'écran qui dit pourquoi il n'est pas parti. Le prochain envoi de texte
+ * l'efface — la mutation repart. Ni la frappe ni un média n'y touchent : le texte refusé est
+ * toujours dans le champ, et c'est de lui que l'erreur parle (comme dans le fil). Il vit ici et non
+ * dans `feedbackReplySurface` : le web dit ce refus par le toast de ses mutations, il n'aurait rien
+ * à en lire.
  */
 export function useFeedbackReply(
   input: FeedbackReplyInput,
@@ -46,6 +53,7 @@ export function useFeedbackReply(
         },
       ),
     ),
+    sendError: send.isError ? send.error : null,
     pickAndSend: media.pickAndSend,
     recordAndSend: media.recordAndSend,
     mediaBusy: media.isUploading,

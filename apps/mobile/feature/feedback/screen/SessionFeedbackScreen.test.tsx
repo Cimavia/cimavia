@@ -1,5 +1,5 @@
 import type { MessageDto, ScheduledSessionDto, SessionFeedbackDto } from "@cmv/shared";
-import { myFeedbackKeys, myPlanKeys } from "@cmv/shared";
+import { ApiError, myFeedbackKeys, myPlanKeys } from "@cmv/shared";
 import { blockSession } from "@cmv/shared/test/block-session";
 import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,6 +115,11 @@ beforeEach(() => {
   currentUser.value = { user: { id: "athlete-1" } };
   mockFeedback({});
   mockSession(null);
+  mockReply(null);
+});
+
+/** La barre de réponse ; `sendError` : le dernier texte refusé (#922), `null` s'il n'y en a pas. */
+function mockReply(sendError: unknown): void {
   vi.mocked(useFeedbackReply).mockReturnValue({
     ready: true,
     hasThreadError: false,
@@ -125,8 +130,9 @@ beforeEach(() => {
     mediaBusy: false,
     step: null,
     audioError: null,
+    sendError,
   } as unknown as ReturnType<typeof useFeedbackReply>);
-});
+}
 
 describe("SessionFeedbackScreen — suivi terminé (#911)", () => {
   it("relit le débrief envoyé, ses réponses, sans champ ni barre de réponse", () => {
@@ -176,6 +182,17 @@ describe("SessionFeedbackScreen — suivi terminé (#911)", () => {
     rerender(<SessionFeedbackScreen />);
 
     expect(FeedbackTextSection).toHaveBeenCalled();
+  });
+
+  // Le refus qui a fermé le fil ne se redit pas sous la phrase de fin (#911, #922).
+  it("ne redit pas le refus d'une réponse sous la phrase de fin", () => {
+    mockSession(ENDED_SESSION);
+    mockReply(new ApiError(409, "Ce suivi est terminé", null));
+    const { getByText, queryByText } = renderRn(<SessionFeedbackScreen />);
+
+    expect(getByText("feedback.reply.followEnded")).toBeTruthy();
+    expect(queryByText("Ce suivi est terminé")).toBeNull();
+    expect(queryByText("messages.sendError")).toBeNull();
   });
 
   // Hors ligne et sans cache, la lecture est en pause pour de bon : l'attendre figerait l'écran.
@@ -322,6 +339,41 @@ describe("SessionFeedbackScreen", () => {
     void vi.mocked(useFeedbackReply).mock.lastCall?.[2]();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: myPlanKeys.all });
+  });
+
+  /**
+   * Le texte refusé reste dans le champ (#339) : sans cette ligne, l'athlète croit sa réponse
+   * partie (#922). Le message de l'API se dit tel quel ; une panne, un 429 ou un 500 n'en ont pas
+   * de lisible, et retombent sur la phrase du fil.
+   */
+  it.each([
+    ["le message de l'api", new ApiError(400, "Message trop long", null), "Message trop long"],
+    ["une panne serveur", new ApiError(500, "Internal server error", null), "messages.sendError"],
+    ["une panne réseau", new TypeError("Network request failed"), "messages.sendError"],
+  ])("dit le refus d'une réponse : %s", (_, error, shown) => {
+    mockSession(SESSION);
+    mockReply(error);
+
+    expect(renderRn(<SessionFeedbackScreen />).getByText(shown)).toBeTruthy();
+  });
+
+  // La frappe n'efface pas l'erreur : seul le prochain envoi le fait, en relançant la mutation.
+  it("garde le refus affiché pendant qu'on reprend la réponse", () => {
+    mockSession(SESSION);
+    mockReply(new ApiError(400, "Message trop long", null));
+    const { getByPlaceholderText, getByText } = renderRn(<SessionFeedbackScreen />);
+
+    fireEvent.change(getByPlaceholderText("messages.placeholder"), {
+      target: { value: "Plus court" },
+    });
+
+    expect(getByText("Message trop long")).toBeTruthy();
+  });
+
+  it("ne dit rien tant qu'aucune réponse n'a été refusée", () => {
+    mockSession(SESSION);
+
+    expect(renderRn(<SessionFeedbackScreen />).queryByText("messages.sendError")).toBeNull();
   });
 
   // SON débrief se répond en athlète, même sélecteur laissé sur « coach » (#343).
