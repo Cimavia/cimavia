@@ -3,15 +3,28 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { messageKeys } from "@/feature/message/api";
 import { renderWithQueryClient } from "../../../../test/query";
-import { useConversations, useConversationWith, useThreadMessages } from "./useMessages";
+import {
+  useConversations,
+  useConversationWith,
+  useSendMessage,
+  useThreadMessages,
+} from "./useMessages";
 
-const { getMessagePageMock, getMessagesSinceMock, listConversationsMock, createConversationMock } =
-  vi.hoisted(() => ({
-    getMessagePageMock: vi.fn(),
-    getMessagesSinceMock: vi.fn(),
-    listConversationsMock: vi.fn(),
-    createConversationMock: vi.fn(),
-  }));
+const {
+  getMessagePageMock,
+  getMessagesSinceMock,
+  listConversationsMock,
+  createConversationMock,
+  sendMessageMock,
+  toastErrorMock,
+} = vi.hoisted(() => ({
+  getMessagePageMock: vi.fn(),
+  getMessagesSinceMock: vi.fn(),
+  listConversationsMock: vi.fn(),
+  createConversationMock: vi.fn(),
+  sendMessageMock: vi.fn(),
+  toastErrorMock: vi.fn(),
+}));
 
 vi.mock("@/feature/message/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/feature/message/api")>()),
@@ -20,10 +33,14 @@ vi.mock("@/feature/message/api", async (importOriginal) => ({
     getMessagesSince: getMessagesSinceMock,
     listConversations: listConversationsMock,
     createConversation: createConversationMock,
+    sendMessage: sendMessageMock,
   },
 }));
 
 vi.mock("@/shared/hook/useCapabilities", () => ({ useExercisedCapability: () => null }));
+vi.mock("@/shared/hook/useMutationToast", () => ({
+  useMutationToast: () => ({ onError: toastErrorMock }),
+}));
 
 // Deux signatures du MÊME fichier ne diffèrent que par leur heure : c'est ce que renvoie l'API.
 const voiceNote = (signedAt: string): MessageDto => ({
@@ -50,6 +67,8 @@ beforeEach(() => {
   getMessagesSinceMock.mockReset();
   listConversationsMock.mockReset().mockResolvedValue([]);
   createConversationMock.mockReset();
+  sendMessageMock.mockReset();
+  toastErrorMock.mockReset();
 });
 
 const textMessage = (id: string): MessageDto => ({
@@ -176,5 +195,31 @@ describe("useConversationWith", () => {
 
     expect(result.current.fetchStatus).toBe("idle");
     expect(createConversationMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("useSendMessage", () => {
+  /**
+   * Le texte refusé reste dans le champ (#339) : c'est ce toast qui dit pourquoi il n'est pas
+   * parti. Le fil ET la réponse à un débrief passent par cette mutation (#922) — sans lui, les
+   * deux se tairaient. Ce que le toast affiche, lui, est le contrat de `useMutationToast`.
+   */
+  it("dit l'échec d'un envoi par le toast des mutations", async () => {
+    const refused = new Error("refusé");
+    sendMessageMock.mockRejectedValue(refused);
+    const { wrapper } = renderWithQueryClient();
+    const { result } = renderHook(() => useSendMessage("c1", { sessionFeedbackId: "f-1" }), {
+      wrapper,
+    });
+
+    await act(() => result.current.mutateAsync({ type: "TEXT", content: "Reçu" }).catch(() => {}));
+
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      "c1",
+      { type: "TEXT", content: "Reçu", sessionFeedbackId: "f-1" },
+      null,
+    );
+    expect(toastErrorMock).toHaveBeenCalledOnce();
+    expect(toastErrorMock.mock.lastCall?.[0]).toBe(refused);
   });
 });
