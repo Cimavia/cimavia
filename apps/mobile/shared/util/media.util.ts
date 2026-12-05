@@ -271,10 +271,11 @@ function describeVideo(
       compressed: false,
     };
   }
+  const name = baseName(asset.fileName) ?? `video-${Date.now()}`;
   return {
     type: MediaType.VIDEO,
     uri: copy.uri,
-    fileName: `${baseName(asset.fileName) ?? `video-${Date.now()}`}.mp4`,
+    fileName: `${name}.mp4`,
     mimeType: "video/mp4",
     size: copy.size,
     compressed: true,
