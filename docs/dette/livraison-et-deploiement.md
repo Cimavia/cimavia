@@ -1022,6 +1022,9 @@ liste des domaines vivent dans l'index.
 > - **Mesure du 2026-11-18** : 111 paquets, un seul en double, `nanoid` (3.3.19 et 3.3.20).
 >   Exempté : il n'a pas d'état partagé, et seul `pnpm dedupe` le réaligne, en déplaçant metro,
 >   babel et postcss avec lui. Le doublon de `@better-auth/core` a disparu de lui-même.
+> - **Depuis #945, plus aucune exception** : la seconde copie de `nanoid` venait de
+>   `@react-navigation/core`, parti avec `@react-navigation/native` quand le mobile a cessé de
+>   l'importer (expo-router en embarque sa propre copie). La garde a refusé l'exception périmée.
 > - **Ça ne remplace pas un coup d'œil sur un écran avant de promouvoir** : un `content` Tailwind
 >   qui ne couvre plus un dossier rend lui aussi un écran sans style, et aucune garde ne voit le
 >   rendu.
