@@ -1,9 +1,11 @@
 import { render } from "@testing-library/react";
+import { ThemeProvider } from "expo-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RootLayout, { ErrorBoundary } from "@/app/_layout";
 import { CmvCrashScreen } from "@/shared/component/CmvCrashScreen";
 import { useAccountLocale } from "@/shared/hook/useAccountLocale";
 import { useSentryUser } from "@/shared/hook/useSentryUser";
+import { navigationTheme } from "@/shared/theme/navigation";
 
 vi.mock("@/shared/hook/useSentryUser", () => ({ useSentryUser: vi.fn() }));
 vi.mock("@/shared/hook/useAccountLocale", () => ({ useAccountLocale: vi.fn() }));
@@ -52,5 +54,14 @@ describe("layout racine", () => {
     // Même raison que l'identité Sentry : ailleurs, les écrans de connexion garderaient la langue
     // du compte précédent après une déconnexion.
     expect(useAccountLocale).toHaveBeenCalled();
+  });
+
+  it("donne le thème au ThemeProvider d'expo-router, le seul que lisent ses navigateurs", () => {
+    render(<RootLayout />);
+
+    // expo-router embarque sa propre copie de React Navigation, avec son propre contexte : un
+    // ThemeProvider importé de `@react-navigation/native` compile, se monte, et n'atteint aucun
+    // navigateur — le fond des piles restait blanc, et la pastille d'onglet rouge (#945).
+    expect(vi.mocked(ThemeProvider).mock.lastCall?.[0]).toMatchObject({ value: navigationTheme });
   });
 });

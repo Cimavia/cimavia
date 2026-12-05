@@ -53,6 +53,8 @@ vi.mock("expo-router", () => {
     Tabs: Object.assign(Tabs, { Screen }),
     Redirect: ({ href }: Readonly<{ href: string }>) => <span data-redirect={String(href)} />,
     usePathname: vi.fn(() => "/"),
+    // Lu par `shared/theme/navigation`, qui en reprend les polices.
+    DefaultTheme: { fonts: {} },
   };
 });
 

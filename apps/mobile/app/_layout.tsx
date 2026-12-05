@@ -5,8 +5,7 @@ import "@/shared/lib/notification";
 import "@/shared/lib/audio";
 import "@/shared/lib/legacy-tracking";
 
-import { ThemeProvider } from "@react-navigation/native";
-import { Stack } from "expo-router";
+import { Stack, ThemeProvider } from "expo-router";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionGuard } from "@/feature/auth";
@@ -41,7 +40,9 @@ export default function RootLayout() {
           {/* Gère le clavier de façon fiable sous Android edge-to-edge (SDK 56), là où le
             KeyboardAvoidingView de React Native ne suffit pas. Requis par la messagerie. */}
           <KeyboardProvider>
-            {/* Sans ce thème, le fond des écrans natifs reste BLANC sous nos vues sombres. */}
+            {/* Sans ce thème, le fond des écrans natifs reste BLANC sous nos vues sombres. Il vient
+              d'expo-router, qui embarque sa propre copie de React Navigation : le ThemeProvider
+              de `@react-navigation/native` n'atteint pas ses navigateurs (#945). */}
             <ThemeProvider value={navigationTheme}>
               <SessionGuard>
                 <Stack screenOptions={{ headerShown: false }} />

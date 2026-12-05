@@ -110,6 +110,11 @@ vi.mock("expo-router", () => {
     Tabs: Object.assign(({ children }: Readonly<{ children?: ReactNode }>) => <>{children}</>, {
       Screen: () => null,
     }),
+    // Un `vi.fn` pour qu'un test lise le thème qu'il a reçu : c'est CE contexte-ci que lisent les
+    // navigateurs d'expo-router, pas celui de `@react-navigation/native` (#945).
+    ThemeProvider: vi.fn(({ children }: Readonly<{ children?: ReactNode }>) => <>{children}</>),
+    // `navigationTheme` en reprend les polices : seule leur présence compte ici.
+    DefaultTheme: { fonts: {} },
   };
 });
 
