@@ -19,12 +19,14 @@ import {
  * (`size = 0`, `manipulate` qui ne rend rien). Ici on les redéclare pour pouvoir les PILOTER : la
  * taille mesurée est précisément ce que ce module décide d'accepter ou de refuser.
  */
-const { fileSizes, deleted, undeletable, resize, saveAsync } = vi.hoisted(() => ({
+const { fileSizes, deleted, undeletable, missing, resize, saveAsync } = vi.hoisted(() => ({
   fileSizes: new Map<string, number | null>(),
   // Les fichiers effacés : une copie réencodée doit partir, l'original de la galerie jamais.
   deleted: [] as string[],
   // Les fichiers dont l'effacement lève, comme un fichier que l'OS a déjà repris.
   undeletable: new Set<string>(),
+  // Les fichiers qui n'existent plus sur l'appareil.
+  missing: new Set<string>(),
   resize: vi.fn(),
   saveAsync: vi.fn(),
 }));
@@ -32,8 +34,9 @@ const { fileSizes, deleted, undeletable, resize, saveAsync } = vi.hoisted(() => 
 vi.mock("expo-file-system", () => ({
   File: class {
     size: number | null;
-    exists = true;
+    exists: boolean;
     constructor(readonly uri: string) {
+      this.exists = !missing.has(uri);
       this.size = fileSizes.has(uri) ? (fileSizes.get(uri) ?? null) : 0;
     }
     delete() {
@@ -101,6 +104,7 @@ beforeEach(() => {
   fileSizes.clear();
   deleted.length = 0;
   undeletable.clear();
+  missing.clear();
   saveAsync.mockResolvedValue({ uri: COMPRESSED_URI });
 });
 
@@ -280,6 +284,19 @@ describe("prepareMedia — vidéo", () => {
     );
   });
 
+  it("envoie aussi l'original quand l'encodeur rejette sans dire pourquoi", async () => {
+    fileSizes.set(SOURCE_URI, 96_000_000);
+    vi.mocked(Video.compress).mockRejectedValue("échec natif");
+
+    const media = await prepareMedia(video(), MESSAGE_MEDIA_PROFILE);
+
+    expect(media).toMatchObject({ uri: SOURCE_URI, compressed: false });
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      "Compression d'une vidéo en échec",
+      expect.objectContaining({ extra: expect.objectContaining({ cause: null }) }),
+    );
+  });
+
   it("ne prend pas pour une copie l'original que l'encodeur rendrait tel quel", async () => {
     fileSizes.set(SOURCE_URI, 96_000_000);
     vi.mocked(Video.compress).mockResolvedValue(SOURCE_URI);
@@ -424,6 +441,14 @@ describe("releasePreparedMedia", () => {
     releasePreparedMedia(await prepareMedia(photo(), FEEDBACK_MEDIA_PROFILE));
 
     expect(deleted).toEqual([COMPRESSED_URI]);
+  });
+
+  it("laisse une copie que l'OS a déjà reprise", () => {
+    missing.add(COPY_URI);
+
+    releasePreparedMedia({ uri: COPY_URI, compressed: true });
+
+    expect(deleted).toEqual([]);
   });
 
   it("ne lève pas quand la copie ne peut pas être effacée", () => {

@@ -263,6 +263,7 @@
     "openRead": "Reread my feedback",
     "followEnded": "{{ended}}: this feedback can be read, no longer added to.",
     "followEndedEmpty": "No feedback was given on this session before the coaching ended.",
+    "offline": "No connection: the feedback will open once you're back online.",
     "contentLabel": "Feedback on the session",
     "contentPlaceholder": "How it felt, difficulties, what worked…",
     "contentHint": "You can add to your feedback later.",

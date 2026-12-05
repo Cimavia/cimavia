@@ -263,6 +263,7 @@
     "openRead": "Relire mon débrief",
     "followEnded": "{{ended}} : ce débrief se relit, il ne se complète plus.",
     "followEndedEmpty": "Cette séance n'a pas été débriefée avant la fin du suivi.",
+    "offline": "Pas de réseau : le débrief s'ouvrira au retour de la connexion.",
     "contentLabel": "Retour sur la séance",
     "contentPlaceholder": "Sensations, difficultés, ce qui a marché…",
     "contentHint": "Tu peux compléter ton débrief plus tard.",
