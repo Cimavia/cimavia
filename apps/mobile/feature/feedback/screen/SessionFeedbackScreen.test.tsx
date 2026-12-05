@@ -274,6 +274,37 @@ describe("SessionFeedbackScreen", () => {
     expect(queryByText("feedback.title")).toBeNull();
   });
 
+  /**
+   * Hors ligne et sans cache (#921), la lecture est en pause pour de bon : l'attendre laissait un
+   * spinner sans fin. Rien ne s'offre pour autant — sans savoir si un débrief existe, un formulaire
+   * vierge écraserait celui déjà envoyé — et pas de relance, qui ne servirait à rien sans réseau.
+   */
+  it("dit qu'il attend le réseau, sans formulaire, quand sa lecture est en pause hors ligne", () => {
+    mockFeedback({ data: undefined, isPending: true, fetchStatus: "paused" });
+    const { container, queryByText, queryByPlaceholderText } = renderRn(<SessionFeedbackScreen />);
+
+    expect(queryByText("feedback.offline")).not.toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    expect(vi.mocked(FeedbackTextSection)).not.toHaveBeenCalled();
+    expect(queryByPlaceholderText("messages.placeholder")).toBeNull();
+    expect(queryByText("common.retry")).toBeNull();
+  });
+
+  it("au retour du réseau, recharge puis ouvre le débrief", () => {
+    mockFeedback({ data: undefined, isPending: true, fetchStatus: "paused" });
+    const { container, queryByText, rerender } = renderRn(<SessionFeedbackScreen />);
+
+    mockFeedback({ data: undefined, isPending: true, fetchStatus: "fetching" });
+    rerender(<SessionFeedbackScreen />);
+    expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
+    expect(queryByText("feedback.offline")).toBeNull();
+
+    mockFeedback({ data: null, fetchStatus: "idle" });
+    rerender(<SessionFeedbackScreen />);
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    expect(textSectionProps().feedback).toBeNull();
+  });
+
   /** Écran testé en panne 500, jamais en 401 : la session expirée a son propre chemin (#439). */
   it("offre de réessayer après une panne", () => {
     const refetch = vi.fn();

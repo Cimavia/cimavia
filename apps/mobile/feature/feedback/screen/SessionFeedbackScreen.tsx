@@ -46,9 +46,10 @@ import { authClient } from "@/shared/lib/auth";
  */
 export function SessionFeedbackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { feedback, refetch, session, isLoading, failed, closed } = useFeedbackState(id);
+  const { feedback, refetch, session, isLoading, failed, offline, ready, closed } =
+    useFeedbackState(id);
   const { data: user } = authClient.useSession();
-  const ready = !isLoading && !failed;
+  const { t } = useTranslation();
 
   const queryClient = useQueryClient();
   // Les hooks partent inconditionnellement : c'est un coach inconnu et `feedbackId: null` qui
@@ -83,6 +84,10 @@ export function SessionFeedbackScreen() {
           {isLoading ? <ActivityIndicator /> : null}
 
           {failed ? <CmvErrorState onRetry={() => refetch()} /> : null}
+
+          {/* Sans relance : elle ne servirait à rien tant que le réseau manque, et TanStack relit
+              d'elle-même à son retour (`onlineManager`, branché sur `expo-network`). */}
+          {offline ? <FeedbackHeading subtitle={t("feedback.offline")} /> : null}
 
           {ready && closed != null ? (
             <ClosedFeedback
@@ -134,20 +139,30 @@ export function SessionFeedbackScreen() {
  * formulaire s'offre alors comme si elle avait échoué. Offert, il ne se retire plus pour une
  * relance : TanStack remet une séance sans donnée en `pending` à chaque relecture (retour au
  * premier plan, réseau revenu, invalidation après un média), et la frappe partirait avec lui.
+ *
+ * Le débrief, lui, ne suit pas cette règle (#921) : hors ligne et sans cache, sa lecture en pause
+ * dit `offline`, et rien ne s'offre — tant qu'on ignore s'il existe (`undefined`, pas `null`), un
+ * formulaire vierge écraserait celui déjà envoyé. Au retour du réseau, l'écran repasse en
+ * chargement : aucun champ n'est encore monté, il n'y a pas de frappe à garder.
  */
 function useFeedbackState(id: string) {
-  const { data: feedback, isPending, isError, refetch } = useSessionFeedback(id);
+  const { data: feedback, isPending, isError, fetchStatus, refetch } = useSessionFeedback(id);
   const session = useScheduledSession(id);
   const sessionKnown = useLatch(id, !session.isPending || session.fetchStatus === "paused");
   const failed = isError && feedback === undefined;
+  const offline = isPending && fetchStatus === "paused";
+  // Jamais avec `failed` ni `offline` : la séance peut être encore en vol quand le débrief a déjà
+  // échoué, et l'écran montrerait à la fois l'attente et la panne.
+  const isLoading = !failed && !offline && (isPending || !sessionKnown);
   return {
     feedback,
     refetch,
     session,
-    // Jamais avec `failed` : la séance peut être encore en vol quand le débrief a déjà échoué, et
-    // l'écran montrerait à la fois l'attente et la panne.
-    isLoading: !failed && (isPending || !sessionKnown),
+    isLoading,
     failed,
+    offline,
+    // Ni en attente, ni en panne, ni hors ligne : le débrief est lu, l'écran peut le rendre.
+    ready: !isLoading && !failed && !offline,
     closed: session.data != null && !canDebrief(session.data) ? session.data : null,
   };
 }
