@@ -5,10 +5,10 @@ import {
   InvoiceStatus,
   MyAccessLevel,
 } from "@cmv/shared";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CoachInvoiceList } from "@/feature/invoice/component/CoachInvoiceList";
-import { pressText, renderRn } from "@/test/render";
+import { press, renderRn } from "@/test/render";
 
 // « (moi) » lit la session : hors sujet ici, et il tirerait tout le contexte d'authentification.
 vi.mock("@/shared/hook/useAthleteLabel", () => ({
@@ -90,11 +90,17 @@ describe("CoachInvoiceList", () => {
   it("déplie l'historique de l'athlète touché, et le referme au second appui", () => {
     const { baseElement } = setup(rowsOf([LEA, LEA_JUILLET]));
 
-    pressText(baseElement, "Léa Bonnet");
-    expect(screen.getByText("août 2026")).toBeTruthy();
+    const lea = within(baseElement).getByRole("button", { name: /Léa Bonnet/ });
+    expect(lea.getAttribute("aria-expanded")).toBe("false");
 
-    pressText(baseElement, "Léa Bonnet");
+    pressRow(baseElement, "Léa Bonnet");
+    expect(screen.getByText("août 2026")).toBeTruthy();
+    // TalkBack annonce la ligne dépliée (#896).
+    expect(lea.getAttribute("aria-expanded")).toBe("true");
+
+    pressRow(baseElement, "Léa Bonnet");
     expect(screen.queryByText("août 2026")).toBeNull();
+    expect(lea.getAttribute("aria-expanded")).toBe("false");
   });
 
   /**
@@ -104,10 +110,10 @@ describe("CoachInvoiceList", () => {
   it("referme l'athlète précédent quand un autre s'ouvre", () => {
     const { baseElement } = setup(rowsOf([LEA, SARAH]));
 
-    pressText(baseElement, "Léa Bonnet");
+    pressRow(baseElement, "Léa Bonnet");
     expect(screen.getByText("août 2026")).toBeTruthy();
 
-    pressText(baseElement, "Sarah Nguyen");
+    pressRow(baseElement, "Sarah Nguyen");
     // Une seule facture d'historique rendue : celle de Sarah, pas les deux.
     expect(screen.getAllByText("août 2026")).toHaveLength(1);
   });
@@ -115,11 +121,16 @@ describe("CoachInvoiceList", () => {
   it("mène au détail depuis une facture de l'historique", () => {
     const { onOpenInvoice, baseElement } = setup(rowsOf([LEA]));
 
-    pressText(baseElement, "Léa Bonnet");
-    pressText(baseElement, "août 2026");
+    pressRow(baseElement, "Léa Bonnet");
+    pressRow(baseElement, "août 2026");
     expect(onOpenInvoice).toHaveBeenCalledWith("i-1");
   });
 });
+
+/** Une ligne se nomme de tout ce qu'elle porte (nom, état, sous-titre) : on la vise par un morceau. */
+function pressRow(container: HTMLElement, text: string) {
+  press(within(container).getByRole("button", { name: new RegExp(text) }));
+}
 
 describe("CoachInvoiceList — ce que dit une ligne", () => {
   const PAID = { status: InvoiceStatus.PAID, paidAt: "2026-08-02T08:00:00.000Z" } as const;

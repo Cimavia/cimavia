@@ -102,7 +102,7 @@ export function ReauthOverlay({ owner }: Readonly<{ owner: SessionOwner }>) {
             onPress={onSubmit}
             disabled={busy}
           />
-          <Pressable onPress={leaveForLogin} disabled={busy}>
+          <Pressable onPress={leaveForLogin} disabled={busy} accessibilityRole="button">
             <CmvText className="text-center text-cmv-text-mid">
               {t("auth.reauth.switchAccount")}
             </CmvText>

@@ -16,7 +16,7 @@ vi.mock("@/feature/reminder/api", async (importOriginal) => {
 });
 
 const SUBMIT = "reminder.form.submit";
-const PANEL = "complementary";
+const PANEL = "dialog";
 const TITLE = "reminder.form.title";
 
 // Dans une semaine, à 9 h, dans le fuseau du lecteur — la valeur que le coach voit pré-remplie.

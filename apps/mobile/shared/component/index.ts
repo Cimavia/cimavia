@@ -19,4 +19,5 @@ export { CmvText } from "./CmvText";
 export { CmvToggleChip } from "./CmvToggleChip";
 export { CmvVideoPlayer } from "./CmvVideoPlayer";
 export { CmvWarningNotice } from "./CmvWarningNotice";
+export { MEDIA_TONE, type MediaTone } from "./media-tone";
 export { OfflineBanner } from "./OfflineBanner";

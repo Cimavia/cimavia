@@ -1,6 +1,8 @@
 import { fireEvent } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { LIVE_LAYER } from "@/shared/lib/modal-layer";
 import { renderWithProviders } from "../../../test/render";
 import { CmvPanel } from "./CmvPanel";
 
@@ -34,7 +36,7 @@ describe("CmvPanel", () => {
       </CmvPanel>,
     );
 
-    expect(queryByRole("complementary", { name: OUTER })).toBeNull();
+    expect(queryByRole("dialog", { name: OUTER })).toBeNull();
   });
 
   it("ferme sur Échap quand il est seul", async () => {
@@ -122,15 +124,15 @@ describe("CmvPanel", () => {
     );
 
     await user.click(getByRole("button", { name: "Ouvrir le rappel" }));
-    expect(getByRole("complementary", { name: INNER })).toBeTruthy();
+    expect(getByRole("dialog", { name: INNER })).toBeTruthy();
 
     await user.keyboard("{Escape}");
 
     // Le rappel est parti…
-    expect(queryByRole("complementary", { name: INNER })).toBeNull();
+    expect(queryByRole("dialog", { name: INNER })).toBeNull();
     // …et la facture est restée.
     expect(onOuterClose).not.toHaveBeenCalled();
-    expect(getByRole("complementary", { name: OUTER })).toBeTruthy();
+    expect(getByRole("dialog", { name: OUTER })).toBeTruthy();
   });
 
   it("rend Échap au panneau du dessous une fois celui du dessus refermé", async () => {
@@ -167,10 +169,12 @@ describe("CmvPanel", () => {
     const { user, getByRole, queryByRole } = renderWithProviders(<ReRendering />);
 
     await user.click(getByRole("button", { name: "Ouvrir le rappel" }));
-    await user.click(getByRole("button", { name: "Re-rendre" }));
+    // `fireEvent` et non `user.click` : le bouton est derrière le panneau, inerte dans un
+    // navigateur (#931). Seul le re-rendu compte ici ; le focus reste dans le panneau du dessus.
+    fireEvent.click(getByRole("button", { name: "Re-rendre" }));
     await user.keyboard("{Escape}");
 
-    expect(queryByRole("complementary", { name: INNER })).toBeNull();
+    expect(queryByRole("dialog", { name: INNER })).toBeNull();
     expect(onOuterClose).not.toHaveBeenCalled();
   });
 });
@@ -185,7 +189,7 @@ describe("CmvPanel — la largeur réglable (#695)", () => {
     );
 
     expect(queryByRole("separator")).toBeNull();
-    expect(getByRole("complementary", { name: OUTER })).toHaveClass("max-w-xl");
+    expect(getByRole("dialog", { name: OUTER })).toHaveClass("max-w-xl");
   });
 
   it("s'élargit par la poignée de son bord gauche", async () => {
@@ -258,5 +262,301 @@ describe("CmvPanel — la largeur réglable (#695)", () => {
     );
 
     expect(getByText("Contenu").parentElement).not.toHaveClass("p-cmv-xl");
+  });
+});
+
+/**
+ * Un écran derrière, son bouton qui ouvre le panneau, et un panneau à deux champs : ce que la revue
+ * de #929 a joué au clavier — Tab jusqu'à « Dupliquer » dans le bandeau, Entrée (#931).
+ */
+function Screen({ autoFocus = false }: Readonly<{ autoFocus?: boolean }>) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button">Dupliquer</button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Ouvrir
+      </button>
+      <CmvPanel open={open} title={OUTER} onClose={() => setOpen(false)}>
+        {/* biome-ignore lint/a11y/noAutofocus: le cas éprouvé — un champ du panneau qui prend le focus. */}
+        <input aria-label="Premier" autoFocus={autoFocus} />
+        <button type="button">Dernier</button>
+      </CmvPanel>
+    </>
+  );
+}
+
+describe("CmvPanel — modal (#931)", () => {
+  async function openPanel(autoFocus = false) {
+    const view = renderWithProviders(<Screen autoFocus={autoFocus} />);
+    await view.user.click(view.getByRole("button", { name: "Ouvrir" }));
+    return view;
+  }
+
+  it("s'annonce comme une fenêtre modale", async () => {
+    const { getByRole } = await openPanel();
+
+    expect(getByRole("dialog", { name: OUTER })).toHaveAttribute("aria-modal", "true");
+  });
+
+  it("prend le focus à l'ouverture", async () => {
+    const { getByRole } = await openPanel();
+
+    expect(getByRole("dialog", { name: OUTER })).toHaveFocus();
+  });
+
+  it("laisse le focus au champ qui le prend de lui-même", async () => {
+    const { getByRole } = await openPanel(true);
+
+    expect(getByRole("textbox", { name: "Premier" })).toHaveFocus();
+  });
+
+  it("boucle Tab du dernier élément au premier, et Maj+Tab du premier au dernier", async () => {
+    const { user, getByRole } = await openPanel();
+    const first = getByRole("textbox", { name: "Premier" });
+    const last = getByRole("button", { name: "Dernier" });
+
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.tab();
+    expect(last).toHaveFocus();
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+  });
+
+  it("mène Maj+Tab du panneau lui-même au dernier élément", async () => {
+    const { user, getByRole } = await openPanel();
+
+    await user.tab({ shift: true });
+
+    expect(getByRole("button", { name: "Dernier" })).toHaveFocus();
+  });
+
+  it("garde le focus dans un panneau sans rien à atteindre", async () => {
+    const view = renderWithProviders(
+      <CmvPanel open title={OUTER} onClose={() => {}}>
+        <p>Contenu</p>
+      </CmvPanel>,
+    );
+
+    await view.user.tab();
+
+    expect(view.getByRole("dialog", { name: OUTER })).toHaveFocus();
+  });
+
+  /**
+   * jsdom ne connaît pas `inert` : il pose l'attribut sans rien en tirer. Le navigateur, lui, retire
+   * ce qu'il couvre du clavier et des lecteurs d'écran — c'est l'attribut qui s'éprouve ici.
+   */
+  it("rend l'écran derrière inerte, puis le rend à la fermeture", async () => {
+    const { user, getByRole } = await openPanel();
+    const behind = getByRole("button", { name: "Dupliquer" });
+
+    expect(behind.closest("[inert]")).not.toBeNull();
+    expect(getByRole("dialog", { name: OUTER }).closest("[inert]")).toBeNull();
+
+    await user.keyboard("{Escape}");
+
+    expect(behind.closest("[inert]")).toBeNull();
+  });
+
+  it("rend le focus à ce qui l'a ouvert", async () => {
+    const { user, getByRole } = await openPanel();
+    // Le focus parti dans un champ, qui disparaît avec le panneau.
+    await user.tab();
+
+    await user.keyboard("{Escape}");
+
+    expect(getByRole("button", { name: "Ouvrir" })).toHaveFocus();
+  });
+
+  // Les toasts restent lisibles, et se ferment, au-dessus d'un panneau ouvert.
+  it("laisse actifs les toasts", async () => {
+    await openPanel();
+
+    expect(document.querySelector("[aria-live]")?.closest("[inert]")).toBeNull();
+  });
+
+  it("n'éteint, sous deux panneaux, que le reste de celui du dessous", async () => {
+    const { user, getByRole } = renderWithProviders(<NestedPanels onOuterClose={() => {}} />);
+    const opener = getByRole("button", { name: "Ouvrir le rappel" });
+    opener.focus();
+    await user.click(opener);
+
+    expect(opener.closest("[inert]")).not.toBeNull();
+    expect(getByRole("dialog", { name: INNER }).closest("[inert]")).toBeNull();
+
+    await user.keyboard("{Escape}");
+
+    expect(opener.closest("[inert]")).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe("CmvPanel — modal (#931), cas de bord", () => {
+  /**
+   * La séance planifiée monte un panneau « chargement », puis le vrai à l'arrivée des données : le
+   * second s'ouvre le focus sur le premier, qui disparaît.
+   */
+  it("rend le focus à l'opener d'un panneau qu'il a remplacé", async () => {
+    function Swap() {
+      const [step, setStep] = useState<"closed" | "loading" | "loaded">("closed");
+      return (
+        <>
+          <button type="button" onClick={() => setStep("loading")}>
+            Ouvrir
+          </button>
+          {step === "loading" ? (
+            <CmvPanel key="loading" open title={OUTER} onClose={() => setStep("closed")}>
+              <button type="button" onClick={() => setStep("loaded")}>
+                Charger
+              </button>
+            </CmvPanel>
+          ) : null}
+          {step === "loaded" ? (
+            <CmvPanel key="loaded" open title={OUTER} onClose={() => setStep("closed")}>
+              <p>Séance</p>
+            </CmvPanel>
+          ) : null}
+        </>
+      );
+    }
+    const { user, getByRole } = renderWithProviders(<Swap />);
+    await user.click(getByRole("button", { name: "Ouvrir" }));
+    await user.click(getByRole("button", { name: "Charger" }));
+
+    await user.keyboard("{Escape}");
+
+    expect(getByRole("button", { name: "Ouvrir" })).toHaveFocus();
+  });
+
+  /**
+   * « Enregistrer les modifications ? » est un `showModal` porté par le panneau de la séance
+   * planifiée, que son parent DÉMONTE (il est toujours `open`) : React défait alors le panneau
+   * avant ses enfants, et le navigateur refuse le focus hors d'un dialogue encore modal. jsdom ne
+   * le refuse pas : un enfant qui reprend le focus en partant joue ce refus.
+   */
+  it("rend le focus à ce qui l'a ouvert même quand un enfant le retenait à la fermeture", async () => {
+    function Holder() {
+      const held = useRef<HTMLButtonElement>(null);
+      useLayoutEffect(() => () => held.current?.focus(), []);
+      return createPortal(
+        <button ref={held} type="button">
+          Enregistrer
+        </button>,
+        document.body,
+      );
+    }
+    function Guarded() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Ouvrir
+          </button>
+          {open ? (
+            <CmvPanel open title={OUTER} onClose={() => setOpen(false)}>
+              <Holder />
+            </CmvPanel>
+          ) : null}
+        </>
+      );
+    }
+    const { user, getByRole } = renderWithProviders(<Guarded />);
+    await user.click(getByRole("button", { name: "Ouvrir" }));
+
+    await user.keyboard("{Escape}");
+
+    expect(getByRole("button", { name: "Ouvrir" })).toHaveFocus();
+  });
+
+  // « Enregistrer les modifications ? », la reconnexion : Échap posé dans une fenêtre au-dessus est à elle.
+  it("ne se ferme pas sur un Échap venu d'ailleurs", async () => {
+    const onClose = vi.fn();
+    const { user, getByRole } = renderWithProviders(
+      <>
+        <input aria-label="Au-dessus" {...LIVE_LAYER} />
+        <CmvPanel open title={OUTER} onClose={onClose}>
+          <p>Contenu</p>
+        </CmvPanel>
+      </>,
+    );
+    getByRole("textbox", { name: "Au-dessus" }).focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  /**
+   * La reconnexion par-dessus (ou `RoleGate`) éteint l'écran qui porte le panneau, et le focus
+   * retombe sur `body` : Échap est pour la reconnexion, pas pour le panneau caché.
+   */
+  it("ne se ferme pas sur Échap une fois rendu inerte", async () => {
+    const onClose = vi.fn();
+    const { user, getByTestId } = renderWithProviders(
+      <div data-testid="ecran">
+        <CmvPanel open title={OUTER} onClose={onClose}>
+          <p>Contenu</p>
+        </CmvPanel>
+      </div>,
+    );
+    getByTestId("ecran").setAttribute("inert", "");
+    (document.activeElement as HTMLElement).blur();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // Tab ne s'arrête que sur le bouton coché d'un groupe : c'est lui, le dernier élément.
+  it("boucle depuis le bouton coché d'un groupe radio final", async () => {
+    const { user, getByRole } = renderWithProviders(
+      <CmvPanel open title={OUTER} onClose={() => {}}>
+        <input aria-label="Premier" />
+        <input type="radio" name="mode" aria-label="A" defaultChecked />
+        <input type="radio" name="mode" aria-label="B" />
+      </CmvPanel>,
+    );
+    getByRole("radio", { name: "A" }).focus();
+
+    await user.tab();
+
+    expect(getByRole("textbox", { name: "Premier" })).toHaveFocus();
+  });
+
+  /**
+   * Le mode strict défait puis rejoue l'effet d'un panneau monté ouvert — celui de la séance
+   * planifiée : entre les deux, le focus rendu au bouton qui l'a ouvert.
+   */
+  it("laisse le focus au champ qui le prend d'un panneau monté ouvert, en mode strict", async () => {
+    function Mounting() {
+      const [shown, setShown] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setShown(true)}>
+            Ouvrir
+          </button>
+          {shown ? (
+            <CmvPanel open title={OUTER} onClose={() => setShown(false)}>
+              {/* biome-ignore lint/a11y/noAutofocus: le cas éprouvé — un champ du panneau qui prend le focus. */}
+              <input aria-label="Premier" autoFocus />
+            </CmvPanel>
+          ) : null}
+        </>
+      );
+    }
+    const { user, getByRole } = renderWithProviders(
+      <StrictMode>
+        <Mounting />
+      </StrictMode>,
+    );
+
+    await user.click(getByRole("button", { name: "Ouvrir" }));
+
+    expect(getByRole("textbox", { name: "Premier" })).toHaveFocus();
   });
 });

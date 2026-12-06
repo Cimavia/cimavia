@@ -1,8 +1,8 @@
 import type { ScheduledSessionExerciseDto } from "@cmv/shared";
 import { DocumentType, DocumentUsage, RichBlockType } from "@cmv/shared";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { press, pressText, renderRn } from "../../../test/render";
+import { press, pressButton, renderRn } from "../../../test/render";
 
 let reachable: boolean | null = true;
 vi.mock("expo-network", () => ({
@@ -48,11 +48,16 @@ beforeEach(() => {
   openDocument.mockResolvedValue("opened");
 });
 
+/** La pièce jointe s'annonce « lien » : elle ouvre un document hors de l'app. */
+function pressLink(container: HTMLElement, name: string) {
+  press(within(container).getByRole("link", { name }));
+}
+
 describe("ExerciseExtras — pièces jointes", () => {
   it("ouvre la pièce jointe avec le cycle et l'état du réseau", async () => {
     const { container } = renderExtras();
 
-    pressText(container, "progression.pdf");
+    pressLink(container, "progression.pdf");
 
     await waitFor(() => expect(openDocument).toHaveBeenCalledTimes(1));
     expect(openDocument).toHaveBeenCalledWith(
@@ -67,7 +72,7 @@ describe("ExerciseExtras — pièces jointes", () => {
   it("re-signe le document tapé dans la séance affichée", async () => {
     const { container, queryClient } = renderExtras();
 
-    pressText(container, "progression.pdf");
+    pressLink(container, "progression.pdf");
 
     await waitFor(() => expect(openDocument).toHaveBeenCalledTimes(1));
     const freshUrl = openDocument.mock.calls[0]?.[3] as () => Promise<string | null>;
@@ -78,7 +83,7 @@ describe("ExerciseExtras — pièces jointes", () => {
   it("ne dit rien quand la pièce jointe s'ouvre", async () => {
     const { container } = renderExtras();
 
-    pressText(container, "progression.pdf");
+    pressLink(container, "progression.pdf");
 
     await waitFor(() => expect(openDocument).toHaveBeenCalled());
     expect(screen.queryByText("plan.session.documentOffline")).toBeNull();
@@ -94,7 +99,7 @@ describe("ExerciseExtras — pièces jointes", () => {
     openDocument.mockResolvedValue("offline");
     const { container } = renderExtras();
 
-    pressText(container, "progression.pdf");
+    pressLink(container, "progression.pdf");
 
     expect(await screen.findByText("plan.session.documentOffline")).toBeTruthy();
   });
@@ -103,7 +108,7 @@ describe("ExerciseExtras — pièces jointes", () => {
     openDocument.mockResolvedValue("failed");
     const { container } = renderExtras();
 
-    pressText(container, "progression.pdf");
+    pressLink(container, "progression.pdf");
 
     expect(await screen.findByText("plan.session.documentUnavailable")).toBeTruthy();
     expect(screen.queryByText("plan.session.documentOffline")).toBeNull();
@@ -117,11 +122,11 @@ describe("ExerciseExtras — pièces jointes", () => {
     openDocument.mockResolvedValue("offline");
     const { container } = renderExtras();
 
-    pressText(container, "progression.pdf");
+    pressLink(container, "progression.pdf");
     expect(await screen.findByText("plan.session.documentOffline")).toBeTruthy();
 
     openDocument.mockResolvedValue("opened");
-    pressText(container, "progression.pdf");
+    pressLink(container, "progression.pdf");
 
     await waitFor(() => expect(screen.queryByText("plan.session.documentOffline")).toBeNull());
   });
@@ -129,7 +134,7 @@ describe("ExerciseExtras — pièces jointes", () => {
   it("nomme un lien sans nom de fichier", () => {
     renderExtras({ documents: [{ ...ATTACHMENT, type: DocumentType.LINK, fileName: null }] });
 
-    expect(screen.getByText("plan.session.link")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "plan.session.link" })).toBeTruthy();
   });
 });
 
@@ -148,13 +153,18 @@ describe("ExerciseExtras — la consigne", () => {
   /** Repliée par défaut : l'athlète au mur veut d'abord son dosage. */
   it("replie la consigne, puis la déplie et la replie au tap", () => {
     renderExtras({ instructions: instructions as never });
+    const expanded = () => screen.getByRole("button").getAttribute("aria-expanded");
     expect(screen.queryByText("Pieds à plat.")).toBeNull();
+    expect(expanded()).toBe("false");
 
-    press(screen.getByText("plan.session.showInstructions"));
+    pressButton(document.body, "plan.session.showInstructions");
     expect(screen.getByText("Pieds à plat.")).toBeTruthy();
+    // TalkBack annonce la consigne dépliée (#896).
+    expect(expanded()).toBe("true");
 
-    press(screen.getByText("plan.session.hideInstructions"));
+    pressButton(document.body, "plan.session.hideInstructions");
     expect(screen.queryByText("Pieds à plat.")).toBeNull();
+    expect(expanded()).toBe("false");
   });
 
   /**
@@ -168,12 +178,12 @@ describe("ExerciseExtras — la consigne", () => {
     });
     expect(localDocumentUri).not.toHaveBeenCalled();
 
-    press(screen.getByText("plan.session.showInstructions"));
+    pressButton(document.body, "plan.session.showInstructions");
     const readsAtOpening = localDocumentUri.mock.calls.length;
     expect(readsAtOpening).toBeGreaterThan(0);
 
-    press(screen.getByText("plan.session.hideInstructions"));
-    press(screen.getByText("plan.session.showInstructions"));
+    pressButton(document.body, "plan.session.hideInstructions");
+    pressButton(document.body, "plan.session.showInstructions");
     expect(localDocumentUri.mock.calls.length).toBeGreaterThan(readsAtOpening);
   });
 
@@ -195,7 +205,7 @@ describe("ExerciseExtras — la consigne", () => {
       documents: [image],
     });
 
-    press(screen.getByText("plan.session.showInstructions"));
+    pressButton(document.body, "plan.session.showInstructions");
 
     expect(container.querySelector("img")?.getAttribute("src")).toBe(
       "https://storage.test/prise.png",

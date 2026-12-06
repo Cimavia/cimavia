@@ -47,6 +47,7 @@ export function InvoiceHistoryList({ invoices, onOpenInvoice }: Readonly<Invoice
         <Pressable
           key={invoice.id}
           onPress={() => onOpenInvoice(invoice.id)}
+          accessibilityRole="button"
           className="gap-1 border-cmv-border border-b px-4 py-3"
         >
           <View className="flex-row items-center gap-2">
@@ -85,7 +86,12 @@ export function InvoiceHistoryList({ invoices, onOpenInvoice }: Readonly<Invoice
               <Pressable
                 key={number}
                 onPress={() => setPage(number)}
-                accessibilityState={{ selected: number === shown.page }}
+                // `aria-selected`, et non `accessibilityState`, pour que la page affichée
+                // s'éprouve en test (dette Q-6). Le natif en fait l'état `selected` du bouton, que
+                // TalkBack et VoiceOver annoncent ; le web ne l'accepterait pas sur un bouton, mais
+                // ce rendu-là n'est que celui du harnais.
+                accessibilityRole="button"
+                aria-selected={number === shown.page}
                 className={`min-w-9 items-center rounded-md border px-2 py-1 ${
                   number === shown.page
                     ? "border-cmv-border-hi bg-cmv-surface-hi"

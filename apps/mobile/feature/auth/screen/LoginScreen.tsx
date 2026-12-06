@@ -94,12 +94,12 @@ export function LoginScreen() {
         onPress={onSubmit}
         disabled={submitting}
       />
-      <Pressable onPress={() => router.push("/forgot-password")}>
+      <Pressable onPress={() => router.push("/forgot-password")} accessibilityRole="link">
         <CmvText className="text-cmv-text-mid">{t("auth.login.forgot")}</CmvText>
       </Pressable>
       <View className="flex-row gap-1">
         <CmvText className="text-cmv-text-mid">{t("auth.login.noAccount")}</CmvText>
-        <Pressable onPress={() => router.push("/register")}>
+        <Pressable onPress={() => router.push("/register")} accessibilityRole="link">
           <CmvText className="text-cmv-accent-on">{t("auth.login.toRegister")}</CmvText>
         </Pressable>
       </View>

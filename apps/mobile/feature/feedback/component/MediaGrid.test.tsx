@@ -95,13 +95,19 @@ describe("MediaGrid", () => {
     expect(freshUrl).toHaveBeenCalledWith(id);
   });
 
-  it("retire la note vocale désignée", () => {
-    const { getAllByText, onRemove } = renderGrid(ALL);
+  // Deux vignettes d'abord (photo, vidéo), puis la ligne de la note : chacune a son « retirer ».
+  it.each([
+    ["la photo", 0, "m-photo"],
+    ["la vidéo", 1, "m-video"],
+    ["la note vocale", 2, "m-audio"],
+  ])("retire %s désignée", (_, index, id) => {
+    const { getAllByRole, onRemove } = renderGrid(ALL);
 
-    // Deux vignettes d'abord, puis la ligne de la note : son « retirer » est le dernier.
-    press(getAllByText("feedback.media.remove").at(-1) as HTMLElement);
+    const removes = getAllByRole("button", { name: "feedback.media.remove" });
+    expect(removes).toHaveLength(3);
+    press(removes[index] as HTMLElement);
 
-    expect(onRemove).toHaveBeenCalledExactlyOnceWith("m-audio");
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(id);
   });
 
   it("enchaîne les notes vocales dans l'ordre du débrief, photo et vidéo sautées (#529)", () => {

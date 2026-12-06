@@ -126,16 +126,21 @@ describe("SessionsScreen", () => {
     expect(mount([]).getByText("plan.sessions.empty")).toBeTruthy();
   });
 
-  it("ouvre sur les séances à venir, et bascule sur les passées", async () => {
-    const { getByText, queryByText } = mount([BLOC]);
+  it("ouvre sur les séances à venir, et bascule sur les passées", () => {
+    const { getByText, getByRole, queryByText } = mount([BLOC]);
+    const selected = (tab: string) =>
+      getByRole("tab", { name: `plan.sessions.${tab}` }).getAttribute("aria-selected");
 
     expect(getByText("Force max")).toBeTruthy();
     expect(queryByText("Mobilité")).toBeNull();
+    expect([selected("upcoming"), selected("past")]).toEqual(["true", "false"]);
 
-    await press(getByText("plan.sessions.past"));
+    press(getByRole("tab", { name: "plan.sessions.past" }));
 
     expect(getByText("Mobilité")).toBeTruthy();
     expect(queryByText("Force max")).toBeNull();
+    // TalkBack annonce l'onglet ouvert, et lui seul (#896).
+    expect([selected("upcoming"), selected("past")]).toEqual(["false", "true"]);
   });
 
   // Le cœur de #172 : la liste agrège les cycles, elle n'en lit plus un seul.
@@ -154,18 +159,19 @@ describe("SessionsScreen", () => {
       session("ss_avant", "Il y a trois jours", shift(-3)),
       session("ss_hier", "Hier", shift(-1)),
     ]);
-    const { getByText, container } = mount([passe]);
+    const { getByRole, container } = mount([passe]);
 
-    press(getByText("plan.sessions.past"));
+    press(getByRole("tab", { name: "plan.sessions.past" }));
 
     const text = container.textContent ?? "";
     expect(text.indexOf("Hier")).toBeLessThan(text.indexOf("Il y a trois jours"));
   });
 
   it("ouvre le détail de la séance tapée", () => {
-    const { getByText } = mount([BLOC]);
+    const { getByRole } = mount([BLOC]);
 
-    press(getByText("Force max"));
+    // La carte se nomme de tout ce qu'elle porte : la regex n'en exige que le titre.
+    press(getByRole("button", { name: /Force max/ }));
 
     expect(router.push).toHaveBeenCalledWith("/session/ss_demain");
   });

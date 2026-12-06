@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionGuardContext } from "@/shared/hook/useSessionGuard";
 import { resetAccountData } from "@/shared/lib/account-reset";
 import { authClient } from "@/shared/lib/auth";
-import { press, pressButton, renderRn } from "@/test/render";
+import { pressButton, renderRn } from "@/test/render";
 import { ReauthOverlay } from "./ReauthOverlay";
 
 vi.mock("@/shared/lib/account-reset", () => ({ resetAccountData: vi.fn(async () => undefined) }));
@@ -114,7 +114,7 @@ describe("ReauthOverlay", () => {
     vi.mocked(resetAccountData).mockRejectedValueOnce(new Error("disque"));
     setup();
 
-    press(screen.getByText("auth.reauth.switchAccount"));
+    pressButton(document.body, "auth.reauth.switchAccount");
 
     await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
     expect(router.replace).toHaveBeenCalledExactlyOnceWith("/login");
@@ -133,7 +133,7 @@ describe("ReauthOverlay", () => {
     });
     setup();
 
-    press(screen.getByText("auth.reauth.switchAccount"));
+    pressButton(document.body, "auth.reauth.switchAccount");
 
     await waitFor(() => expect(steps).toEqual(["purge", "login", "oubli"]));
     expect(signIn).not.toHaveBeenCalled();
@@ -150,10 +150,10 @@ describe("ReauthOverlay", () => {
     );
     const { container } = setup();
 
-    press(screen.getByText("auth.reauth.switchAccount"));
+    pressButton(document.body, "auth.reauth.switchAccount");
     await waitFor(() => expect(resetAccountData).toHaveBeenCalledTimes(1));
     submit(container);
-    press(screen.getByText("auth.reauth.switchAccount"));
+    pressButton(document.body, "auth.reauth.switchAccount");
 
     expect(signIn).not.toHaveBeenCalled();
     expect(resetAccountData).toHaveBeenCalledTimes(1);

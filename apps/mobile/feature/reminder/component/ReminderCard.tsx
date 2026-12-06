@@ -74,6 +74,7 @@ export function ReminderCard({
             <Pressable
               onPress={onMarkDone}
               disabled={busy}
+              accessibilityRole="button"
               className="rounded-lg border border-cmv-success-line bg-cmv-success-soft px-3 py-2"
             >
               <CmvText className="text-cmv-success-on text-sm">{t("reminder.markDone")}</CmvText>
@@ -81,7 +82,12 @@ export function ReminderCard({
 
             <SnoozeReminderButton reminderId={reminder.id} />
 
-            <Pressable onPress={onDismiss} disabled={busy} className="px-2 py-2">
+            <Pressable
+              onPress={onDismiss}
+              disabled={busy}
+              accessibilityRole="button"
+              className="px-2 py-2"
+            >
               <CmvText className="text-cmv-text-lo text-sm">{t("reminder.dismiss")}</CmvText>
             </Pressable>
           </>
@@ -90,6 +96,7 @@ export function ReminderCard({
           <Pressable
             onPress={onReopen}
             disabled={busy}
+            accessibilityRole="button"
             className="rounded-lg border border-cmv-border px-3 py-2"
           >
             <CmvText className="text-cmv-text-mid text-sm">{t("reminder.reopen")}</CmvText>
@@ -134,7 +141,8 @@ function ReminderTarget({ reminder }: Readonly<{ reminder: ReminderDto }>) {
   }
 
   return (
-    <Pressable onPress={() => openAsCoach("/invoices")}>
+    // Un lien, comme la puce « À propos de… » d'un message : il mène à un autre écran.
+    <Pressable onPress={() => openAsCoach("/invoices")} accessibilityRole="link">
       <CmvText className="text-cmv-accent-on text-xs">{line}</CmvText>
     </Pressable>
   );

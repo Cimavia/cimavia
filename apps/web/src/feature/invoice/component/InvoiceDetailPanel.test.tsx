@@ -58,18 +58,18 @@ function setup(invoice: InvoiceDto | null, canManage = true) {
 describe("InvoiceDetailPanel", () => {
   it("ne rend rien sans facture ouverte", () => {
     const { queryByRole } = setup(null);
-    expect(queryByRole("complementary")).toBeNull();
+    expect(queryByRole("dialog")).toBeNull();
   });
 
   it("titre le panneau de l'athlète et de la période, côté coach", () => {
     const { getByRole } = setup(OVERDUE);
-    expect(getByRole("complementary", { name: "Léa Bonnet · août 2026" })).toBeTruthy();
+    expect(getByRole("dialog", { name: "Léa Bonnet · août 2026" })).toBeTruthy();
   });
 
   it("titre le panneau du COACH côté athlète, qui n'a pas à lire son propre nom", () => {
     const { getByRole } = setup(OVERDUE, false);
     // `invoice.byCoach` interpole le nom du coach ; en cimode la clé est rendue telle quelle.
-    expect(getByRole("complementary", { name: "invoice.byCoach · août 2026" })).toBeTruthy();
+    expect(getByRole("dialog", { name: "invoice.byCoach · août 2026" })).toBeTruthy();
   });
 
   it("montre l'échéance, le cycle et la note", () => {

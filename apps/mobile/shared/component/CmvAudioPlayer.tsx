@@ -1,5 +1,4 @@
 import { formatMmSs, type VoiceNoteCue } from "@cmv/shared";
-import { cmvColors } from "@cmv/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import { type AudioPlayer, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +8,7 @@ import { reportPlaybackError } from "@/shared/lib/playback-report";
 import { voiceNoteFocus } from "@/shared/lib/voice-note-focus";
 import { CmvSeekBar } from "./CmvSeekBar";
 import { CmvText } from "./CmvText";
+import { MEDIA_TONE, type MediaTone } from "./media-tone";
 
 type CmvAudioPlayerProps = {
   // URL GET signée (bucket privé) : la lecture streame depuis le storage, jamais un fichier public.
@@ -26,6 +26,8 @@ type CmvAudioPlayerProps = {
    * seul : rien ne le lance, et sa fin ne lance rien.
    */
   cue?: VoiceNoteCue | undefined;
+  /** Le fond sous le lecteur (#949) : une carte, ou l'aplat d'une bulle à soi. */
+  tone?: MediaTone | undefined;
 };
 
 // Là où la lecture en était quand elle a cassé, et si elle jouait : ce qu'on lui rend.
@@ -71,6 +73,7 @@ type CmvAudioPlayerViewProps = {
   onToggle: () => void;
   onScrub: (time: number | null) => void;
   onSeek: (time: number) => void;
+  tone: MediaTone;
 };
 
 function CmvAudioPlayerView({
@@ -83,8 +86,10 @@ function CmvAudioPlayerView({
   onToggle,
   onScrub,
   onSeek,
+  tone,
 }: Readonly<CmvAudioPlayerViewProps>) {
   const { t } = useTranslation();
+  const colors = MEDIA_TONE[tone];
 
   return (
     <View className="gap-1">
@@ -95,7 +100,7 @@ function CmvAudioPlayerView({
           accessibilityRole="button"
           accessibilityLabel={t(playing ? "media.audio.pause" : "media.audio.play")}
         >
-          <Ionicons name={playing ? "pause" : "play"} size={22} color={cmvColors.text.hi} />
+          <Ionicons name={playing ? "pause" : "play"} size={22} color={colors.icon} />
         </Pressable>
         <CmvSeekBar
           position={position}
@@ -112,13 +117,14 @@ function CmvAudioPlayerView({
           }
           onScrub={onScrub}
           onSeek={onSeek}
+          tone={tone}
         />
-        <CmvText className="text-cmv-text-hi text-xs">
+        <CmvText className={`${colors.text} text-xs`}>
           {counterText(playing || started, position, total)}
         </CmvText>
       </View>
       {unavailable ? (
-        <CmvText className="text-cmv-error-on text-xs">{t("media.audio.unavailable")}</CmvText>
+        <CmvText className={`${colors.error} text-xs`}>{t("media.audio.unavailable")}</CmvText>
       ) : null}
     </View>
   );
@@ -137,7 +143,7 @@ function CmvAudioPlayerView({
  * d'où elle jouera.
  */
 export function CmvAudioPlayer(props: Readonly<CmvAudioPlayerProps>) {
-  const { durationSeconds, cue } = props;
+  const { durationSeconds, cue, tone = "card" } = props;
   // `null` : au repos, sans lecteur. Un objet : le corps vivant est monté, avec ce qu'il doit faire.
   const [engagement, setEngagement] = useState<{ entry: Entry } | null>(null);
   // Là où la note est restée, ou où on l'a posée : c'est d'où elle repart.
@@ -163,6 +169,7 @@ export function CmvAudioPlayer(props: Readonly<CmvAudioPlayerProps>) {
 
   return (
     <CmvAudioPlayerView
+      tone={tone}
       playing={false}
       position={scrub ?? rest}
       total={durationSeconds}
@@ -200,6 +207,7 @@ function CmvAudioPlayerLive({
   durationSeconds,
   resolveUrl,
   cue,
+  tone = "card",
   entry,
   onRelease,
 }: Readonly<LiveProps>) {
@@ -456,6 +464,7 @@ function CmvAudioPlayerLive({
 
   return (
     <CmvAudioPlayerView
+      tone={tone}
       playing={status.playing}
       position={current}
       total={total}

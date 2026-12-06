@@ -252,6 +252,7 @@ function ConversationRow({
   return (
     <Pressable
       onPress={() => router.push(`/messages/${conversation.id}`)}
+      accessibilityRole="button"
       className="flex-row items-center gap-3 rounded-lg border border-cmv-border bg-cmv-surface p-3"
     >
       <ParticipantAvatars participants={conversation.participants} max={2} />

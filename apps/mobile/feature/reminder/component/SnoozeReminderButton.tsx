@@ -32,6 +32,7 @@ export function SnoozeReminderButton({ reminderId }: Readonly<{ reminderId: stri
       <Pressable
         onPress={() => setOpen(true)}
         disabled={busy}
+        accessibilityRole="button"
         className="rounded-lg border border-cmv-border px-3 py-2"
       >
         <CmvText className="text-cmv-text-mid text-sm">{t("reminder.snooze.label")}</CmvText>
@@ -45,6 +46,7 @@ export function SnoozeReminderButton({ reminderId }: Readonly<{ reminderId: stri
         <Pressable
           key={option}
           disabled={busy}
+          accessibilityRole="button"
           onPress={() => {
             update.mutate({ id: reminderId, input: { dueAt: snoozedDueAt(option, new Date()) } });
             setOpen(false);
@@ -55,7 +57,7 @@ export function SnoozeReminderButton({ reminderId }: Readonly<{ reminderId: stri
         </Pressable>
       ))}
       {/* Se raviser doit rester possible : déplier n'est pas s'engager. */}
-      <Pressable onPress={() => setOpen(false)} className="px-2 py-2">
+      <Pressable onPress={() => setOpen(false)} accessibilityRole="button" className="px-2 py-2">
         <CmvText className="text-cmv-text-lo text-sm">{t("common.cancel")}</CmvText>
       </Pressable>
     </View>

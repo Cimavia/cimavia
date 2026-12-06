@@ -80,9 +80,9 @@ describe("ForgotPasswordScreen (mobile)", () => {
   });
 
   it("ramène à la connexion", () => {
-    const { getByText } = renderRn(<ForgotPasswordScreen />);
+    const { getByRole } = renderRn(<ForgotPasswordScreen />);
 
-    press(getByText("auth.forgot.back"));
+    press(getByRole("link", { name: "auth.forgot.back" }));
 
     expect(router.push).toHaveBeenCalledWith("/login");
   });

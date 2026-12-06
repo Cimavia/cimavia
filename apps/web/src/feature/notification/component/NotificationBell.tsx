@@ -1,6 +1,6 @@
 import type { NotificationCategoryType } from "@cmv/shared";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { IoContractOutline, IoExpandOutline, IoNotificationsOutline } from "react-icons/io5";
 import { NotificationCenter } from "@/feature/notification/component/NotificationCenter";
@@ -65,9 +65,13 @@ export function NotificationBell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, side]);
 
-  // Le focus revient à la cloche : le panneau, sorti par un portail, l'emporterait sinon avec lui.
+  /**
+   * Le focus revient à la cloche : le panneau, sorti par un portail, l'emporterait sinon avec lui.
+   * La fermeture est rendue AVANT : le panneau latéral rend l'écran inerte (#931), cloche comprise,
+   * et ne le libère qu'au commit qui le ferme.
+   */
   const close = () => {
-    setOpen(false);
+    flushSync(() => setOpen(false));
     bellRef.current?.focus();
   };
   const hasUnread = unreadCount != null && unreadCount > 0;

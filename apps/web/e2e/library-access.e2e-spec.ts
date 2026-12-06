@@ -71,8 +71,7 @@ async function pageOf(seed: Seed, browser: Browser, account: Account): Promise<P
 type Choice = "NONE" | "READ" | "WRITE" | "INHERITED";
 
 /** Le panneau des accès ouvert. */
-const accessPanel = (page: Page) =>
-  page.getByRole("complementary", { name: t("library.access.title") });
+const accessPanel = (page: Page) => page.getByRole("dialog", { name: t("library.access.title") });
 
 /**
  * La ligne d'un bénéficiaire — entreprise ou Coach — dans le panneau ouvert, par son nom EXACT :
@@ -125,7 +124,7 @@ test.describe("Bibliothèque partagée (#606)", () => {
     await c
       .getByRole("button", { name: t("library.access.exercise.applyTo", { count: 2 }) })
       .click();
-    await expect(c.getByRole("complementary", { name: t("library.access.title") })).toBeHidden();
+    await expect(c.getByRole("dialog", { name: t("library.access.title") })).toBeHidden();
 
     // Dalle seule passe en Écriture ; la séance Grimpe s'ouvre en Lecture.
     await openAccessOf(c, "Dalle");

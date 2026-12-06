@@ -14,7 +14,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { FileMessage } from "@/feature/message/component/FileMessage";
 import { ImageMessage } from "@/feature/message/component/ImageMessage";
-import { CmvMediaPlayer } from "@/shared/component";
+import { CmvMediaPlayer, MEDIA_TONE, type MediaTone } from "@/shared/component";
 import { useActingCapability } from "@/shared/hook/useCapabilities";
 import { cn } from "@/shared/util/cn.util";
 import { formatDate } from "@/shared/util/date.util";
@@ -59,10 +59,12 @@ function MediaContent({
   message,
   resolveMediaUrl,
   voiceNoteCue,
+  tone,
 }: Readonly<{
   message: MessageDto;
   resolveMediaUrl: ResolveMediaUrl;
   voiceNoteCue: VoiceNoteCue | undefined;
+  tone: MediaTone;
 }>) {
   const { t } = useTranslation();
   const media = message.media;
@@ -80,6 +82,7 @@ function MediaContent({
           resolveUrl={resolveUrl}
           className="max-w-full"
           cue={voiceNoteCue}
+          tone={tone}
         />
       );
     case MessageType.VIDEO:
@@ -89,12 +92,17 @@ function MediaContent({
           url={media.url}
           resolveUrl={resolveUrl}
           className="max-h-80 rounded-cmv-md"
+          tone={tone}
         />
       );
     case MessageType.FILE:
-      return <FileMessage media={media} resolveUrl={resolveUrl} />;
+      return <FileMessage media={media} resolveUrl={resolveUrl} tone={tone} />;
     default:
-      return <p className="text-cmv-caption text-cmv-text-mid">{t("messages.unsupported")}</p>;
+      return (
+        <p className={cn("text-cmv-caption", MEDIA_TONE[tone].muted)}>
+          {t("messages.unsupported")}
+        </p>
+      );
   }
 }
 
@@ -233,6 +241,8 @@ export function MessageBubble({
           message={message}
           resolveMediaUrl={resolveMediaUrl}
           voiceNoteCue={voiceNoteCue}
+          // Sur l'aplat d'une bulle à soi, le média passe au blanc comme le texte (#949).
+          tone={mine ? "fill" : "card"}
         />
       )}
     </div>

@@ -108,6 +108,12 @@ l'[index](../dette-technique.md).
 | ~~M-5~~ | ~~**Pas de presse-papier sur mobile**~~ : l'invitation se transmettait par `Share` (SMS, WhatsApp) et non par « Copier le code » comme la maquette. | ✅ | caduque en [#390](https://github.com/Cimavia/cimavia/issues/390) — il n'y a plus de code à transmettre, ni à copier ni à partager |
 | ~~M-6~~ | ~~**Le `buster` du cache persisté se bump à la main**~~ (`CACHE_SCHEMA_VERSION`, `shared/lib/query.tsx`) : rien ne forçait à y penser, et la panne ne se voit pas chez celui qui développe — son cache est toujours neuf. | ✅ | résolue en **#187** — le buster est la version du produit, lue par `currentAppVersion()` |
 
+### Post-MVP — Couleurs d'état (#37)
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~CE-1~~ | ~~**Le texte d'un média dans une bulle à soi garde ses couleurs de carte sur l'aplat `accent-fill`**~~ : `text-hi` à 3.85:1, `text-mid` à 2.22, `error-on` à 1.91 — compteur du lecteur audio, taille d'un fichier, pastille vidéo sans vignette, « format non pris en charge », erreurs de lecture. | ✅ | résolue en [#949](https://github.com/Cimavia/cimavia/issues/949) — un ton `fill` sur les médias, tout en blanc ; rail de lecture et icône de fichier compris |
+
 ## Livraison et déploiement
 
 ### P7 — Déploiement FR
@@ -225,6 +231,12 @@ l'[index](../dette-technique.md).
 | ~~Q-3~~ | ~~**Les e2e ne sont pas typecheckés**~~ : `apps/api/test/` était hors de l'`include` du tsconfig, donc le seul filet de la couche API (cf. Q-1) tournait sans vérification de types — 16 erreurs y dormaient. | ✅ | résolu en **#130** ([#126](https://github.com/Cimavia/cimavia/issues/126)), complété en **#57** — `tsconfig.test.json` couvre `test/` **et** les deux configs Vitest, branché sur le `typecheck` de l'API |
 | ~~Q-4~~ | ~~**Les composants et écrans web n'ont pas de filet** : la couverture est mesurée depuis #56, elle affiche ce qu'elle mesure. 169 fichiers `component/` + `screen/` (105 web, 64 mobile), dont **89** portent de la logique — état dérivé, filtres, tris, `switch` ; les 80 autres n'ont rien à affirmer.~~ Le harnais de rendu web et les **8 plus chargés** sont livrés en **#188** ; celui du mobile en **#156**. Le reste est faisable au coup par coup, le jour où on y touche. La bibliothèque (`feature/library`) est couverte en **#507**, le reste du web en **#508** : 99,9 % des lignes, 97,9 % des conditions, hors gardes mortes, supprimées en #512. Le mobile l'est en **#509** : 99,0 % des lignes, 97,2 % des conditions, hors gardes mortes (#512) et hors [#519](https://github.com/Cimavia/cimavia/issues/519), dont le code a été supprimé depuis en #723. | ✅ | résolue en [#507](https://github.com/Cimavia/cimavia/issues/507), [#508](https://github.com/Cimavia/cimavia/issues/508) et [#509](https://github.com/Cimavia/cimavia/issues/509) — [#188](https://github.com/Cimavia/cimavia/issues/188) · volet mobile : **#156** (et non #137, qui ne traite que des adaptateurs de formatage — pointeur corrigé en #156) |
 | ~~Q-5~~ | ~~**La Quality Gate bloque la CI alors que `main` est rouge**~~ : la période de code neuf était `days: 30`, héritée de l'instance et jamais choisie ; tout ce qui avait moins d'un mois pesait dans `new_coverage`, et le job sur `push: main` échouait à chaque merge. Le mode « previous version » n'était pas disponible tant qu'aucune version n'était envoyée au scan. | ✅ | [#186](https://github.com/Cimavia/cimavia/issues/186) pose `sonar.projectVersion` ; période passée en `previous_version` dans SonarCloud (constaté par l'API le 2026-09-25) ; [#318](https://github.com/Cimavia/cimavia/issues/318) rend sa référence juste — voir « Tranché en #318 » |
+
+### Post-MVP — Rôle des cibles de feature du mobile ([#896](https://github.com/Cimavia/cimavia/issues/896))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~Q-8~~ | ~~**35 `Pressable` de feature, dans 22 fichiers, n'annoncent pas « bouton »**~~ (#199) : rappels, notifications, factures, mais aussi les liens de l'auth, « Retirer » d'un média, les cartes de séance, de conversation et d'athlète. Ceux qui avaient un test étaient pressés par `pressText()`, l'ancien geste par le texte. Chaque cible porte désormais son rôle (`button`, `link`, `tab`, `radio`) et son état ; `pressText()` a disparu, et la règle Biome `usePressableRole` refuse un `Pressable` sans rôle. | ✅ | ~~[#896](https://github.com/Cimavia/cimavia/issues/896)~~ — voir « Tranché en #896 » |
 
 ### v1.0 — Garde-fous du dépôt ([#621](https://github.com/Cimavia/cimavia/issues/621))
 

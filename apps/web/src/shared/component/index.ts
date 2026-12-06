@@ -43,4 +43,5 @@ export { ToastProvider, useToast } from "./CmvToast";
 export { CmvToggleChip } from "./CmvToggleChip";
 export { CmvWarningNotice } from "./CmvWarningNotice";
 export { CMV_EDIT } from "./edit-group.style";
+export { MEDIA_TONE, type MediaTone } from "./media-tone";
 export { CMV_TABLE } from "./table.style";

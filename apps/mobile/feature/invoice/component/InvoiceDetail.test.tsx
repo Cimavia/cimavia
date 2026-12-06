@@ -4,7 +4,7 @@ import { Linking } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoiceDetail } from "@/feature/invoice/component/InvoiceDetail";
 import { useCancelInvoice, useUpdateInvoiceStatus } from "@/feature/invoice/hook/useInvoices";
-import { pressButton, pressText, renderRn } from "@/test/render";
+import { pressButton, renderRn } from "@/test/render";
 
 // Les mutations ont leurs propres tests : ce qui s'éprouve ici est CE QUI les déclenche.
 vi.mock("@/feature/invoice/hook/useInvoices", () => ({
@@ -66,13 +66,23 @@ function invoice(overrides: Partial<InvoiceDto> = {}): InvoiceDto {
  * vide — et le test passerait à côté de tout ce qu'il croit presser.
  */
 function setup(dto: InvoiceDto, canManage = true) {
+  const onClose = vi.fn();
   const { baseElement } = renderRn(
-    <InvoiceDetail invoice={dto} canManage={canManage} onClose={vi.fn()} />,
+    <InvoiceDetail invoice={dto} canManage={canManage} onClose={onClose} />,
   );
-  return { baseElement };
+  return { baseElement, onClose };
 }
 
 describe("InvoiceDetail", () => {
+  // Une icône seule : son nom vient de son libellé, son rôle dit qu'on peut la toucher (#896).
+  it("se referme par le bouton de retour", () => {
+    const { baseElement, onClose } = setup(invoice());
+
+    pressButton(baseElement, "common.close");
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   /**
    * `paidAt` est null tant qu'impayée : la ligne doit DISPARAÎTRE. Un « — » à sa place annoncerait
    * un règlement introuvable, ce qui est pire que de ne rien dire.
@@ -112,7 +122,7 @@ describe("InvoiceDetail", () => {
       invoice({ documentUrl: "https://s3/x.pdf", documentFileName: null }),
     );
 
-    pressText(baseElement, "invoice.viewDocument");
+    pressButton(baseElement, "invoice.viewDocument");
 
     expect(open).toHaveBeenCalledWith("https://s3/x.pdf");
   });

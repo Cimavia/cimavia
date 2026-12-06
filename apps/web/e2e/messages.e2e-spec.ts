@@ -39,7 +39,7 @@ function candidate(page: Page, name: string, caption: string) {
 
 /** Le panneau « Nouvelle conversation », distinct de la liste qu'il recouvre. */
 function newConversationPanel(page: Page) {
-  return page.getByRole("complementary", { name: t("messages.new.title") });
+  return page.getByRole("dialog", { name: t("messages.new.title") });
 }
 
 async function userIdOf(account: Account): Promise<string> {

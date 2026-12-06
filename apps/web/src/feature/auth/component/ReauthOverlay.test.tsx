@@ -1,7 +1,8 @@
 import { waitFor } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearPlanClipboard, usePlanClipboard } from "@/feature/plan/hook/usePlanClipboard";
-import { CmvLeaveDialog } from "@/shared/component";
+import { CmvLeaveDialog, CmvPanel } from "@/shared/component";
 import { useLeaveGuard } from "@/shared/hook/useLeaveGuard";
 import { renderInRoute } from "../../../../test/render";
 import { ReauthOverlay } from "./ReauthOverlay";
@@ -180,6 +181,35 @@ describe("ReauthOverlay — saisie non enregistrée (#327)", () => {
     await view.user.click(view.getByRole("button", { name: SWITCH }));
 
     expect((await view.findByRole("dialog", LEAVE_DIALOG)).closest("[inert]")).toBeNull();
+  });
+
+  /**
+   * Le panneau latéral de la cloche, sorti par un portail, rend inerte toute l'application autour
+   * de lui (#931). La fenêtre, rendue dans `body` en calque vivant, doit y échapper.
+   */
+  it("reste atteignable sous un panneau sorti par un portail", async () => {
+    function Screen() {
+      return (
+        <>
+          {createPortal(
+            <CmvPanel open title="notification.title" onClose={() => {}}>
+              <p>notification.empty</p>
+            </CmvPanel>,
+            document.body,
+          )}
+          <ReauthOverlay owner={OWNER} />
+        </>
+      );
+    }
+    const view = await renderInRoute(<Screen />, {
+      path: "/library/exercises/new",
+      links: ["/login", "/"],
+    });
+
+    expect(view.getByLabelText(PASSWORD).closest("[inert]")).toBeNull();
+    expect(view.getByRole("button", { name: SUBMIT }).closest("[inert]")).toBeNull();
+    // Le panneau, caché sous le voile, ne retient plus Tab : il est inerte à son tour.
+    expect(view.getByText("notification.empty").closest("[inert]")).not.toBeNull();
   });
 
   // Un autre compte a pris la session : garder l'écran montrerait le travail du premier au second.

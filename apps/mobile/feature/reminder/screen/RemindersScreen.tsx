@@ -77,11 +77,13 @@ export function RemindersScreen() {
           {t("reminder.title")}
         </CmvText>
 
-        <View className="flex-row gap-2">
+        <View className="flex-row gap-2" accessibilityRole="tablist">
           {SEGMENTS.map((value) => (
             <Pressable
               key={value}
               onPress={() => setSegment(value)}
+              accessibilityRole="tab"
+              aria-selected={segment === value}
               className={`rounded-lg border px-3 py-2 ${
                 segment === value
                   ? "border-cmv-accent-line bg-cmv-accent-soft"

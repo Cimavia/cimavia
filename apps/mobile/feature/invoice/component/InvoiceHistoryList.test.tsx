@@ -1,8 +1,8 @@
 import { type InvoiceDto, InvoiceStatus, MyAccessLevel, sortAthleteInvoices } from "@cmv/shared";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { InvoiceHistoryList } from "@/feature/invoice/component/InvoiceHistoryList";
-import { pressText, renderRn } from "@/test/render";
+import { press, pressButton, renderRn } from "@/test/render";
 
 /**
  * L'ordre vient de `@cmv/shared` et y est mesuré. Ce qui s'éprouve ici est ce que la liste AJOUTE :
@@ -107,15 +107,22 @@ describe("InvoiceHistoryList", () => {
     expect(screen.getAllByText(/invoice\.coach\.history\.paidOn/)).toHaveLength(5);
     expect(screen.getByText(/invoice\.coach\.history\.range/)).toBeTruthy();
 
-    pressText(container, "2");
+    const selected = (page: string) =>
+      within(container).getByRole("button", { name: page }).getAttribute("aria-selected");
+    expect([selected("1"), selected("2")]).toEqual(["true", "false"]);
+
+    pressButton(container, "2");
     // Neuf factures, cinq par page : la seconde en porte les quatre restantes.
     expect(screen.getAllByText(/invoice\.coach\.history\.paidOn/)).toHaveLength(4);
+    // La page affichée s'annonce « sélectionnée », et elle seule (#896).
+    expect([selected("1"), selected("2")]).toEqual(["false", "true"]);
   });
 
   it("mène au détail de la facture touchée", () => {
     const { onOpenInvoice, container } = setup([invoice({ id: "i-1" })]);
 
-    pressText(container, "août 2026");
+    // La ligne se nomme de la période SUIVIE du montant et de l'état : la regex n'exige que le début.
+    press(within(container).getByRole("button", { name: /^août 2026/ }));
     expect(onOpenInvoice).toHaveBeenCalledWith("i-1");
   });
 

@@ -1,10 +1,10 @@
 import { type ReminderDto, ReminderEntityType, ReminderStatus, Role } from "@cmv/shared";
-import { waitFor } from "@testing-library/react";
+import { waitFor, within } from "@testing-library/react";
 import { router } from "expo-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReminderCard } from "@/feature/reminder/component/ReminderCard";
 import { withSelectorOn } from "@/test/capability";
-import { pressText, renderRn } from "@/test/render";
+import { press, pressButton, renderRn } from "@/test/render";
 
 // Sans session par défaut : la carte d'un compte mono-capacité n'a aucun titre à basculer.
 const { session } = vi.hoisted(() => ({
@@ -59,9 +59,6 @@ function renderCard(dto: ReminderDto, busy = false) {
   return { ...result, ...handlers };
 }
 
-const pressableOf = (container: HTMLElement, text: string) =>
-  [...container.querySelectorAll("[tabindex]")].find((node) => node.textContent === text);
-
 describe("ReminderCard — le titre", () => {
   it("titre le rappel par la note du coach", () => {
     const { queryByText } = renderCard(reminder());
@@ -107,8 +104,8 @@ describe("ReminderCard — les gestes", () => {
   it("offre de faire, repousser ou abandonner un rappel à traiter", () => {
     const { container, onMarkDone, onDismiss, onReopen } = renderCard(reminder());
 
-    pressText(container, "reminder.markDone");
-    pressText(container, "reminder.dismiss");
+    pressButton(container, "reminder.markDone");
+    pressButton(container, "reminder.dismiss");
 
     expect(onMarkDone).toHaveBeenCalledOnce();
     expect(onDismiss).toHaveBeenCalledOnce();
@@ -121,7 +118,7 @@ describe("ReminderCard — les gestes", () => {
   it("n'offre que de rouvrir un rappel traité", () => {
     const { container, onReopen } = renderCard(reminder({ status: ReminderStatus.DONE }));
 
-    pressText(container, "reminder.reopen");
+    pressButton(container, "reminder.reopen");
 
     expect(onReopen).toHaveBeenCalledOnce();
     expect(container.textContent).not.toContain("reminder.markDone");
@@ -132,7 +129,9 @@ describe("ReminderCard — les gestes", () => {
     const { container } = renderCard(reminder(), true);
 
     for (const label of ["reminder.markDone", "reminder.dismiss"]) {
-      expect(pressableOf(container, label)?.getAttribute("aria-disabled")).toBe("true");
+      expect(
+        within(container).getByRole("button", { name: label }).getAttribute("aria-disabled"),
+      ).toBe("true");
     }
   });
 });
@@ -141,7 +140,7 @@ describe("ReminderCard — la cible", () => {
   it("mène une facture à l'écran des factures", () => {
     const { container } = renderCard(reminder());
 
-    pressText(container, "reminder.targetLine");
+    press(within(container).getByRole("link", { name: "reminder.targetLine" }));
 
     expect(router.push).toHaveBeenCalledWith("/invoices");
   });
@@ -158,7 +157,7 @@ describe("ReminderCard — la cible", () => {
     );
     await waitFor(() => expect(getByTestId("exercised").textContent).toBe("athlete"));
 
-    pressText(container, "reminder.targetLine");
+    press(within(container).getByRole("link", { name: "reminder.targetLine" }));
 
     expect(getByTestId("exercised").textContent).toBe("coach");
     expect(router.push).toHaveBeenCalledWith("/invoices");
@@ -171,7 +170,7 @@ describe("ReminderCard — la cible", () => {
     );
 
     expect(container.textContent).toContain("reminder.targetLine");
-    expect(pressableOf(container, "reminder.targetLine")).toBeUndefined();
+    expect(within(container).queryByRole("link")).toBeNull();
   });
 
   /** Cible disparue (dette N-4) : la ligne reste, sans lien vers ce qui n'existe plus. */
@@ -179,6 +178,6 @@ describe("ReminderCard — la cible", () => {
     const { container } = renderCard(reminder({ targetLabel: null }));
 
     expect(container.textContent).toContain("reminder.targetLine");
-    expect(pressableOf(container, "reminder.targetLine")).toBeUndefined();
+    expect(within(container).queryByRole("link")).toBeNull();
   });
 });

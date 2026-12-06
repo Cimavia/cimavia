@@ -396,7 +396,7 @@ describe("MessagesScreen — nouvelle conversation, côté Coach (B2)", () => {
 
   // Dans le panneau : la liste derrière lui porte aussi une ligne « TI ».
   const panel = (view: RenderResult) =>
-    within(view.getByRole("complementary", { name: "messages.new.title" }));
+    within(view.getByRole("dialog", { name: "messages.new.title" }));
   const candidate = (view: RenderResult, name: string) =>
     panel(view).getByRole("button", { name: new RegExp(`^${name}`), pressed: false });
 

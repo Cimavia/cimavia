@@ -78,7 +78,7 @@ export function ForgotPasswordScreen() {
           />
         </>
       )}
-      <Pressable onPress={() => router.push("/login")}>
+      <Pressable onPress={() => router.push("/login")} accessibilityRole="link">
         <CmvText className="text-cmv-accent-on">{t("auth.forgot.back")}</CmvText>
       </Pressable>
     </View>

@@ -1,15 +1,12 @@
 import { screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderRn } from "@/test/render";
 import { CmvAvatar } from "./CmvAvatar";
 
 // NativeWind ne pose pas `className` dans le DOM de test : le texte est doublé pour que la taille
 // des initiales reste observable.
-vi.mock("./CmvText", () => ({
-  CmvText: ({ className, children }: Readonly<{ className?: string; children?: ReactNode }>) => (
-    <span data-class={className}>{children}</span>
-  ),
+vi.mock("./CmvText", async () => ({
+  CmvText: (await import("@/test/cmv-text-double")).CmvTextWithClass,
 }));
 
 const images = () => [...document.querySelectorAll("img")].map((img) => img.getAttribute("src"));

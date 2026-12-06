@@ -59,6 +59,15 @@
       "includes": ["**/apps/web/src/**", "**/apps/mobile/**", "!**/*.test.*", "!**/test/**"]
     },
     {
+      "path": "./scripts/lint-rules/usePressableRole.grit",
+      "includes": [
+        "**/apps/mobile/feature/**",
+        "**/apps/mobile/shared/**",
+        "!**/*.test.*",
+        "!**/test/**"
+      ]
+    },
+    {
       "path": "./scripts/lint-rules/noRawSql.grit",
       "includes": ["**", "!**/*.test.ts", "!**/*.e2e-spec.ts", "!**/test/**"]
     }

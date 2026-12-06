@@ -1,9 +1,9 @@
 import { ReminderEntityType, snoozedDueAt } from "@cmv/shared";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reminderApi } from "@/feature/reminder/api";
 import { ScheduleReminderButton } from "@/feature/reminder/component/ScheduleReminderButton";
-import { pressButton, pressText, renderRn } from "@/test/render";
+import { press, pressButton, renderRn } from "@/test/render";
 
 // Seul l'appel est remplacé : le hook de création et ce qu'il fait au cache restent les VRAIS.
 vi.mock("@/feature/reminder/api", async (importOriginal) => {
@@ -31,7 +31,7 @@ function openForm() {
       targetLabel="Facture de septembre"
     />,
   );
-  pressText(result.container, "reminder.schedule");
+  pressButton(result.container, "reminder.schedule");
   const body = result.baseElement as HTMLElement;
   const note = body.querySelector("textarea");
   if (note == null) throw new Error("formulaire introuvable");
@@ -82,11 +82,24 @@ describe("ScheduleReminderButton", () => {
     );
   });
 
+  // Une échéance et une seule : TalkBack annonce laquelle est cochée (#896).
+  it("coche l'échéance retenue, la semaine prochaine par défaut", () => {
+    const { body } = openForm();
+    const checked = (option: string) =>
+      within(body)
+        .getByRole("radio", { name: `reminder.snooze.${option}` })
+        .getAttribute("aria-checked");
+
+    expect([checked("TOMORROW"), checked("NEXT_WEEK")]).toEqual(["false", "true"]);
+    press(within(body).getByRole("radio", { name: "reminder.snooze.TOMORROW" }));
+    expect([checked("TOMORROW"), checked("NEXT_WEEK")]).toEqual(["true", "false"]);
+  });
+
   it("programme à l'échéance choisie", async () => {
     const { body, note } = openForm();
 
     fireEvent.change(note, { target: { value: "Relancer Léa" } });
-    pressText(body, "reminder.snooze.TOMORROW");
+    press(within(body).getByRole("radio", { name: "reminder.snooze.TOMORROW" }));
     pressButton(body, "reminder.form.submit");
 
     await waitFor(() =>
@@ -116,7 +129,7 @@ describe("ScheduleReminderButton", () => {
     fireEvent.change(note, { target: { value: "Relancer Léa" } });
 
     if (send) pressButton(body, "reminder.form.submit");
-    else pressText(body, "common.cancel");
+    else pressButton(body, "common.cancel");
     if (send) await waitFor(() => expect(reminderApi.create).toHaveBeenCalled());
     await waitFor(() => {
       finishFade(note);
@@ -128,13 +141,13 @@ describe("ScheduleReminderButton", () => {
   it("repart d'une note vide à la réouverture", async () => {
     const { container, body, note } = openForm();
     fireEvent.change(note, { target: { value: "Relancer Léa" } });
-    pressText(body, "common.cancel");
+    pressButton(body, "common.cancel");
     await waitFor(() => {
       finishFade(note);
       expect(body.querySelector("textarea")).toBeNull();
     });
 
-    pressText(container, "reminder.schedule");
+    pressButton(container, "reminder.schedule");
 
     expect(body.querySelector("textarea")?.value).toBe("");
   });

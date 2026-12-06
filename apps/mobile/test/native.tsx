@@ -70,10 +70,13 @@ vi.mock("react-native", async (importOriginal) => {
 /**
  * L'icône rend un marqueur inerte plutôt qu'un glyphe. Elle reste ATTEIGNABLE par son nom —
  * `container.querySelector('[data-icon="mic-outline"]')` — parce que plusieurs boutons du mobile
- * n'ont que leur icône pour se distinguer.
+ * n'ont que leur icône pour se distinguer. Sa couleur est une valeur et non une classe : elle se
+ * lit donc ici, sur `data-color` (#949).
  */
 vi.mock("@expo/vector-icons", () => {
-  const Icon = ({ name }: Readonly<{ name: string }>) => <span data-icon={name} />;
+  const Icon = ({ name, color }: Readonly<{ name: string; color?: string }>) => (
+    <span data-icon={name} data-color={color} />
+  );
   return { Ionicons: Icon, MaterialIcons: Icon, Feather: Icon };
 });
 

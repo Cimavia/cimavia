@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { type GestureResponderEvent, View } from "react-native";
 import { nudge, positionAt } from "../util/seek.util";
+import { MEDIA_TONE, type MediaTone } from "./media-tone";
 
 /**
  * Au-delà de cet écart (en dp), un toucher devient un geste : c'est le seuil du défilement natif
@@ -22,6 +23,8 @@ type CmvSeekBarProps = {
   onScrub: (seconds: number | null) => void;
   /** Le saut est décidé : appui, relâché d'un glissé, ou pas d'accessibilité. */
   onSeek: (seconds: number) => void;
+  /** Le fond sous la barre (#949) : une carte, ou l'aplat d'une bulle à soi. */
+  tone?: MediaTone | undefined;
 };
 
 /**
@@ -50,7 +53,9 @@ export function CmvSeekBar({
   valueText,
   onScrub,
   onSeek,
+  tone = "card",
 }: Readonly<CmvSeekBarProps>) {
+  const colors = MEDIA_TONE[tone];
   const [width, setWidth] = useState(0);
   const startRef = useRef({ locationX: 0, pageX: 0, pageY: 0 });
   const inert = disabled || total == null || total <= 0;
@@ -124,13 +129,13 @@ export function CmvSeekBar({
         }}
         onResponderTerminationRequest={() => true}
       >
-        <View className="h-1 overflow-hidden rounded-full bg-cmv-border">
+        <View className={`h-1 overflow-hidden rounded-full ${colors.track}`}>
           {/* Largeur et position dynamiques (pourcentage de progression) : valeurs, pas classes —
               aucune couleur ici, juste de la mise en page. */}
-          <View className="h-full bg-cmv-text-hi" style={{ width: `${progress * 100}%` }} />
+          <View className={`h-full ${colors.progress}`} style={{ width: `${progress * 100}%` }} />
         </View>
         <View
-          className="absolute top-0 size-3 rounded-full bg-cmv-text-hi"
+          className={`absolute top-0 size-3 rounded-full ${colors.progress}`}
           style={{ left: `${progress * 100}%`, marginLeft: -6 }}
         />
       </View>

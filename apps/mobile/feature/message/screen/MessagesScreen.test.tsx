@@ -145,9 +145,10 @@ describe("MessagesScreen — la liste (#612)", () => {
 
   it("ouvre une conversation par son id", () => {
     mockConversations({ data: [GROUP] });
-    const { getByText } = renderRn(<MessagesScreen />);
+    const { getByRole } = renderRn(<MessagesScreen />);
 
-    press(getByText("Chloé Caron, Marc Morel"));
+    // La ligne se nomme de tout ce qu'elle porte : la regex n'en exige que le titre.
+    press(getByRole("button", { name: /Chloé Caron, Marc Morel/ }));
 
     expect(router.push).toHaveBeenCalledWith("/messages/cv-cm");
   });

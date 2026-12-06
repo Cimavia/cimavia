@@ -153,6 +153,7 @@ function InvoiceCard({ invoice, onOpen }: Readonly<InvoiceCardProps>) {
   return (
     <Pressable
       onPress={onOpen}
+      accessibilityRole="button"
       className="gap-2 rounded-lg border border-cmv-border bg-cmv-bg-1 p-4"
     >
       <View className="flex-row items-center justify-between gap-2">

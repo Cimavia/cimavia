@@ -187,6 +187,7 @@ function FeedbackRow({
         queryClient.setQueryData(coachFeedbackKeys.detail(feedback.id), feedback, { updatedAt: 0 });
         router.push(`/feedbacks/${feedback.scheduledSessionId}`);
       }}
+      accessibilityRole="button"
       className={`gap-1 rounded-lg border border-cmv-border p-4 ${isRead ? "bg-cmv-bg-1" : "bg-cmv-surface"}`}
     >
       <View className="flex-row items-center justify-between gap-2">

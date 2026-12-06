@@ -164,7 +164,7 @@ liste des domaines vivent dans l'index.
 >   sélecteur mobile, le compteur de non-lus, les badges (onglet compris, dont l'aplat et le texte
 >   sont posés à la main, faute du thème) et l'aperçu de structure. Un aplat SANS texte (point,
 >   barre de progression, barre de toast) garde le `DEFAULT`, et le bandeau `warning`, clair, son
->   texte sombre. Reste les médias d'une bulle à soi (CE-1).
+>   texte sombre. Les médias d'une bulle à soi ont suivi en #949 (CE-1).
 
 > **Tranché en [#705](https://github.com/Cimavia/cimavia/issues/705)** (les compteurs du suivi
 > prennent la couleur de leur palier, `0` compris) : « Débriefs » et « Messages » non lus passent du
@@ -182,9 +182,24 @@ liste des domaines vivent dans l'index.
 >   `soft`, `line`, `on`) et sous la même règle de lint, sans sens d'état propre : il prolonge
 >   l'échelle au-delà du rouge. `violet-on` (`#C2ADEB`) tient 7.65:1 sur `surface-hi`.
 
-| # | Dette | Statut | Suivi |
-|---|---|---|---|
-| CE-1 | **Le texte d'un média dans une bulle à soi garde ses couleurs de carte sur l'aplat `accent-fill`** : `text-hi` à 3.85:1, `text-mid` à 2.22, `error-on` à 1.91. Sont touchés le compteur du lecteur audio, la taille d'un fichier, la pastille vidéo sans vignette, « format non pris en charge » et les erreurs de lecture. Le **nom** d'un fichier diverge : sur le web il ne fixe pas de couleur et hérite du blanc de la bulle (4.58, il passe), sur le mobile, qui n'hérite d'aucune couleur, il reste en `text-hi`. Il faut à ces composants une variante « sur aplat », sur les deux apps. Le texte d'une bulle, lui, est passé au blanc. | 🟡 | — *(issue proposée à la revue de la PR de #218)* |
+> **Tranché en [#949](https://github.com/Cimavia/cimavia/issues/949)** (un média posé sur l'aplat
+> d'une bulle à soi) : les médias prennent un **ton**, `card` ou `fill`, que la bulle choisit
+> (`mine`). La table `MEDIA_TONE` vit dans le `shared/component` de chaque app : le mobile y range
+> aussi les valeurs des icônes, que `Ionicons` lit sans className. Trois écarts à CE-1 :
+>
+> - **Tout le texte passe au blanc, erreurs comprises.** Sur `accent-fill`, aucune autre couleur de
+>   la palette ne tient 4.5:1 pour du texte. Un rouge d'erreur demanderait un aplat plus sombre, donc
+>   une autre bulle. L'échec se dit par sa phrase, comme sur un bouton plein.
+> - **Deux éléments non textuels manquaient à l'inventaire** (WCAG 1.4.11, ≥ 3:1) : le rail de
+>   la barre de lecture mobile (`border`, 2.66:1) passe à `bg-0` (4.21), et l'icône d'un fichier
+>   (`error-on` sur `error-soft`, 1.88:1) au blanc (4.50). Sur une carte, elle garde le rouge du PDF.
+>   Les icônes en `text-hi` tenaient 3:1 (3.85) mais passent au blanc avec leur texte.
+> - **Le web n'a pas de compteur à corriger** : ses notes et ses vidéos sont lues par les
+>   contrôles du navigateur, qui les dessine sur son propre fond. Seuls l'erreur de lecture, la
+>   taille et l'icône d'un fichier, et « format non pris en charge » changent. Le nom d'un fichier
+>   y hérite toujours du blanc de la bulle.
+
+*Résolues, à l'[archive](archive.md) : CE-1.*
 
 ---
 
@@ -522,3 +537,62 @@ liste des domaines vivent dans l'index.
 > `ariaLabelledBy` (libellé visible posé ailleurs par l'appelant, comme le nom d'un bénéficiaire
 > sur sa rangée d'accès) ou `ariaLabel`. Un sélecteur sans nom ne compile plus. Le mobile n'a pas
 > de sélecteur segmenté.
+
+---
+
+## Post-MVP — Le panneau latéral retient le focus ([#931](https://github.com/Cimavia/cimavia/issues/931))
+
+> **Tranché en [#931](https://github.com/Cimavia/cimavia/issues/931)** (`CmvPanel` modal par
+> `inert`, pas par `showModal`) : ouvert, le panneau rend inerte ce qui l'entoure — ses frères, à
+> chaque niveau, jusqu'à `body` —, boucle Tab et Maj+Tab sur lui, et rend le focus à ce qui l'a
+> ouvert. C'est un `<dialog open>` + `aria-modal`, ouvert par son attribut et jamais par
+> `showModal` : il remplace l'`aside` (les tests le cherchaient en `complementary`), et un
+> `role="dialog"` posé à la main, que SonarCloud refusait avec ses écouteurs clavier (S6819,
+> S6847). `showModal` faisait tout cela sans code, mais il pose le panneau dans la couche supérieure
+> du navigateur, au-dessus de tout `z-index` :
+>
+> - **les toasts** (z-60) passaient dessous, inertes : l'erreur d'un enregistrement raté dans un
+>   panneau se serait affichée derrière lui ;
+> - **la fenêtre de reconnexion**, volontairement non modale (deux Échap ferment un `showModal`
+>   dans Chrome, même annulé), devenait inerte sous un panneau ouvert : l'écran était bloqué.
+>
+> Rendu en place, le panneau suit l'écran : sous une session perdue, `RoleGate` le rend inerte avec
+> lui. Deux panneaux superposés tiennent d'eux-mêmes : le second, monté dans le premier, n'éteint
+> que le reste du premier. Les calques qui doivent rester actifs se rendent dans `body` et portent
+> `LIVE_LAYER` (`shared/lib/modal-layer.ts`) : le conteneur des toasts et `ReauthOverlay`. Le second
+> n'en a besoin que sous le panneau de la cloche, qui sort par un portail et rend donc inerte toute
+> l'application. À l'inverse, ce panneau échappe à `RoleGate` : caché sous le voile d'une session
+> perdue, il retenait Tab dans sa boucle. `ReauthOverlay` rend donc inerte, lui aussi, tout ce qui
+> l'entoure. Trouvés à la relecture :
+>
+> - **Échap ne ferme le panneau que s'il part de lui** (ou d'un focus retombé sur `body`). Posé
+>   dans une fenêtre au-dessus — reconnexion, « Enregistrer les modifications ? » —, il fermait
+>   aussi le panneau caché derrière. Ce défaut précédait #931. **Jamais non plus d'un panneau
+>   inerte** : la reconnexion éteint l'écran qui le porte, le focus retombe sur `body`, et Échap
+>   lançait la garde de fermeture du panneau caché.
+> - **Le focus est rendu une seconde fois, le commit fini, s'il est tombé sur `body`** : React
+>   défait le panneau avant ses enfants, et un `showModal` qu'il porte (« Enregistrer les
+>   modifications ? ») refuse encore le focus quand le panneau le rend. Seulement dans ce cas : la
+>   cloche, qui place son focus elle-même, le garde.
+> - **L'inertie est comptée par élément** : un frère que deux calques éteignent ne se rallume qu'au
+>   départ du dernier, quel que soit l'ordre des fermetures. Ce qu'autre chose a rendu inerte
+>   avant eux (`RoleGate`) n'est pas à eux et le reste.
+> - **Le mode strict défait puis rejoue l'effet d'un panneau monté ouvert** : le focus, rendu à
+>   l'opener entre les deux, reprend le champ du panneau qui l'avait (`autoFocus`).
+> - **Un panneau qui en remplace un autre rend le focus à l'opener du premier** : la séance
+>   planifiée monte un panneau « chargement », puis le vrai. Le second s'ouvrait le focus sur le
+>   premier, qui disparaît, et le focus retombait sur `body` à la fermeture.
+>
+> Deux limites assumées :
+>
+> - **Un élément ajouté à côté du panneau APRÈS son ouverture n'est pas couvert** — ce qui s'ajoute
+>   à l'intérieur d'un frère éteint hérite de son inertie, c'est le cas courant (une liste qui se
+>   recharge derrière).
+> - **La boucle de Tab ne connaît que les bords**, lus comme le navigateur le ferait (élément rendu,
+>   `visibility: hidden` compris ; bouton coché d'un groupe radio ; sans `tabindex`, un lecteur ou
+>   une zone éditable, que Chrome annonce à −1). Un bord qu'elle lirait mal passe par la barre
+>   d'adresse, puis l'inertie ramène au premier champ. Au clavier, les toasts restent hors
+>   d'atteinte sous un panneau : ils partent d'eux-mêmes.
+>
+> La cloche rend désormais son focus après un `flushSync` : le panneau ne libère l'écran qu'au
+> commit qui le ferme, et la cloche, inerte jusque-là, refusait le focus.

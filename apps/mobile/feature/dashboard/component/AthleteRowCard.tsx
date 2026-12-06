@@ -45,6 +45,7 @@ export function AthleteRowCard({ row }: Readonly<AthleteRowCardProps>) {
   return (
     <Pressable
       onPress={() => router.push(`/athlete/${row.athleteId}`)}
+      accessibilityRole="button"
       className="flex-row items-center gap-3 rounded-lg border border-cmv-border bg-cmv-surface p-3"
     >
       <CmvAvatar name={row.athleteName} avatar={row.athleteAvatar} />

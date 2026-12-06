@@ -1,10 +1,10 @@
 import { type ReminderDto, ReminderEntityType, ReminderStatus } from "@cmv/shared";
-import { waitFor } from "@testing-library/react";
+import { waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reminderApi } from "@/feature/reminder/api";
 import { RemindersScreen } from "@/feature/reminder/screen/RemindersScreen";
 import { ApiError } from "@/shared/lib/api";
-import { press, pressButton, pressText, renderRn } from "@/test/render";
+import { press, pressButton, renderRn } from "@/test/render";
 
 // Seuls les appels sont remplacés : les hooks, leurs clés et leurs invalidations restent les VRAIS.
 vi.mock("@/feature/reminder/api", async (importOriginal) => {
@@ -53,7 +53,7 @@ async function openSegment(
   label = "reminder.segment.HANDLED",
 ) {
   await findByText(label);
-  pressText(container, label);
+  press(within(container).getByRole("tab", { name: label }));
 }
 
 const refresh = (container: HTMLElement) =>
@@ -88,8 +88,17 @@ describe("RemindersScreen — les deux vues", () => {
     await findByText("Relancer Léa");
     expect(history).not.toHaveBeenCalled();
 
+    const selected = (label: string) =>
+      within(container).getByRole("tab", { name: label }).getAttribute("aria-selected");
+    expect(selected("reminder.segment.PENDING")).toBe("true");
+
     await openSegment(container, findByText);
 
+    // TalkBack annonce l'onglet ouvert, et lui seul (#896).
+    expect([selected("reminder.segment.PENDING"), selected("reminder.segment.HANDLED")]).toEqual([
+      "false",
+      "true",
+    ]);
     expect(await findByText("Envoyer le cycle")).toBeTruthy();
     expect(queryByText("Relancer Léa")).toBeNull();
     expect(history).toHaveBeenCalledWith(null);
@@ -132,7 +141,7 @@ describe("RemindersScreen — les gestes", () => {
       await findByText("Envoyer le cycle");
     }
 
-    pressText(container, label);
+    pressButton(container, label);
 
     const id = segment == null ? "r-1" : "r-2";
     await waitFor(() => expect(reminderApi.updateStatus).toHaveBeenCalledWith(id, { status }));

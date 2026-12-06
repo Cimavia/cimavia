@@ -75,6 +75,7 @@ export function ScheduleReminderButton({
           gestes, et le texte accent le ferait lire comme l'action principale — qu'il n'est pas. */}
       <Pressable
         onPress={onOpen}
+        accessibilityRole="button"
         className="items-center rounded-lg border border-cmv-border-hi bg-cmv-surface-hi px-4 py-3"
       >
         <CmvText className="text-cmv-text-hi">{t("reminder.schedule")}</CmvText>
@@ -114,7 +115,7 @@ export function ScheduleReminderButton({
               <CmvText className="text-cmv-text-mid text-xs uppercase">
                 {t("reminder.form.dueAt")}
               </CmvText>
-              <View className="flex-row flex-wrap gap-2">
+              <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
                 {REMINDER_SNOOZE_OPTIONS.map((option) => {
                   const value = snoozedDueAt(option, new Date());
                   const selected = value.slice(0, 10) === dueAt.slice(0, 10);
@@ -122,6 +123,10 @@ export function ScheduleReminderButton({
                     <Pressable
                       key={option}
                       onPress={() => setDueAt(value)}
+                      // Une échéance et une seule : `aria-checked` plutôt qu'`accessibilityState`,
+                      // que le harnais de rendu ne voit pas (dette Q-6).
+                      accessibilityRole="radio"
+                      aria-checked={selected}
                       className={`rounded-lg border px-3 py-2 ${
                         selected
                           ? "border-cmv-accent-line bg-cmv-accent-soft"
@@ -149,7 +154,11 @@ export function ScheduleReminderButton({
               onPress={onSubmit}
               disabled={!canSubmit}
             />
-            <Pressable onPress={() => setOpen(false)} className="items-center py-2">
+            <Pressable
+              onPress={() => setOpen(false)}
+              accessibilityRole="button"
+              className="items-center py-2"
+            >
               <CmvText className="text-cmv-text-mid text-sm">{t("common.cancel")}</CmvText>
             </Pressable>
           </View>
