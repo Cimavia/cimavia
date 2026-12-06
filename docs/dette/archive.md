@@ -207,6 +207,12 @@ l'[index](../dette-technique.md).
 |---|---|---|---|
 | ~~DR-1~~ | ~~**L'ordre jour/mois de la plage est pensé pour le français**~~ : `formatIsoDateRange` (`@cmv/shared`) posait les deux bornes côte à côte, chacune formatée seule — « 12 – Oct 18 » en `en-US`. | ✅ | résolue en [#89](https://github.com/Cimavia/cimavia/issues/89) — le mois partagé s'écrit du côté où la langue le place (« Oct 12 – 18 »), lu sur un rendu réel (`dayLeads`), toujours sans `formatRange` |
 
+### Post-MVP — Report d'un cycle diffusé ([#231](https://github.com/Cimavia/cimavia/issues/231))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~CD-1~~ | ~~**Le rappel « le cycle se termine » ne suit pas un cycle décalé**~~ : le tick génère `PLAN_ENDING` une fois par cycle (index d'unicité), à sept jours de la fin calculée. Reporté ou rallongé d'une semaine insérée après ce point, le cycle gardait un rappel daté de son ancienne fin, et aucun ne venait pour la nouvelle. | ✅ | résolue en [#946](https://github.com/Cimavia/cimavia/issues/946) — le tick du propriétaire recale en place le rappel généré, `PENDING`, resté sur l'échéance d'une fin antérieure. Un rappel que le Coach a déplacé garde sa date, un rappel déjà traité le reste (« Tranché en #946 ») |
+
 ## Qualité et dépôt
 
 ### Post-MVP — Qualité & analyse statique

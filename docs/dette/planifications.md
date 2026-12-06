@@ -994,8 +994,32 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| CD-1 | **Le rappel « le cycle se termine » ne suit pas un cycle décalé** : le tick génère `PLAN_ENDING` une fois par cycle (index d'unicité), à sept jours de la fin calculée. Reporté ou rallongé d'une semaine insérée après ce point, le cycle garde un rappel daté de son ancienne fin, et aucun ne vient pour la nouvelle. Antérieur à #231 — l'ajout d'une semaine en fin de cycle diffusé, ouvert depuis #312, fait déjà de même —, mais #231 le rend plus probable. | 🟡 | — *(issue proposée avec la PR de #231 : effacer, dans la transaction du décalage, le rappel généré sans note encore `PENDING`, comme `closeEndedFollow` ; un rappel déjà traité demande en plus de lever l'unicité)* |
 | CD-2 | **Le presse-papier de semaine (#4) garde le numéro de la semaine copiée** : après une insertion, il peut nommer « semaine 3 » une semaine devenue la 4 — le même défaut qu'après un retrait. Le collage vise l'identifiant, pas le numéro : rien ne part au mauvais endroit, seul le libellé ment, jusqu'à la copie suivante. | 🟢 | — *(déclencheur : un coach que le libellé a trompé)* |
+
+*Résolues, à l'[archive](archive.md) : CD-1.*
+
+> **Tranché en #946** (le rappel de fin d'un cycle décalé) : c'est le **tick** qui le recale, pas
+> la transaction du décalage. Un Coach à qui le cycle est ouvert en Écriture (#607) peut le reporter
+> ou y insérer une semaine, et sa transaction ne voit que ses propres rappels : celui du
+> propriétaire serait resté sur l'ancienne fin. Le tick du propriétaire le rattrape sous son propre
+> acteur, comme `closeSettledOverdue` pour une facture réglée par un autre — au plus un passage plus
+> tard, et sans rien à écrire dans les trois gestes qui allongent un cycle diffusé (report, semaine
+> insérée, semaine ajoutée en fin).
+>
+> Le rappel est recalé **en place**, comme un rappel repoussé (`readAt` et `pushedAt` remis à zéro,
+> #295), plutôt qu'effacé puis régénéré : il garde l'identifiant qu'un écran ouvert cite encore, et
+> sa note s'il en porte une. Seul celui que **personne n'a déplacé** est visé — `PENDING`, et daté
+> exactement de l'échéance d'une fin antérieure. Un cycle commence un lundi et se décale par
+> semaines entières : cette échéance tombe à minuit à Paris, un nombre entier de semaines avant la
+> nouvelle. Un rappel que le Coach a avancé ou repoussé n'y retombe pas, et garde sa date. Rien
+> n'est recalé vers une échéance passée hors de la fenêtre de #107, où le tick n'en ferait plus
+> naître.
+>
+> Un rappel **déjà traité** (fait ou écarté) sur l'ancienne fin **le reste**, sans nouveau rappel
+> pour la nouvelle : le Coach a répondu à « que faire après ce cycle ? », et un report d'une ou deux
+> semaines ne repose pas la question. Un rappel écarté ne ressuscite pas. Lever cette règle
+> demanderait une clé d'unicité qui inclut la fin visée, donc une migration — déclencheur : un Coach
+> qui aurait voulu être relancé.
 
 > **Tranché en #231** (deux gestes, une règle) : un coach bêta l'a demandé — l'athlète blessé, le
 > cycle qui doit attendre. **Reporter le cycle entier** rouvre `startDate` sur un cycle diffusé ;
