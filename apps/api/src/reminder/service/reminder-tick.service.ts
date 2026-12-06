@@ -1,5 +1,6 @@
 import type { ReminderTickResultDto } from "@cmv/shared";
 import {
+  DAYS_PER_WEEK,
   InvoiceStatus,
   PlanStatus,
   planEndDate,
@@ -48,7 +49,8 @@ const PLAN_ENDING_LEAD_DAYS = 7;
  * L'échéance, elle, peut bouger : un cycle diffusé qu'on allonge, une facture dont on reporte
  * l'échéance. Si le rappel traité a déjà été purgé, la nouvelle échéance en fait naître un autre —
  * voulu : c'est une nouvelle fin, ou un nouveau retard. Tant que la ligne existe, l'index unique
- * l'empêche encore ; la différence tient au délai de rétention, et elle est assumée.
+ * l'empêche encore ; la différence tient au délai de rétention, et elle est assumée. Le rappel
+ * encore à traiter d'un cycle décalé, lui, suit sa nouvelle fin (`realignPlanEnding`, #946).
  */
 export const REMINDER_GENERATION_WINDOW_DAYS = 30;
 
@@ -156,17 +158,21 @@ export class ReminderTickService {
       // La clôture d'abord : un rappel dont la facture est réglée ne doit plus partir en push.
       await this.closeSettledOverdue();
       await this.closeEndedFollow();
+      // Avant le push : le rappel recalé d'un cycle reporté part dans ce passage, si sa nouvelle
+      // échéance est déjà atteinte.
+      const endings = await this.planEndings(coachId);
+      await this.realignPlanEnding(endings, now);
       // La génération ensuite : un rappel créé par CE tick et déjà dû doit partir en push dans la
       // foulée, pas au tick suivant.
-      const created = await this.generate(coachId, now);
+      const created = await this.generate(coachId, endings, now);
       const pushed = await this.pushDue(coachId, now);
       return { created, pushed };
     });
   }
 
-  private async generate(coachId: string, now: Date): Promise<number> {
+  private async generate(coachId: string, endings: PlanEnding[], now: Date): Promise<number> {
     const candidates = [
-      ...(await this.planEndingRows(coachId, now)),
+      ...planEndingRows(endings, now),
       ...(await this.invoiceOverdueRows(coachId, now)),
     ];
     if (candidates.length === 0) return 0;
@@ -269,6 +275,59 @@ export class ReminderTickService {
   }
 
   /**
+   * Le rappel « fin de cycle » resté sur l'ANCIENNE fin d'un cycle décalé (#946) : reporté (#231),
+   * une semaine insérée devant la suite, ou ajoutée en fin (#312). Il passe à la nouvelle échéance,
+   * comme si le Coach l'avait repoussé : `readAt` et `pushedAt` repartent de zéro (#295), le rappel
+   * revient dans le centre et part en push quand elle arrive.
+   *
+   * Ici et non dans la transaction du décalage : un Coach à qui le cycle est ouvert en Écriture
+   * (#607) peut le décaler, et sa transaction ne voit que SES rappels. Le tick du propriétaire le
+   * rattrape sous son propre acteur, comme `closeSettledOverdue` — au plus un passage plus tard.
+   *
+   * Recalé EN PLACE, pas effacé puis régénéré : le rappel garde son identifiant, qu'un écran ouvert
+   * cite encore pour le marquer fait, et aucune panne entre deux écritures ne le fait disparaître.
+   *
+   * Seul le rappel que le tick a écrit, et que personne n'a déplacé depuis : `PENDING`, et daté
+   * EXACTEMENT de l'échéance d'une fin antérieure (`fromEarlierEnd`). Un rappel que le Coach a
+   * avancé ou repoussé n'y tombe pas : c'est sa date, il la garde. Annoté, il suit quand même — le
+   * recalage n'efface rien, la note reste, et c'est toujours la fin du cycle qu'elle accompagne. Un
+   * rappel déjà traité le reste (« Tranché en #946 ») : le Coach a répondu à la question, un report
+   * ne la repose pas.
+   *
+   * Pas vers une échéance passée et hors de la fenêtre de génération (#107) : le tick n'y ferait
+   * plus naître de rappel, il n'y en ramène pas un — qui repartirait en push — pour un cycle fini
+   * depuis des mois.
+   *
+   * Écrit à l'échéance LUE, comme l'estampille de `pushDue` : un report du Coach arrivé entre la
+   * lecture et l'écriture n'est pas écrasé.
+   */
+  private async realignPlanEnding(endings: PlanEnding[], now: Date): Promise<void> {
+    const open = endings.filter(
+      ({ dueAt, publishedAt }) => dueAt > now || inGenerationWindow(dueAt, publishedAt, now),
+    );
+    if (open.length === 0) return;
+    const generated = {
+      entityType: ReminderEntityType.PLAN,
+      reason: ReminderReason.PLAN_ENDING,
+      status: ReminderStatus.PENDING,
+    };
+    const reminders = await this.db.reminder.findMany({
+      where: { ...generated, entityId: { in: open.map((ending) => ending.planId) } },
+      select: { id: true, entityId: true, dueAt: true },
+    });
+    const endingOf = new Map(open.map((ending) => [ending.planId, ending]));
+
+    for (const { id, entityId, dueAt } of reminders) {
+      const ending = endingOf.get(entityId);
+      if (ending == null || !fromEarlierEnd(dueAt, ending)) continue;
+      await this.db.reminder.updateMany({
+        where: { ...generated, id, dueAt },
+        data: { dueAt: ending.dueAt, readAt: null, pushedAt: null },
+      });
+    }
+  }
+
+  /**
    * Le push à l'échéance (#47) — la dette **R-1**. Sans lui, un rappel qui devient dû n'émettait
    * aucun signal : il n'apparaissait qu'au prochain chargement du centre.
    *
@@ -349,19 +408,15 @@ export class ReminderTickService {
   }
 
   /**
-   * « Le cycle se termine » — sur les cycles DIFFUSÉS dont la dernière semaine approche.
-   *
-   * L'échéance du rappel est la fin du cycle **moins une semaine**, donc une valeur dérivée du
-   * cycle : le rappel se range dans le centre au moment où il commence à compter, et deux ticks
-   * successifs calculent la même. Ne sont retenus que ceux dont cette échéance est déjà atteinte —
-   * générer plus tôt remplirait la liste de rappels qui ne veulent encore rien dire. Et seulement
-   * si elle tombe dans la fenêtre de génération : sans elle, tout cycle diffusé resterait candidat
-   * à vie (#107).
+   * L'échéance du rappel « le cycle se termine » de chaque cycle DIFFUSÉ du coach : la fin du cycle
+   * **moins une semaine**, donc une valeur dérivée du cycle — deux ticks successifs calculent la
+   * même. Toutes, sans filtre de fenêtre : la génération ne garde que celles déjà atteintes
+   * (`planEndingRows`), le recalage d'un cycle décalé les lit toutes (`realignPlanEnding`).
    *
    * Les cycles DRAFT sont ignorés : un cycle jamais diffusé n'a pas de renouvellement à proposer.
    * Ceux d'un suivi terminé aussi (#909) : on ne renouvelle pas le cycle d'un athlète parti.
    */
-  private async planEndingRows(coachId: string, now: Date): Promise<ReminderSeed[]> {
+  private async planEndings(coachId: string): Promise<PlanEnding[]> {
     /**
      * DEUX requêtes scopées plutôt qu'un `_count` imbriqué : l'extension n'intercepte que le
      * premier niveau, un compteur de relation se lirait donc SANS filtre tenant (piège n°2 du scope
@@ -383,17 +438,13 @@ export class ReminderTickService {
       // `null` = cycle sans semaine, ou date illisible. On ne devine pas une fin de cycle.
       if (endDate == null) return [];
 
-      const dueAt = startOfProductDay(shiftDbDate(toDbDate(endDate), -PLAN_ENDING_LEAD_DAYS));
-      if (!inGenerationWindow(dueAt, plan.publishedAt, now)) return [];
-
+      const dueDay = shiftDbDate(toDbDate(endDate), -PLAN_ENDING_LEAD_DAYS);
       return [
         {
-          entityType: ReminderEntityType.PLAN,
-          entityId: plan.id,
-          reason: ReminderReason.PLAN_ENDING,
-          dueAt,
-          note: null,
-          status: ReminderStatus.PENDING,
+          planId: plan.id,
+          dueDay,
+          dueAt: startOfProductDay(dueDay),
+          publishedAt: plan.publishedAt,
         },
       ];
     });
@@ -443,6 +494,54 @@ export class ReminderTickService {
       ];
     });
   }
+}
+
+/**
+ * L'échéance d'un cycle diffusé : le jour (colonne `@db.Date`) et l'instant où son rappel de fin
+ * devient dû — minuit à Paris ce jour-là.
+ */
+type PlanEnding = { planId: string; dueDay: Date; dueAt: Date; publishedAt: Date | null };
+
+/**
+ * « Le cycle se termine » — sur les cycles dont l'échéance est déjà atteinte : générer plus tôt
+ * remplirait la liste de rappels qui ne veulent encore rien dire. Et seulement si elle tombe dans
+ * la fenêtre de génération : sans elle, tout cycle diffusé resterait candidat à vie (#107).
+ */
+function planEndingRows(endings: PlanEnding[], now: Date): ReminderSeed[] {
+  return endings.flatMap(({ planId, dueAt, publishedAt }) => {
+    if (!inGenerationWindow(dueAt, publishedAt, now)) return [];
+    return [
+      {
+        entityType: ReminderEntityType.PLAN,
+        entityId: planId,
+        reason: ReminderReason.PLAN_ENDING,
+        dueAt,
+        note: null,
+        status: ReminderStatus.PENDING,
+      },
+    ];
+  });
+}
+
+/**
+ * L'échéance qu'aurait laissée la même fin, des semaines plus tôt : celle d'un rappel écrit par le
+ * tick avant que le cycle ne se décale. Un cycle commence un lundi et se décale par semaines
+ * entières, son échéance tombe donc toujours à minuit à Paris, un nombre entier de semaines avant
+ * la nouvelle.
+ *
+ * Le nombre de semaines se déduit de l'écart arrondi — un changement d'heure le décale d'une heure,
+ * pas d'une semaine —, puis l'échéance se recalcule pour être comparée À L'INSTANT près : un rappel
+ * que le Coach a déplacé ne retombe pas pile sur minuit, sept jours en arrière.
+ *
+ * Sauf à l'y poser exprès — l'API accepte tout instant. Pris pour celui du tick, il est recalé une
+ * fois, puis laissé : la collision est assumée plutôt que de marquer chaque rappel généré de la fin
+ * qu'il vise, ce qui demanderait une colonne et une migration.
+ */
+function fromEarlierEnd(dueAt: Date, ending: PlanEnding): boolean {
+  const weeks = Math.round((ending.dueAt.getTime() - dueAt.getTime()) / (DAYS_PER_WEEK * DAY_MS));
+  if (weeks < 1) return false;
+  const earlier = startOfProductDay(shiftDbDate(ending.dueDay, -DAYS_PER_WEEK * weeks));
+  return earlier.getTime() === dueAt.getTime();
 }
 
 /**
