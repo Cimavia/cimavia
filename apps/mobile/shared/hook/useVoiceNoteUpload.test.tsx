@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecordedAudio } from "@/shared/component";
 import { useVoiceNoteUpload } from "./useVoiceNoteUpload";
 
@@ -39,6 +39,21 @@ function renderUpload() {
 }
 
 describe("useVoiceNoteUpload", () => {
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true));
+  });
+
+  /** Lancée hors ligne, la note attend le réseau : l'écran le lit pour le dire (#948). */
+  it("expose la pause d'une note lancée hors ligne", async () => {
+    act(() => onlineManager.setOnline(false));
+    const { result, upload } = renderUpload();
+
+    act(() => result.current.send(note(1)));
+
+    await waitFor(() => expect(result.current.isPaused).toBe(true));
+    expect(upload).not.toHaveBeenCalled();
+  });
+
   it("garde l'échec d'une note quand la suivante, relayée, réussit", async () => {
     const { result, sends } = renderUpload();
     const failure = new Error("stockage injoignable");

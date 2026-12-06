@@ -296,6 +296,7 @@
       "unreadable": "This file can't be read.",
       "uploadError": "The upload failed. Check your connection and try again.",
       "removeError": "Removal failed. Check your connection and try again.",
+      "removeAwaitingNetwork": "Offline: this will be removed once you're back online, as long as the app stays open.",
       "storageUnreachable": "The media server can't be reached from your phone. Try again on another network.",
       "storageRejected": "The server rejected this file. Try again; if it keeps happening, let your coach know."
     },

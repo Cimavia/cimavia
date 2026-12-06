@@ -38,6 +38,8 @@ export function useVoiceNoteUpload(
   return {
     send: (audio: RecordedAudio) => mutation.mutate(audio),
     isPending: mutation.isPending,
+    /** En attente — du réseau ou de sa file : `CmvAwaitingNetwork` fait la différence (#948). */
+    isPaused: mutation.isPaused,
     error,
     clearError: () => setError(null),
   };

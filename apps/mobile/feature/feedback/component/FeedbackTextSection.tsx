@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FeedbackForm } from "@/feature/feedback/component/FeedbackForm";
 import { useUpsertFeedback } from "@/feature/feedback/hook/useSessionFeedback";
-import { CmvText } from "@/shared/component";
+import { CmvAwaitingNetwork, CmvText } from "@/shared/component";
 import { apiErrorMessage } from "@/shared/lib/api";
 
 type FeedbackTextSectionProps = {
@@ -64,6 +64,10 @@ export function FeedbackTextSection({
         isSaving={upsert.isPending}
         canSubmit={canSubmit}
       />
+
+      {/* Hors ligne, l'enregistrement attend le réseau sans échouer (#948) : le bouton tourne, et
+          seule cette ligne dit pourquoi — texte et suivi des exercices partent ensemble. */}
+      <CmvAwaitingNetwork paused={upsert.isPaused} />
 
       {upsert.isError ? (
         <CmvText className="text-cmv-error-on text-sm">

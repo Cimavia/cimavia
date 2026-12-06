@@ -1,6 +1,7 @@
 import type { SessionFeedbackDto } from "@cmv/shared";
-import { fireEvent, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { onlineManager } from "@tanstack/react-query";
+import { act, fireEvent, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { athleteFeedbackApi } from "@/feature/feedback/api";
 import { FeedbackTextSection } from "@/feature/feedback/component/FeedbackTextSection";
 import { ApiError } from "@/shared/lib/api";
@@ -103,6 +104,24 @@ describe("FeedbackTextSection — le champ", () => {
 });
 
 describe("FeedbackTextSection — l'envoi", () => {
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true));
+  });
+
+  /** En salle sans réseau : l'enregistrement attend sans échouer, et la ligne dit pourquoi (#948). */
+  it("dit qu'un débrief enregistré hors ligne partira au retour du réseau", async () => {
+    act(() => onlineManager.setOnline(false));
+    const { container, queryByText } = renderRn(
+      <FeedbackTextSection sessionId="s-1" feedback={null} />,
+    );
+    expect(queryByText("common.awaitingNetwork")).toBeNull();
+
+    pressButton(container, "feedback.save");
+
+    await waitFor(() => expect(queryByText("common.awaitingNetwork")).not.toBeNull());
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
   /** « Séance faite, rien à signaler » : un premier débrief vide reste légitime. */
   it("envoie un premier débrief vide comme une absence de texte", async () => {
     const { container } = renderRn(<FeedbackTextSection sessionId="s-1" feedback={null} />);
