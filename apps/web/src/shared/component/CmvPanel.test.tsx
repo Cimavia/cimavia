@@ -1,5 +1,5 @@
 import { fireEvent } from "@testing-library/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { StrictMode, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { LIVE_LAYER } from "@/shared/lib/modal-layer";
@@ -524,6 +524,38 @@ describe("CmvPanel — modal (#931), cas de bord", () => {
     getByRole("radio", { name: "A" }).focus();
 
     await user.tab();
+
+    expect(getByRole("textbox", { name: "Premier" })).toHaveFocus();
+  });
+
+  /**
+   * Le mode strict défait puis rejoue l'effet d'un panneau monté ouvert — celui de la séance
+   * planifiée : entre les deux, le focus rendu au bouton qui l'a ouvert.
+   */
+  it("laisse le focus au champ qui le prend d'un panneau monté ouvert, en mode strict", async () => {
+    function Mounting() {
+      const [shown, setShown] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setShown(true)}>
+            Ouvrir
+          </button>
+          {shown ? (
+            <CmvPanel open title={OUTER} onClose={() => setShown(false)}>
+              {/* biome-ignore lint/a11y/noAutofocus: le cas éprouvé — un champ du panneau qui prend le focus. */}
+              <input aria-label="Premier" autoFocus />
+            </CmvPanel>
+          ) : null}
+        </>
+      );
+    }
+    const { user, getByRole } = renderWithProviders(
+      <StrictMode>
+        <Mounting />
+      </StrictMode>,
+    );
+
+    await user.click(getByRole("button", { name: "Ouvrir" }));
 
     expect(getByRole("textbox", { name: "Premier" })).toHaveFocus();
   });

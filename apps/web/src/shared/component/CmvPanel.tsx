@@ -198,6 +198,12 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
   const panelRef = useRef<HTMLDialogElement>(null);
   // L'identité de CETTE ouverture dans la pile : seul le panneau du dessus boucle Tab.
   const selfRef = useRef<object | null>(null);
+  /**
+   * Ce qui avait le focus DANS le panneau quand son effet a été défait. Le mode strict défait puis
+   * rejoue l'effet d'un panneau monté ouvert : le focus rendu à l'opener entre les deux, le champ
+   * `autoFocus` le perdait au profit du panneau.
+   */
+  const resumeRef = useRef<HTMLElement | null>(null);
 
   /**
    * Ce qui avait le focus quand le panneau s'est ouvert, lu AU RENDU qui l'ouvre : un champ
@@ -262,6 +268,9 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
     if (root == null || panel == null) return;
     const release = inertOutside(root);
     openers.set(panel, opener.current);
+    const resume = resumeRef.current;
+    resumeRef.current = null;
+    if (resume != null && panel.contains(resume)) resume.focus();
     if (!panel.contains(document.activeElement)) panel.focus();
     const back = opener.current;
     const trapTab = (event: KeyboardEvent) => {
@@ -273,6 +282,8 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
     panel.addEventListener("keydown", trapTab);
     return () => {
       panel.removeEventListener("keydown", trapTab);
+      const active = document.activeElement;
+      resumeRef.current = panel.contains(active) ? (active as HTMLElement) : null;
       release();
       giveFocusBack(back);
     };
