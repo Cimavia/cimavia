@@ -51,8 +51,9 @@ export function FeedbackMediaSection({ sessionId, feedback }: Readonly<FeedbackM
   const [recap, setRecap] = useState<readonly MediaRecapLine[]>([]);
 
   /**
-   * L'ÉCHEC seul : `reset` remet aussi au repos un retrait en attente du réseau, qui partirait
-   * quand même au retour du réseau sans plus rien qui le dise (#948).
+   * L'ÉCHEC seul : `reset` détacherait aussi l'écran d'un retrait en attente du réseau, qui
+   * partirait quand même à son retour — la grille, qui lit `isPending` sur l'écran, le croirait
+   * fini et rendrait la main sur la vignette (#948).
    */
   function clearRemoveError() {
     if (removeMedia.isError) removeMedia.reset();

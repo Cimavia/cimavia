@@ -1,8 +1,8 @@
 import { myPlanKeys, type ScheduledSessionDto } from "@cmv/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/lib/api";
 import { useUpsertFeedback } from "./useSessionFeedback";
 
@@ -130,5 +130,58 @@ describe("useUpsertFeedback — la séance en cache suit l'envoi", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.getQueryData(myPlanKeys.session("s-1"))).toBe(SESSION);
+  });
+});
+
+/** Hors ligne, un enregistrement attend le réseau (#948) : ce qui doit tenir jusqu'à son départ. */
+describe("useUpsertFeedback — enregistrement en attente du réseau (#948)", () => {
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true));
+  });
+
+  function offlineClient() {
+    act(() => onlineManager.setOnline(false));
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    return ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+  }
+
+  it("garde la pause quand l'écran du débrief est quitté puis rouvert", async () => {
+    upsertMock.mockResolvedValue({ id: "f-1" });
+    const wrapper = offlineClient();
+    const first = renderHook(() => useUpsertFeedback("s-1"), { wrapper });
+    act(() => first.result.current.mutate({ content: "Séance faite" }));
+    await waitFor(() => expect(first.result.current.isPaused).toBe(true));
+    first.unmount();
+
+    const reopened = renderHook(() => useUpsertFeedback("s-1"), { wrapper });
+
+    expect(reopened.result.current.isPaused).toBe(true);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(reopened.result.current.isPaused).toBe(false));
+  });
+
+  // Rejoués ensemble, le plus ancien pouvait arriver le dernier et écraser le texte le plus récent.
+  it("rejoue les enregistrements dans l'ordre : le dernier texte l'emporte", async () => {
+    let arrive = () => {};
+    upsertMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = () => resolve({ id: "f-1" });
+        }),
+    );
+    upsertMock.mockResolvedValue({ id: "f-1" });
+    const { result } = renderHook(() => useUpsertFeedback("s-1"), { wrapper: offlineClient() });
+    act(() => result.current.mutate({ content: "ancien" }));
+    act(() => result.current.mutate({ content: "nouveau" }));
+
+    act(() => onlineManager.setOnline(true));
+
+    await waitFor(() => expect(upsertMock).toHaveBeenCalledTimes(1));
+    expect(upsertMock.mock.calls[0]?.[1]).toEqual({ content: "ancien" });
+    act(() => arrive());
+    await waitFor(() => expect(upsertMock).toHaveBeenCalledTimes(2));
+    expect(upsertMock.mock.calls[1]?.[1]).toEqual({ content: "nouveau" });
   });
 });

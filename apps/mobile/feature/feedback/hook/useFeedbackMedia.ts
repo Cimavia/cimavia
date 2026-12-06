@@ -17,6 +17,7 @@ import { useState } from "react";
 import { athleteFeedbackApi, myFeedbackKeys } from "@/feature/feedback/api";
 import { FEEDBACK_MEDIA_PROFILE } from "@/feature/feedback/constant";
 import { myPlanKeys } from "@/feature/plan/api";
+import { usePausedMutation } from "@/shared/hook/usePausedMutation";
 import { useVoiceNoteUpload } from "@/shared/hook/useVoiceNoteUpload";
 import {
   StorageUploadError,
@@ -143,14 +144,21 @@ export function useAddFeedbackAudio(sessionId: string) {
  * depuis un autre appareil), et sans relecture sa vignette resterait là, à rendre le même 404 à
  * chaque essai. Sur une vraie panne, la relecture ne change rien — ou échoue, et le cache persisté
  * reste tel quel. L'échec lui-même se lit dans `error`, que la section affiche.
+ *
+ * `isPaused` dit qu'un retrait de la séance attend le réseau, lu dans le cache : il survit à
+ * l'écran quitté puis rouvert (`usePausedMutation`, #948).
  */
 export function useDeleteFeedbackMedia(sessionId: string) {
   const invalidate = useInvalidateFeedback(sessionId);
+  const mutationKey = ["feedback-media-removal", sessionId];
+  const isPaused = usePausedMutation(mutationKey);
 
-  return useMutation({
+  const mutation = useMutation({
+    mutationKey,
     mutationFn: (mediaId: string) => athleteFeedbackApi.deleteMedia(sessionId, mediaId),
     onSettled: invalidate,
   });
+  return { ...mutation, isPaused };
 }
 
 // Flux commun photo/vidéo/note vocale : URL signée → upload direct → rattachement. Le rattachement

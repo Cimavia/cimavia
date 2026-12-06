@@ -54,6 +54,34 @@ describe("useVoiceNoteUpload", () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
+  /**
+   * L'écran quitté puis rouvert monte un observateur neuf : la note restée en pause partira quand
+   * même, et la ligne qui le dit doit rester. Sans elle, l'athlète la réenregistrait.
+   */
+  it("garde la pause d'une note quand l'écran est quitté puis rouvert", async () => {
+    act(() => onlineManager.setOnline(false));
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const sameClient = ({ children }: Readonly<{ children: ReactNode }>) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const upload = vi.fn(async () => undefined);
+    const first = renderHook(() => useVoiceNoteUpload("scope-1", upload, vi.fn()), {
+      wrapper: sameClient,
+    });
+    act(() => first.result.current.send(note(1)));
+    await waitFor(() => expect(first.result.current.isPaused).toBe(true));
+    first.unmount();
+
+    const reopened = renderHook(() => useVoiceNoteUpload("scope-1", upload, vi.fn()), {
+      wrapper: sameClient,
+    });
+
+    expect(reopened.result.current.isPaused).toBe(true);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(reopened.result.current.isPaused).toBe(false));
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
   it("garde l'échec d'une note quand la suivante, relayée, réussit", async () => {
     const { result, sends } = renderUpload();
     const failure = new Error("stockage injoignable");

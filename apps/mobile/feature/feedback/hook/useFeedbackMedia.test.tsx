@@ -1,6 +1,6 @@
 import type { MediaBatch } from "@cmv/shared";
 import { MAX_FEEDBACK_PHOTOS, MAX_FEEDBACK_VIDEOS, MediaType, UploadMode } from "@cmv/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ImagePickerAsset } from "expo-image-picker";
 import type { ReactNode } from "react";
@@ -458,6 +458,35 @@ describe("useDeleteFeedbackMedia", () => {
     expect(result.current.error).toBe(failure);
     await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(3));
     invalidate.mockRestore();
+  });
+});
+
+// L'écran quitté puis rouvert garde la ligne d'un retrait qui partira au retour du réseau (#948).
+describe("useDeleteFeedbackMedia — retrait en attente du réseau (#948)", () => {
+  it("garde la pause quand l'écran est quitté puis rouvert", async () => {
+    vi.mocked(athleteFeedbackApi.deleteMedia).mockResolvedValue(undefined as never);
+    act(() => onlineManager.setOnline(false));
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const sameClient = ({ children }: Readonly<{ children: ReactNode }>) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    try {
+      const first = renderHook(() => useDeleteFeedbackMedia(SESSION_ID), { wrapper: sameClient });
+      act(() => first.result.current.mutate("md-1"));
+      await waitFor(() => expect(first.result.current.isPaused).toBe(true));
+      first.unmount();
+
+      const reopened = renderHook(() => useDeleteFeedbackMedia(SESSION_ID), {
+        wrapper: sameClient,
+      });
+
+      expect(reopened.result.current.isPaused).toBe(true);
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(reopened.result.current.isPaused).toBe(false));
+      expect(athleteFeedbackApi.deleteMedia).toHaveBeenCalledWith(SESSION_ID, "md-1");
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
   });
 });
 

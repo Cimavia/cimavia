@@ -7,7 +7,7 @@ import {
   ProblemType,
   type TrainingCapability,
 } from "@cmv/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useFocusEffect } from "expo-router";
 import { type EffectCallback, type ReactNode, useEffect } from "react";
@@ -289,6 +289,66 @@ describe("invalidation de la liste des fils", () => {
     await result.current.mutateAsync({ type: "TEXT", content: "Ok" }).catch(() => undefined);
 
     expect(isInvalidated(messageKeys.conversations("coach"))).toBe(invalidated);
+  });
+});
+
+/** Hors ligne, un envoi attend le réseau (#948) : ce qui doit tenir jusqu'à son départ. */
+describe("useSendMessage — envoi en attente du réseau (#948)", () => {
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true));
+  });
+
+  function offlineClient() {
+    act(() => onlineManager.setOnline(false));
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    return wrapper;
+  }
+
+  // Un fil rouvert monte un observateur neuf : sans le cache, il ne savait rien de l'envoi en
+  // pause, et l'athlète renvoyait un message que son coach recevait deux fois.
+  it("garde la pause d'un envoi quand le fil est quitté puis rouvert", async () => {
+    sendMessageMock.mockResolvedValue({ id: "m1" });
+    const wrapper = offlineClient();
+    const first = renderHook(() => useSendMessage("c1"), { wrapper });
+    act(() => first.result.current.mutate({ type: "TEXT", content: "Séance faite" }));
+    await waitFor(() => expect(first.result.current.isPaused).toBe(true));
+    first.unmount();
+
+    const reopened = renderHook(() => useSendMessage("c1"), { wrapper });
+
+    expect(reopened.result.current.isPaused).toBe(true);
+    // Un autre fil n'a rien en attente.
+    expect(renderHook(() => useSendMessage("c2"), { wrapper }).result.current.isPaused).toBe(false);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(reopened.result.current.isPaused).toBe(false));
+    expect(sendMessageMock).toHaveBeenCalledOnce();
+  });
+
+  // Rejoués ensemble au retour du réseau, trois messages écrits dans l'ordre arrivaient dans le
+  // désordre : le second ne part qu'une fois le premier arrivé.
+  it("rejoue les envois d'un fil dans l'ordre, l'un après l'autre", async () => {
+    let arrive = () => {};
+    sendMessageMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = () => resolve({ id: "m1" });
+        }),
+    );
+    sendMessageMock.mockResolvedValue({ id: "m2" });
+    const { result } = renderHook(() => useSendMessage("c1"), { wrapper: offlineClient() });
+    act(() => result.current.mutate({ type: "TEXT", content: "un" }));
+    act(() => result.current.mutate({ type: "TEXT", content: "deux" }));
+
+    act(() => onlineManager.setOnline(true));
+
+    await waitFor(() => expect(sendMessageMock).toHaveBeenCalledTimes(1));
+    expect(sendMessageMock.mock.calls[0]?.[1]).toMatchObject({ content: "un" });
+    act(() => arrive());
+    await waitFor(() => expect(sendMessageMock).toHaveBeenCalledTimes(2));
+    expect(sendMessageMock.mock.calls[1]?.[1]).toMatchObject({ content: "deux" });
   });
 });
 
