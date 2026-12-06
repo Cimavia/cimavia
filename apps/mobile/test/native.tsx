@@ -337,6 +337,7 @@ vi.mock("expo-notifications", () => ({
   getNotificationChannelAsync: vi.fn(async () => null),
   getPresentedNotificationsAsync: vi.fn(async () => []),
   AndroidImportance: { NONE: 2, HIGH: 6, MAX: 7 },
+  AndroidNotificationVisibility: { UNKNOWN: 0, PUBLIC: 1, PRIVATE: 2, SECRET: 3 },
   SchedulableTriggerInputTypes: { TIME_INTERVAL: "timeInterval" },
 }));
 
