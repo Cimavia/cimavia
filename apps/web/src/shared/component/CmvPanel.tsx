@@ -203,14 +203,14 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
    * rejoue l'effet d'un panneau monté ouvert : le focus rendu à l'opener entre les deux, le champ
    * `autoFocus` le perdait au profit du panneau.
    */
-  const resumeRef = useRef<HTMLElement | null>(null);
+  const resumeRef = useRef<Focusable | null>(null);
 
   /**
    * Ce qui avait le focus quand le panneau s'est ouvert, lu AU RENDU qui l'ouvre : un champ
    * `autoFocus` du panneau le prend pendant le commit, avant tout effet, et passerait pour l'opener.
    * Le double rendu du mode strict relit la même valeur.
    */
-  const opener = useRef<HTMLElement | null>(null);
+  const opener = useRef<Focusable | null>(null);
   const wasOpen = useRef(false);
   if (open !== wasOpen.current) {
     wasOpen.current = open;
@@ -263,10 +263,10 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
    */
   useLayoutEffect(() => {
     if (!open) return;
-    const root = rootRef.current;
-    const panel = panelRef.current;
-    if (root == null || panel == null) return;
-    const release = inertOutside(root);
+    // Ouvert, le `<dialog>` est rendu, et React pose ses `ref` avant les effets de mise en page.
+    const panel = panelRef.current as HTMLDialogElement;
+    // Son parent est la racine du panneau, fond compris : tout le reste s'éteint.
+    const release = inertOutside(panel.parentElement);
     openers.set(panel, opener.current);
     const resume = resumeRef.current;
     resumeRef.current = null;
@@ -283,7 +283,7 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
     return () => {
       panel.removeEventListener("keydown", trapTab);
       const active = document.activeElement;
-      resumeRef.current = panel.contains(active) ? (active as HTMLElement) : null;
+      resumeRef.current = panel.contains(active) ? (active as Focusable) : null;
       release();
       giveFocusBack(back);
     };
@@ -300,15 +300,19 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
  * `body`. Le second essai ne vient que dans ce cas : un appelant qui a placé le focus lui-même (la
  * cloche) le garde.
  */
-function giveFocusBack(opener: HTMLElement | null) {
+function giveFocusBack(opener: Focusable | null) {
   returnTarget(opener)?.focus();
   queueMicrotask(() => {
     if (document.activeElement === document.body) returnTarget(opener)?.focus();
   });
 }
 
-function focusedElement(): HTMLElement | null {
-  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+/** Ce qui prend le focus : un élément HTML ou SVG — tous deux ont `focus()`. */
+type Focusable = Element & HTMLOrSVGElement;
+
+// Seul un élément focalisable peut avoir le focus ; sans focus, `null`.
+function focusedElement(): Focusable | null {
+  return document.activeElement as Focusable | null;
 }
 
 /**
@@ -316,18 +320,18 @@ function focusedElement(): HTMLElement | null {
  * séance planifiée monte un panneau « chargement », puis le vrai à l'arrivée des données. Le second
  * s'ouvre le focus sur le premier, qui disparaît ; c'est l'opener du premier qu'il faut lui rendre.
  */
-const openers = new WeakMap<Element, HTMLElement | null>();
+const openers = new WeakMap<Element, Focusable | null>();
 
 /**
  * Où rendre le focus : l'opener s'il est encore là, sinon celui du panneau qui le contenait, et
  * ainsi de suite. `closest` marche aussi dans un sous-arbre détaché. Un opener démonté sans panneau
  * (la ligne supprimée, la bascule de la cloche) : rien à rendre.
  */
-function returnTarget(opener: HTMLElement | null): HTMLElement | null {
-  let candidate = opener;
+function returnTarget(opener: Focusable | null): Focusable | null | undefined {
+  let candidate: Focusable | null | undefined = opener;
   while (candidate != null && !candidate.isConnected) {
-    const panel = candidate.closest('dialog[aria-modal="true"]');
-    candidate = panel == null ? null : (openers.get(panel) ?? null);
+    const panel: Element | null = candidate.closest('dialog[aria-modal="true"]');
+    candidate = panel == null ? null : openers.get(panel);
   }
   return candidate;
 }

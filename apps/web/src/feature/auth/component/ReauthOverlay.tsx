@@ -53,10 +53,7 @@ export function ReauthOverlay({ owner }: Readonly<ReauthOverlayProps>) {
    * cloche, sorti par un portail, y échappait. Caché sous le voile, il retenait Tab dans sa boucle
    * (#931), et le mot de passe n'était plus atteignable.
    */
-  useLayoutEffect(
-    () => (dialogRef.current == null ? undefined : inertOutside(dialogRef.current)),
-    [],
-  );
+  useLayoutEffect(() => inertOutside(dialogRef.current), []);
 
   /**
    * Purge et part, sans rien demander. `ignoreBlocker` : quand un AUTRE compte a pris la session,

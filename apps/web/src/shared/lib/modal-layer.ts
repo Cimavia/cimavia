@@ -26,11 +26,12 @@ const LIVE_LAYER_SELECTOR = "[data-live-layer]";
  * ajouté à côté APRÈS l'ouverture n'est pas couvert ; ce qui s'ajoute À L'INTÉRIEUR d'un frère
  * éteint hérite, lui, de son inertie.
  */
-export function inertOutside(element: HTMLElement): () => void {
+export function inertOutside(element: Element | null): () => void {
   const held: Element[] = [];
-  for (let node = element; node !== document.body; ) {
+  // Un élément absent — un `ref` pas encore posé — ou détaché n'a rien autour à éteindre.
+  let node = element;
+  while (node?.parentElement != null && node !== document.body) {
     const parent = node.parentElement;
-    if (parent == null) break;
     for (const sibling of parent.children) {
       if (sibling !== node && !sibling.matches(LIVE_LAYER_SELECTOR) && hold(sibling)) {
         held.push(sibling);

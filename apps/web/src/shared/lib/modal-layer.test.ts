@@ -44,6 +44,16 @@ describe("inertOutside", () => {
 
     expect(screen.hasAttribute("inert")).toBe(true);
   });
+
+  /** Un `ref` pas encore posé, ou un calque déjà sorti du document : rien autour à éteindre. */
+  it("n'éteint rien autour d'un élément absent ou détaché", () => {
+    const screen = section("ecran");
+
+    inertOutside(null);
+    inertOutside(document.createElement("section"));
+
+    expect(screen.hasAttribute("inert")).toBe(false);
+  });
 });
 
 /** Un conteneur focalisable, rempli de `html`, posé dans `body`. */
@@ -85,6 +95,18 @@ describe("wrapTab", () => {
     wrapTab(panel, true);
 
     expect(document.activeElement?.textContent).toBe("Premier");
+  });
+
+  /** Sans nom, un bouton radio ne forme de groupe avec personne : Tab s'y arrête. */
+  it("tient un bouton radio sans nom pour un bord", () => {
+    const panel = container(
+      '<input type="radio" name="mode" checked /><input type="radio" aria-label="Seul" />',
+    );
+    panel.focus();
+
+    wrapTab(panel, true);
+
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Seul");
   });
 
   /** Sans option, `checkVisibility` répond « visible » pour `visibility: hidden`. */
