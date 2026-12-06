@@ -252,9 +252,9 @@ describe("LoginScreen — les liens", () => {
     ["auth.login.forgot", "/forgot-password"],
     ["auth.login.toRegister", "/register"],
   ])("%s mène à %s", (label, destination) => {
-    const { getByText } = renderRn(<LoginScreen />);
+    const { getByRole } = renderRn(<LoginScreen />);
 
-    press(getByText(label));
+    press(getByRole("link", { name: label }));
 
     expect(router.push).toHaveBeenCalledWith(destination);
   });

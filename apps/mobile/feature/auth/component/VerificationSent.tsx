@@ -46,7 +46,11 @@ export function VerificationSent({ email }: Readonly<{ email: string }>) {
         onPress={onResend}
         disabled={resend === "sending"}
       />
-      <Pressable onPress={() => router.push("/login")} className="items-center py-2">
+      <Pressable
+        onPress={() => router.push("/login")}
+        accessibilityRole="link"
+        className="items-center py-2"
+      >
         <CmvText className="font-semibold text-cmv-accent-on">
           {t("auth.verificationSent.toLogin")}
         </CmvText>

@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VerificationSent } from "@/feature/auth/component/VerificationSent";
 import { authClient } from "@/shared/lib/auth";
-import { pressButton, renderRn } from "@/test/render";
+import { press, pressButton, renderRn } from "@/test/render";
 
 vi.mock("@/shared/lib/auth", () => ({
   authClient: { sendVerificationEmail: vi.fn() },
@@ -68,9 +68,9 @@ describe("VerificationSent (mobile) — l'e-mail à ouvrir (#270)", () => {
   });
 
   it("mène à la connexion", () => {
-    const { getByText } = renderRn(<VerificationSent email={EMAIL} />);
+    const { getByRole } = renderRn(<VerificationSent email={EMAIL} />);
 
-    getByText("auth.verificationSent.toLogin").click();
+    press(getByRole("link", { name: "auth.verificationSent.toLogin" }));
 
     expect(router.push).toHaveBeenCalledWith("/login");
   });

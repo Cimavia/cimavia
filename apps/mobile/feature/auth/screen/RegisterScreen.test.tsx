@@ -227,9 +227,9 @@ describe("RegisterScreen (mobile)", () => {
   });
 
   it("mène à la connexion", () => {
-    const { getByText } = renderRn(<RegisterScreen />);
+    const { getByRole } = renderRn(<RegisterScreen />);
 
-    press(getByText("auth.register.toLogin"));
+    press(getByRole("link", { name: "auth.register.toLogin" }));
 
     expect(router.push).toHaveBeenCalledWith("/login");
   });

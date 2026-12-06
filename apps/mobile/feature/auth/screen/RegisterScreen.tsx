@@ -229,7 +229,11 @@ export function RegisterScreen() {
           <LegalConsent />
         </>
       )}
-      <Pressable onPress={() => router.push("/login")} className="items-center py-2">
+      <Pressable
+        onPress={() => router.push("/login")}
+        accessibilityRole="link"
+        className="items-center py-2"
+      >
         <CmvText className="font-semibold text-cmv-accent-on">{t("auth.register.toLogin")}</CmvText>
       </Pressable>
     </ScrollView>
