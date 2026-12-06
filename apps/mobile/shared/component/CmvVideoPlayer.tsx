@@ -20,6 +20,7 @@ import {
 } from "@/shared/lib/playback-report";
 import { suspendVideoThumbnails } from "@/shared/lib/video-thumbnail";
 import { CmvText } from "./CmvText";
+import { MEDIA_TONE, type MediaTone } from "./media-tone";
 
 // Ce que l'ouverture peut rater, et que l'utilisateur doit voir plutôt que subir.
 type OpenFailure = "refresh" | "player";
@@ -45,6 +46,11 @@ type CmvVideoPlayerProps = {
   containerClassName?: string;
   // Cadre de la vignette, quand elle existe. Par défaut celui de la bulle de la maquette : 16/10.
   thumbnailClassName?: string;
+  /**
+   * Le fond sous la pastille et son message d'échec (#949) : une carte, ou l'aplat d'une bulle à
+   * soi. La vignette, elle, porte son propre voile sombre et ne change pas.
+   */
+  tone?: MediaTone | undefined;
 };
 
 /**
@@ -65,8 +71,10 @@ export function CmvVideoPlayer({
   resolveUrl,
   containerClassName = "flex-row items-center gap-2",
   thumbnailClassName = "h-[120px] w-48 overflow-hidden rounded-lg",
+  tone = "card",
 }: Readonly<CmvVideoPlayerProps>) {
   const { t } = useTranslation();
+  const colors = MEDIA_TONE[tone];
   const thumbnail = useVideoThumbnail(mediaId, resolveUrl, durationSeconds);
   // L'URL avec laquelle le lecteur démarre ; `null` = fermé.
   const [source, setSource] = useState<string | null>(null);
@@ -113,13 +121,13 @@ export function CmvVideoPlayer({
           className={containerClassName}
         >
           {opening ? (
-            <ActivityIndicator color={cmvColors.text.hi} />
+            <ActivityIndicator color={colors.icon} />
           ) : (
-            <Ionicons name="play-circle" size={22} color={cmvColors.text.hi} />
+            <Ionicons name="play-circle" size={22} color={colors.icon} />
           )}
-          <CmvText className="text-cmv-text-hi">{t("media.video.label")}</CmvText>
+          <CmvText className={colors.text}>{t("media.video.label")}</CmvText>
           {duration == null ? null : (
-            <CmvText className="text-cmv-text-mid text-xs">{duration}</CmvText>
+            <CmvText className={`${colors.muted} text-xs`}>{duration}</CmvText>
           )}
         </Pressable>
       ) : (
@@ -158,7 +166,7 @@ export function CmvVideoPlayer({
       )}
 
       {failure == null ? null : (
-        <CmvText className="text-cmv-error-on text-xs">
+        <CmvText className={`${colors.error} text-xs`}>
           {failure === "refresh" ? t("media.video.refreshError") : t("media.video.openError")}
         </CmvText>
       )}

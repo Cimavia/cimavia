@@ -1,7 +1,7 @@
 import { type AthleteRow, InvoiceState } from "@cmv/shared";
 import { router } from "expo-router";
 import { createInstance } from "i18next";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AthleteRowCard } from "@/feature/dashboard/component/AthleteRowCard";
@@ -21,9 +21,7 @@ vi.mock("@/shared/component", async (importOriginal) => {
     CmvBadge: ({ label, variant }: Readonly<{ label: string; variant: string }>) => (
       <span data-variant={variant}>{label}</span>
     ),
-    CmvText: ({ className, children }: Readonly<{ className?: string; children?: ReactNode }>) => (
-      <span data-class={className}>{children}</span>
-    ),
+    CmvText: (await import("@/test/cmv-text-double")).CmvTextWithClass,
   };
 });
 

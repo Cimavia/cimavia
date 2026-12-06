@@ -1,4 +1,5 @@
 import type { VoiceNoteCue } from "@cmv/shared";
+import { cmvColors } from "@cmv/tokens";
 import * as Sentry from "@sentry/react-native";
 import { act, waitFor } from "@testing-library/react";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
@@ -7,6 +8,13 @@ import { View } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushLayout, grab, press, renderRn, stubLayoutWidth, tap } from "@/test/render";
 import { CmvAudioPlayer } from "./CmvAudioPlayer";
+import type { MediaTone } from "./media-tone";
+
+// NativeWind ne pose pas `className` dans le DOM de test : le texte l'expose sur `data-class`, pour
+// que la couleur d'une note sur l'aplat d'une bulle à soi se lise (#949).
+vi.mock("./CmvText", async () => ({
+  CmvText: (await import("@/test/cmv-text-double")).CmvTextWithClass,
+}));
 
 const FIRST = "https://s3.test/note.m4a?X-Amz-Date=120000";
 const SECOND = "https://s3.test/note.m4a?X-Amz-Date=120010";
@@ -61,11 +69,18 @@ function playButton(container: HTMLElement): Element {
 function setup(
   resolveUrl = vi.fn(async (): Promise<string | null> => FRESH),
   initialCue?: VoiceNoteCue,
+  tone?: MediaTone,
 ) {
   let current = FIRST;
   let cue = initialCue;
   const element = () => (
-    <CmvAudioPlayer url={current} durationSeconds={90} resolveUrl={resolveUrl} cue={cue} />
+    <CmvAudioPlayer
+      url={current}
+      durationSeconds={90}
+      resolveUrl={resolveUrl}
+      cue={cue}
+      tone={tone}
+    />
   );
   const view = renderRn(element());
   const rerenderWith = (url: string) => {
@@ -102,8 +117,12 @@ function setup(
  * n'en a pas (#712) ; les cas qui parlent du lecteur partent de là — on la lance, puis on la met en
  * pause —, les appels du lecteur étant ensuite effacés.
  */
-async function engaged(resolveUrl?: Parameters<typeof setup>[0], initialCue?: VoiceNoteCue) {
-  const view = setup(resolveUrl, initialCue);
+async function engaged(
+  resolveUrl?: Parameters<typeof setup>[0],
+  initialCue?: VoiceNoteCue,
+  tone?: MediaTone,
+) {
+  const view = setup(resolveUrl, initialCue, tone);
   press(playButton(view.container));
   await waitFor(() => expect(player.play).toHaveBeenCalledTimes(1));
   view.push({ playing: true });
@@ -371,6 +390,42 @@ describe("CmvAudioPlayer — lecture", () => {
 
     expect(player.seekTo).toHaveBeenCalledWith(0);
     expect(player.play).toHaveBeenCalled();
+  });
+});
+
+/**
+ * Sur l'aplat `accent-fill` d'une bulle à soi, seul le blanc tient AA : `text-hi` y tombe à 3.85:1,
+ * `error-on` à 1.91 (#949).
+ */
+describe("CmvAudioPlayer — sur l'aplat d'une bulle à soi (#949)", () => {
+  const WHITE = cmvColors.text["on-fill"];
+
+  it("passe le compteur et le bouton au blanc", () => {
+    const { container, getByText } = setup(undefined, undefined, "fill");
+
+    expect(getByText("1:30").getAttribute("data-class")).toContain("text-cmv-text-on-fill");
+    expect(playButton(container).firstElementChild?.getAttribute("data-color")).toBe(WHITE);
+  });
+
+  it("dit l'échec de lecture en blanc", async () => {
+    const resolveUrl = vi.fn(async (): Promise<string | null> => null);
+    const { getByText, push, untilUnavailable } = await engaged(resolveUrl, undefined, "fill");
+
+    push({ isLoaded: false, error: "403" });
+    await untilUnavailable();
+
+    expect(getByText("media.audio.unavailable").getAttribute("data-class")).toContain(
+      "text-cmv-text-on-fill",
+    );
+  });
+
+  it("garde les couleurs de carte hors d'une bulle à soi", () => {
+    const { container, getByText } = setup();
+
+    expect(getByText("1:30").getAttribute("data-class")).toContain("text-cmv-text-hi");
+    expect(playButton(container).firstElementChild?.getAttribute("data-color")).toBe(
+      cmvColors.text.hi,
+    );
   });
 });
 

@@ -16,7 +16,14 @@ import { type Href, router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 import { FileMessage } from "@/feature/message/component/FileMessage";
-import { CmvAudioPlayer, CmvImageViewer, CmvText, CmvVideoPlayer } from "@/shared/component";
+import {
+  CmvAudioPlayer,
+  CmvImageViewer,
+  CmvText,
+  CmvVideoPlayer,
+  MEDIA_TONE,
+  type MediaTone,
+} from "@/shared/component";
 import { useActingCapability } from "@/shared/hook/useExercisedCapability";
 import { formatDate } from "@/shared/util/date.util";
 
@@ -51,10 +58,12 @@ function MediaContent({
   message,
   resolveMediaUrl,
   voiceNoteCue,
+  tone,
 }: Readonly<{
   message: MessageDto;
   resolveMediaUrl: ResolveMediaUrl;
   voiceNoteCue: VoiceNoteCue | undefined;
+  tone: MediaTone;
 }>) {
   const { t } = useTranslation();
   const media = message.media;
@@ -68,6 +77,7 @@ function MediaContent({
           durationSeconds={media.durationSeconds}
           resolveUrl={() => resolveMediaUrl(message.id)}
           cue={voiceNoteCue}
+          tone={tone}
         />
       );
     case MessageType.IMAGE:
@@ -80,6 +90,7 @@ function MediaContent({
           durationSeconds={media.durationSeconds}
           sizeBytes={media.sizeBytes}
           resolveUrl={() => resolveMediaUrl(message.id)}
+          tone={tone}
         />
       );
     case MessageType.FILE:
@@ -88,13 +99,18 @@ function MediaContent({
           messageId={message.id}
           media={media}
           resolveUrl={() => resolveMediaUrl(message.id)}
+          tone={tone}
         />
       );
     default:
       // Un type que cette version ne connaît pas — un binaire resté en arrière quand l'API en a
       // appris un (#771). Le rendre en lecteur vidéo, comme avant, donnait une pastille qui ne
       // lisait rien ; il se DIT, et la mise à jour de l'app le montrera.
-      return <CmvText className="text-cmv-text-mid text-xs">{t("messages.unsupported")}</CmvText>;
+      return (
+        <CmvText className={`${MEDIA_TONE[tone].muted} text-xs`}>
+          {t("messages.unsupported")}
+        </CmvText>
+      );
   }
 }
 
@@ -215,6 +231,8 @@ export function MessageBubble({
           message={message}
           resolveMediaUrl={resolveMediaUrl}
           voiceNoteCue={voiceNoteCue}
+          // Sur l'aplat d'une bulle à soi, le média passe au blanc comme le texte (#949).
+          tone={mine ? "fill" : "card"}
         />
       )}
     </View>

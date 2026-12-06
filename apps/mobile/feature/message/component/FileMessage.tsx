@@ -5,7 +5,7 @@ import { getNetworkStateAsync } from "expo-network";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { CmvText } from "@/shared/component";
+import { CmvText, MEDIA_TONE, type MediaTone } from "@/shared/component";
 import { openMessageFile } from "@/shared/lib/message-file";
 import type { OpenFileOutcome } from "@/shared/lib/open-file";
 
@@ -14,6 +14,8 @@ type FileMessageProps = {
   media: MessageMediaDto;
   /** L'URL de lecture, re-signée si celle du fil a expiré (#304). */
   resolveUrl: () => Promise<string | null>;
+  /** Le fond sous le fichier (#949) : une carte, ou l'aplat d'une bulle à soi. */
+  tone?: MediaTone | undefined;
 };
 
 /**
@@ -31,8 +33,17 @@ async function isOnline(): Promise<boolean> {
  * le dessine. Au tap, il est descendu puis remis au lecteur PDF de l'appareil — il ne se lit pas
  * dans la bulle.
  */
-export function FileMessage({ messageId, media, resolveUrl }: Readonly<FileMessageProps>) {
+export function FileMessage({
+  messageId,
+  media,
+  resolveUrl,
+  tone = "card",
+}: Readonly<FileMessageProps>) {
   const { t } = useTranslation();
+  const colors = MEDIA_TONE[tone];
+  // L'icône garde le rouge du PDF sur une carte ; sur l'aplat, `error-on` sur `error-soft` tombe à
+  // 1.88:1, et le blanc y tient 4.50 (≥ 3:1 pour une icône seule).
+  const iconColor = tone === "fill" ? colors.icon : cmvColors.error.on;
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<Exclude<OpenFileOutcome, "opened"> | null>(null);
   const size = fileSizeOf(media.sizeBytes);
@@ -56,16 +67,16 @@ export function FileMessage({ messageId, media, resolveUrl }: Readonly<FileMessa
       >
         <View className="h-9 w-9 items-center justify-center rounded-lg bg-cmv-error-soft">
           {opening ? (
-            <ActivityIndicator color={cmvColors.error.on} />
+            <ActivityIndicator color={iconColor} />
           ) : (
-            <Ionicons name="document-text-outline" size={18} color={cmvColors.error.on} />
+            <Ionicons name="document-text-outline" size={18} color={iconColor} />
           )}
         </View>
         <View className="min-w-0 flex-1">
-          <CmvText className="font-semibold text-cmv-text-hi" numberOfLines={1}>
+          <CmvText className={`font-semibold ${colors.text}`} numberOfLines={1}>
             {media.fileName}
           </CmvText>
-          <CmvText className="text-cmv-text-mid text-xs">
+          <CmvText className={`${colors.muted} text-xs`}>
             {t(FILE_SIZE_LABEL_KEY[size.unit], { value: size.value })}
           </CmvText>
         </View>
@@ -73,7 +84,7 @@ export function FileMessage({ messageId, media, resolveUrl }: Readonly<FileMessa
 
       {/* L'échec se dit SOUS la bulle : le mobile n'a pas de toasts. */}
       {failure == null ? null : (
-        <CmvText className="text-cmv-error-on text-xs">
+        <CmvText className={`${colors.error} text-xs`}>
           {failure === "offline" ? t("messages.file.offline") : t("messages.file.openError")}
         </CmvText>
       )}

@@ -1,4 +1,5 @@
 import { MessageAttachmentType, type MessageDto } from "@cmv/shared";
+import { cmvColors } from "@cmv/tokens";
 import { router } from "expo-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MessageBubble } from "@/feature/message/component/MessageBubble";
@@ -11,9 +12,18 @@ vi.mock("@/shared/hook/useExercisedCapability", () => ({ useActingCapability: vi
 // casse — hors d'atteinte sans pont natif. Le double la demande au tap : ce qui s'éprouve ici est
 // QUEL média la bulle fait re-signer.
 vi.mock("@/shared/component/CmvAudioPlayer", () => ({
-  CmvAudioPlayer: ({ resolveUrl }: { resolveUrl: () => Promise<string | null> }) => (
-    <button type="button" data-audio onClick={() => void resolveUrl()} />
-  ),
+  CmvAudioPlayer: ({
+    resolveUrl,
+    tone,
+  }: {
+    resolveUrl: () => Promise<string | null>;
+    tone?: string;
+  }) => <button type="button" data-audio data-tone={tone} onClick={() => void resolveUrl()} />,
+}));
+// NativeWind ne pose pas `className` dans le DOM de test : le texte l'expose sur `data-class`, pour
+// que la couleur d'un média sur l'aplat d'une bulle à soi se lise (#949).
+vi.mock("@/shared/component/CmvText", async () => ({
+  CmvText: (await import("@/test/cmv-text-double")).CmvTextWithClass,
 }));
 
 /**
@@ -128,11 +138,65 @@ describe("MessageBubble — les médias", () => {
     durationSeconds: 12,
   };
 
-  function renderMedia(type: MessageDto["type"]) {
+  function renderMedia(type: MessageDto["type"], mine = false, served = media) {
     vi.mocked(useActingCapability).mockReturnValue("athlete");
-    const dto = { ...message(null), type, content: null, media } as MessageDto;
-    return renderRn(<MessageBubble message={dto} mine={false} resolveMediaUrl={noResolve} />);
+    const dto = { ...message(null), type, content: null, media: served } as MessageDto;
+    return renderRn(<MessageBubble message={dto} mine={mine} resolveMediaUrl={noResolve} />);
   }
+
+  const classOf = (element: Element) => element.getAttribute("data-class") ?? "";
+  const pdf = { ...media, fileName: "plan.pdf", mimeType: "application/pdf", sizeBytes: 2_048 };
+
+  /**
+   * Sur l'aplat `accent-fill` d'une bulle à soi, seul le blanc tient AA (4.58:1) : `text-hi` y
+   * tombe à 3.85, `text-mid` à 2.22. Le média suit le texte de la bulle (#949).
+   */
+  describe("sur l'aplat d'une bulle à soi (#949)", () => {
+    const WHITE = cmvColors.text["on-fill"];
+
+    it("passe le nom, la taille et l'icône d'un fichier au blanc", () => {
+      const { getByText, container } = renderMedia("FILE", true, pdf);
+
+      expect(classOf(getByText("plan.pdf"))).toContain("text-cmv-text-on-fill");
+      expect(classOf(getByText("common.fileSize.kilobytes"))).toContain("text-cmv-text-on-fill");
+      expect(container.querySelector("[data-icon]")?.getAttribute("data-color")).toBe(WHITE);
+    });
+
+    it("passe la pastille vidéo sans vignette au blanc, durée comprise", () => {
+      const { getByText, container } = renderMedia("VIDEO", true);
+
+      expect(classOf(getByText("media.video.label"))).toContain("text-cmv-text-on-fill");
+      expect(classOf(getByText("0:12"))).toContain("text-cmv-text-on-fill");
+      expect(container.querySelector('[data-icon="play-circle"]')?.getAttribute("data-color")).toBe(
+        WHITE,
+      );
+    });
+
+    it("pose la note vocale sur l'aplat", () => {
+      const { container } = renderMedia("AUDIO", true);
+
+      expect(container.querySelector("[data-audio]")?.getAttribute("data-tone")).toBe("fill");
+    });
+
+    it("dit un type inconnu en blanc", () => {
+      const { getByText } = renderMedia("STICKER" as MessageDto["type"], true);
+
+      expect(classOf(getByText("messages.unsupported"))).toContain("text-cmv-text-on-fill");
+    });
+
+    it("garde les couleurs de carte dans une bulle reçue", () => {
+      const { getByText, container } = renderMedia("FILE", false, pdf);
+
+      expect(classOf(getByText("plan.pdf"))).toContain("text-cmv-text-hi");
+      expect(classOf(getByText("common.fileSize.kilobytes"))).toContain("text-cmv-text-mid");
+      expect(container.querySelector("[data-icon]")?.getAttribute("data-color")).toBe(
+        cmvColors.error.on,
+      );
+      expect(
+        renderMedia("AUDIO").container.querySelector("[data-audio]")?.getAttribute("data-tone"),
+      ).toBe("card");
+    });
+  });
 
   it("ne rend pas le texte d'un média", () => {
     expect(renderMedia("AUDIO").queryByText("bien joué")).toBeNull();
