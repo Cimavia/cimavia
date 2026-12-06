@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { inertOutside } from "@/shared/lib/modal-layer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { inertOutside, wrapTab } from "@/shared/lib/modal-layer";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -43,5 +43,61 @@ describe("inertOutside", () => {
     inertOutside(layer)();
 
     expect(screen.hasAttribute("inert")).toBe(true);
+  });
+});
+
+/** Un conteneur focalisable, rempli de `html`, posé dans `body`. */
+function container(html: string): HTMLElement {
+  const element = document.createElement("div");
+  element.tabIndex = -1;
+  element.innerHTML = html;
+  document.body.append(element);
+  return element;
+}
+
+describe("wrapTab", () => {
+  /**
+   * Chrome rend −1 pour ces trois-là sans `tabindex` : Maj+Tab depuis le panneau les manquait.
+   * jsdom ne focalise pas un lecteur : on regarde qui reçoit `focus()`.
+   */
+  it.each([
+    ["un lecteur audio", "<audio controls></audio>"],
+    ["un lecteur vidéo", "<video controls></video>"],
+    ["une zone éditable", '<div contenteditable="true"></div>'],
+  ])("tient %s sans tabindex pour un bord", (_, html) => {
+    const panel = container(`<button type="button">Premier</button>${html}`);
+    const last = panel.lastElementChild as HTMLElement;
+    Object.defineProperty(last, "tabIndex", { get: () => -1 });
+    const focus = vi.spyOn(last, "focus");
+    panel.focus();
+
+    wrapTab(panel, true);
+
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it("écarte un élément qu'un tabindex négatif sort de l'ordre", () => {
+    const panel = container(
+      '<button type="button">Premier</button><button type="button" tabindex="-1">Hors</button>',
+    );
+    panel.focus();
+
+    wrapTab(panel, true);
+
+    expect(document.activeElement?.textContent).toBe("Premier");
+  });
+
+  /** Sans option, `checkVisibility` répond « visible » pour `visibility: hidden`. */
+  it("écarte un élément en visibility hidden", () => {
+    const panel = container(
+      '<button type="button">Premier</button><button type="button">Caché</button>',
+    );
+    const hidden = panel.lastElementChild as HTMLElement;
+    hidden.checkVisibility = (options) => options?.visibilityProperty !== true;
+    panel.focus();
+
+    wrapTab(panel, true);
+
+    expect(document.activeElement?.textContent).toBe("Premier");
   });
 });

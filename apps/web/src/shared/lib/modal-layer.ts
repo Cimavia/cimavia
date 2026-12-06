@@ -87,22 +87,38 @@ const TABBABLE = [
 
 /**
  * Ce que Tab atteint dans `container`, dans l'ordre du document : ni un sous-arbre inerte, ni un
- * élément qui n'est pas rendu (`hidden`, `<details>` fermé), ni le bouton radio d'un groupe qui en
- * a un coché — Tab ne s'arrête que sur celui-là. Un bord mal lu laisserait le focus filer.
+ * élément qui n'est pas rendu (`hidden`, `<details>` fermé, `visibility: hidden`), ni le bouton
+ * radio d'un groupe qui en a un coché — Tab ne s'arrête que sur celui-là. Un bord mal lu laisserait
+ * le focus filer.
  */
 function tabbablesIn(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(TABBABLE)].filter(
     (candidate) =>
-      candidate.tabIndex >= 0 &&
+      inTabOrder(candidate) &&
       candidate.closest("[inert]") == null &&
       isRendered(candidate) &&
       !isSkippedRadio(candidate, container),
   );
 }
 
-// jsdom ne connaît pas `checkVisibility` : tout y est rendu.
+/**
+ * Sans attribut `tabindex`, ce que retient `TABBABLE` est atteignable par nature — Chrome rend
+ * pourtant `tabIndex === -1` pour un `<audio controls>`, un `<video controls>` ou un
+ * `contenteditable`, et le dernier champ du panneau n'était plus un bord.
+ */
+function inTabOrder(element: HTMLElement): boolean {
+  return !element.hasAttribute("tabindex") || element.tabIndex >= 0;
+}
+
+/**
+ * Sans option, `checkVisibility` tient pour visible un élément en `visibility: hidden`, que Tab
+ * saute. jsdom ne connaît pas `checkVisibility` : tout y est rendu.
+ */
 function isRendered(element: HTMLElement): boolean {
-  return typeof element.checkVisibility !== "function" || element.checkVisibility();
+  return (
+    typeof element.checkVisibility !== "function" ||
+    element.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true })
+  );
 }
 
 function isSkippedRadio(element: HTMLElement, container: HTMLElement): boolean {
