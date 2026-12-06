@@ -1,0 +1,32 @@
+language js
+
+// Un `Pressable` du mobile déclare son rôle d'accessibilité (#896). Sans lui, TalkBack et
+// VoiceOver lisent son texte sans dire qu'on peut le toucher, et le harnais de rendu ne le trouve
+// plus par `pressButton()` : #199 avait posé le rôle sur les composants partagés, et 35 cibles de
+// feature s'en étaient passées sans que rien le signale. `role` vaut `accessibilityRole` — le
+// dépôt écrit le second, mais c'est l'annonce qui compte, pas l'orthographe.
+//
+// Seule exemption : un `Pressable` retiré de l'accessibilité (`accessible={false}`), comme le fond
+// de la visionneuse d'image, qui ferme d'un tap ailleurs que sur son bouton nommé. Il n'annonce
+// rien, il n'a pas de rôle à dire.
+//
+// Limites assumées :
+// - Un rôle apporté par une décomposition (`{...props}`) n'est pas vu : la règle le signale, et
+//   l'écrire en clair suffit. Aucun `Pressable` du mobile ne s'en sert aujourd'hui.
+// - Seule la valeur `false` écrite telle quelle exempte : `accessible={!visible}` ou
+//   `accessible={visible === false}` sont signalés, ils peuvent valoir `true`.
+// - Seuls les attributs du `Pressable` lui-même comptent (`some`, et non `contains`) : un rôle posé
+//   sur un élément passé en prop (`left={<View role="img" />}`) ne l'exempte pas.
+// - Seul `Pressable` est visé : le mobile n'emploie ni `TouchableOpacity` ni ses frères.
+or {
+  JsxOpeningElement(name=$name, attributes=$attributes),
+  JsxSelfClosingElement(name=$name, attributes=$attributes)
+} as $element where {
+  $name <: `Pressable`,
+  not $attributes <: some or {
+    JsxAttribute(name=`accessibilityRole`),
+    JsxAttribute(name=`role`),
+    JsxAttribute(name=`accessible`, initializer=$hidden) where $hidden <: r"=\s*\{\s*false\s*\}"
+  },
+  register_diagnostic(span=$name, message="Un Pressable déclare son rôle d'accessibilité : sans lui, TalkBack et VoiceOver lisent son texte sans dire qu'on peut le toucher (#896).", severity="error")
+}
