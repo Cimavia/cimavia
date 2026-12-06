@@ -1086,3 +1086,11 @@ liste des domaines vivent dans l'index.
 > ouverte ») plutôt qu'une promesse que l'app ne tient pas (**HL-1**). Photos et vidéos n'en ont pas
 > besoin : elles ne passent pas par une mutation, échouent hors ligne, et le récapitulatif le dit.
 > Le web reste en l'état : le Coach y travaille au bureau, et `navigator.onLine` y est rarement faux.
+>
+> **Tranché en #948** (la pause se lit dans le CACHE, par clé) : le `isPaused` de `useMutation` ne
+> vaut que pour la mutation lancée par l'écran qui l'observe. Fil quitté puis rouvert, la ligne
+> disparaissait alors que l'envoi attendait toujours — et l'athlète renvoyait son message, en
+> double au retour du réseau. Chaque mutation hors ligne porte donc une `mutationKey` par cible
+> (fil, séance), et `usePausedMutation` lit le cache (`useIsMutating`). Le texte et le débrief
+> passent aussi en `scope` : sans lui, `resumePausedMutations` les rejoue EN PARALLÈLE, et un
+> ancien texte de débrief pouvait écraser le dernier.
