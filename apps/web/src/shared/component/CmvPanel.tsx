@@ -1,6 +1,5 @@
 import {
   type MouseEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -89,7 +88,7 @@ export function CmvPanel({
    */
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const { rootRef, panelRef, trapTab } = useModalPanel(open, onCloseRef);
+  const { rootRef, panelRef } = useModalPanel(open, onCloseRef);
   // La largeur pendant un glisser, avant d'être rendue à l'appelant : lui ne re-rend qu'à la fin.
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   // Refermé pendant un glisser (Échap, clic sur le fond) : la poignée part sans conclure, et son
@@ -143,17 +142,19 @@ export function CmvPanel({
         onClick={onClose}
         className="absolute inset-0 bg-cmv-bg-0/70"
       />
-      {/* `role="dialog"` : `aria-modal` n'a de sens que sur lui, et c'est ce qui dit au lecteur
-          d'écran que rien d'autre n'est atteignable. Un `aside` resterait une région annexe. */}
-      <aside
+      {/* Un `<dialog>` OUVERT par son attribut, jamais par `showModal` : rendu en place, sous les
+          toasts et la reconnexion (voir `modal-layer.ts`). `aria-modal` dit au lecteur d'écran que
+          rien d'autre n'est atteignable ; un `aside` resterait une région annexe. `m-0` et la
+          couleur héritée défont la feuille du navigateur, qui centre un dialogue et le peint en
+          noir sur blanc. */}
+      <dialog
         ref={panelRef}
-        role="dialog"
+        open
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        onKeyDown={trapTab}
         className={cn(
-          "relative flex h-full w-full flex-col border-cmv-border border-l bg-cmv-bg-1 shadow-xl focus:outline-none",
+          "relative m-0 flex h-full w-full flex-col border-cmv-border border-l bg-cmv-bg-1 text-[color:inherit] shadow-xl focus:outline-none",
           resizable == null && SIZE_CLASSES[size],
         )}
         // Bornée en CSS, aux mêmes bornes que la poignée : seul le panneau réglable lit la fenêtre.
@@ -181,7 +182,7 @@ export function CmvPanel({
             {footer}
           </footer>
         )}
-      </aside>
+      </dialog>
     </div>
   );
 }
@@ -194,7 +195,7 @@ export function CmvPanel({
  */
 function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDialogElement>(null);
   // L'identité de CETTE ouverture dans la pile : seul le panneau du dessus boucle Tab.
   const selfRef = useRef<object | null>(null);
 
@@ -243,9 +244,13 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
   }, [open, onCloseRef]);
 
   /**
-   * L'écran derrière devient inerte, le focus entre, et revient à l'opener à la fermeture. Effet de
-   * MISE EN PAGE : sa remise en état passe pendant le commit qui ferme, si bien qu'un appelant qui
-   * focalise lui-même après un `flushSync` (la cloche) trouve l'écran déjà rendu au clavier.
+   * L'écran derrière devient inerte, le focus entre, Tab boucle, et le focus revient à l'opener à
+   * la fermeture. Effet de MISE EN PAGE : sa remise en état passe pendant le commit qui ferme, si
+   * bien qu'un appelant qui focalise lui-même après un `flushSync` (la cloche) trouve l'écran déjà
+   * rendu au clavier.
+   *
+   * Tab s'écoute sur le panneau lui-même, et seul celui du dessus le boucle : le second panneau vit
+   * DANS le premier, son Tab remonte jusqu'à lui.
    */
   useLayoutEffect(() => {
     if (!open) return;
@@ -256,20 +261,21 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
     openers.set(panel, opener.current);
     if (!panel.contains(document.activeElement)) panel.focus();
     const back = opener.current;
+    const trapTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.defaultPrevented || openPanels.at(-1) !== selfRef.current) {
+        return;
+      }
+      if (wrapTab(panel, event.shiftKey)) event.preventDefault();
+    };
+    panel.addEventListener("keydown", trapTab);
     return () => {
+      panel.removeEventListener("keydown", trapTab);
       release();
       returnTarget(back)?.focus();
     };
   }, [open]);
 
-  function trapTab(event: ReactKeyboardEvent<HTMLElement>) {
-    if (event.key !== "Tab" || event.defaultPrevented || openPanels.at(-1) !== selfRef.current) {
-      return;
-    }
-    if (wrapTab(event.currentTarget, event.shiftKey)) event.preventDefault();
-  }
-
-  return { rootRef, panelRef, trapTab };
+  return { rootRef, panelRef };
 }
 
 function focusedElement(): HTMLElement | null {
@@ -277,7 +283,7 @@ function focusedElement(): HTMLElement | null {
 }
 
 /**
- * Ce qui a ouvert chaque panneau, par son `aside`. Un panneau peut en REMPLACER un autre : la
+ * Ce qui a ouvert chaque panneau, par son `<dialog>`. Un panneau peut en REMPLACER un autre : la
  * séance planifiée monte un panneau « chargement », puis le vrai à l'arrivée des données. Le second
  * s'ouvre le focus sur le premier, qui disparaît ; c'est l'opener du premier qu'il faut lui rendre.
  */
@@ -291,7 +297,7 @@ const openers = new WeakMap<Element, HTMLElement | null>();
 function returnTarget(opener: HTMLElement | null): HTMLElement | null {
   let candidate = opener;
   while (candidate != null && !candidate.isConnected) {
-    const panel = candidate.closest('[role="dialog"][aria-modal="true"]');
+    const panel = candidate.closest('dialog[aria-modal="true"]');
     candidate = panel == null ? null : (openers.get(panel) ?? null);
   }
   return candidate;
