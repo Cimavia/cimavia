@@ -6,6 +6,7 @@
     "logout": "Log out",
     "offline": "Offline — you're seeing the data from your last visit",
     "offlineSavedAt": "Offline — you're seeing the data retrieved on {{date}}",
+    "awaitingNetwork": "Offline: this will be sent once you're back online, as long as the app stays open.",
     "imageOffline": "Image unavailable offline",
     "imageUnavailable": "Image unavailable",
     "errorTitle": "Couldn't load",

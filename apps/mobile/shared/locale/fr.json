@@ -6,6 +6,7 @@
     "logout": "Se déconnecter",
     "offline": "Hors-ligne — tu vois les données de ton dernier passage",
     "offlineSavedAt": "Hors-ligne — tu vois les données récupérées le {{date}}",
+    "awaitingNetwork": "Hors ligne : l'envoi partira au retour du réseau, si l'app reste ouverte.",
     "imageOffline": "Image indisponible hors ligne",
     "imageUnavailable": "Image indisponible",
     "errorTitle": "Chargement impossible",
