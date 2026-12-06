@@ -91,7 +91,9 @@ vi.mock("expo-file-system", () => ({
 const { cacheDocument, localDocumentUri, purgeAllDocuments, purgePlansExcept, storeGeneration } =
   await import("./document-cache");
 
-const ROOT = `${DOCUMENTS}/plan-documents`;
+const ROOT = `${DOCUMENTS}/plan-documents-v2`;
+/** La racine d'avant #947, où un fichier tronqué peut porter son nom final. */
+const LEGACY_ROOT = `${DOCUMENTS}/plan-documents`;
 
 function fileDocument(overrides: Partial<ExerciseDocumentDto> = {}): ExerciseDocumentDto {
   return {
@@ -418,6 +420,39 @@ describe("purgePlansExcept", () => {
     }
 
     expect(directories.has(`${ROOT}/plan-2`)).toBe(false);
+  });
+});
+
+describe("racine d'une version précédente (#947)", () => {
+  /** Ce qu'une version d'avant a pu laisser : un fichier coupé sous son nom final. */
+  function legacyTruncated() {
+    new FakeDirectory(`${LEGACY_ROOT}/plan-1`).create();
+    files.add(`${LEGACY_ROOT}/plan-1/doc-1.pdf`);
+  }
+
+  it("ne sert pas un fichier écrit par une version précédente, et le redescend", async () => {
+    legacyTruncated();
+
+    expect(localDocumentUri("plan-1", fileDocument())).toBeNull();
+    await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(true);
+    expect(FakeFile.downloadFileAsync).toHaveBeenCalledOnce();
+  });
+
+  it("efface l'ancienne racine à la purge partielle", () => {
+    legacyTruncated();
+
+    purgePlansExcept(["plan-1"]);
+
+    expect(directories.has(LEGACY_ROOT)).toBe(false);
+    expect([...files]).toEqual([]);
+  });
+
+  it("efface l'ancienne racine à la purge totale", () => {
+    legacyTruncated();
+
+    purgeAllDocuments();
+
+    expect(directories.has(LEGACY_ROOT)).toBe(false);
   });
 });
 

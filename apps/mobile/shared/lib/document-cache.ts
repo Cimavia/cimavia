@@ -21,7 +21,15 @@ import { Directory, File, Paths } from "expo-file-system";
  * tomber l'écran.
  */
 
-const ROOT_DIRECTORY_NAME = "plan-documents";
+/**
+ * La racine porte une version (#947). Avant elle, un téléchargement coupé laissait sous son nom
+ * FINAL un fichier tronqué, que rien ne distingue d'un fichier entier : le téléchargement sûr ne
+ * protège que les fichiers à venir. Changer de racine abandonne d'un coup tout ce qu'une version
+ * précédente a écrit — chaque document redescend une fois, par le chemin sûr, à la première passe
+ * en ligne — et les purges effacent l'ancienne.
+ */
+const ROOT_DIRECTORY_NAME = "plan-documents-v2";
+const LEGACY_ROOT_DIRECTORY_NAMES = ["plan-documents"] as const;
 
 /**
  * L'ÉPOQUE du magasin : incrémentée à chaque purge totale, donc à chaque changement de compte.
@@ -201,6 +209,7 @@ function discard(file: File): void {
  * lui retirerait le fichier qu'elle écrit.
  */
 export function purgePlansExcept(keptPlanIds: readonly string[]): void {
+  discardLegacyRoots();
   try {
     const root = rootDirectory();
     if (!root.exists) return;
@@ -214,6 +223,21 @@ export function purgePlansExcept(keptPlanIds: readonly string[]): void {
     }
   } catch {
     // Purge ratée = de l'espace disque en trop, pas une donnée fausse. La passe suivante reprendra.
+  }
+}
+
+/**
+ * Les racines d'une version précédente du magasin, dont aucun fichier n'est plus lu. Chacune à
+ * part : celle qui résiste ne doit pas garder les suivantes.
+ */
+function discardLegacyRoots(): void {
+  for (const name of LEGACY_ROOT_DIRECTORY_NAMES) {
+    try {
+      const legacy = new Directory(Paths.document, name);
+      if (legacy.exists) legacy.delete();
+    } catch {
+      // De l'espace disque en trop, jamais un document faux : la passe suivante reprendra.
+    }
   }
 }
 
@@ -244,6 +268,7 @@ export function purgeAllDocuments(): void {
   // AVANT la suppression : ce qui compte est qu'aucune passe en vol ne se croie plus légitime,
   // même si l'effacement lui-même échoue.
   generation += 1;
+  discardLegacyRoots();
   try {
     const root = rootDirectory();
     if (root.exists) root.delete();
