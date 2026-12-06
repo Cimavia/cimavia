@@ -197,6 +197,16 @@ export const PUSH_ID_KEY = {
   [NotificationEntityType.COACH_ATHLETE]: "relationId",
 } as const satisfies Record<NotificationEntityType, string>;
 
+/**
+ * Le canal Android où tombent les push (#891). Envoyé par l'API avec chaque message, créé par
+ * l'app sous un nom traduit : sans lui, Expo ouvre son canal de repli, nommé « Miscellaneous » par
+ * une ressource Android que la langue du compte ne traduit pas.
+ *
+ * Identifiant **HISTORIQUE** dès sa première livraison, comme `PUSH_ID_KEY` : le canal créé sur un
+ * téléphone garde son id, en changer laisserait l'ancien orphelin dans les réglages.
+ */
+export const PUSH_CHANNEL_ID = "cimavia-activity";
+
 type PushIdKeyOf<T extends PersistedNotificationType> =
   (typeof PUSH_ID_KEY)[(typeof NOTIFICATION_ENTITY_TYPE)[T]];
 

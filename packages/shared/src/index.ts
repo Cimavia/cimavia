@@ -523,6 +523,7 @@ export {
   notificationEntityTypeSchema,
   notificationFilterSchema,
   notificationTypeSchema,
+  PUSH_CHANNEL_ID,
   PUSH_ID_KEY,
   unreadCountDtoSchema,
   updateNotificationEmailPreferencesSchema,
