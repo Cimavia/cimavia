@@ -537,3 +537,48 @@ liste des domaines vivent dans l'index.
 > `ariaLabelledBy` (libellé visible posé ailleurs par l'appelant, comme le nom d'un bénéficiaire
 > sur sa rangée d'accès) ou `ariaLabel`. Un sélecteur sans nom ne compile plus. Le mobile n'a pas
 > de sélecteur segmenté.
+
+---
+
+## Post-MVP — Le panneau latéral retient le focus ([#931](https://github.com/Cimavia/cimavia/issues/931))
+
+> **Tranché en [#931](https://github.com/Cimavia/cimavia/issues/931)** (`CmvPanel` modal par
+> `inert`, pas par `<dialog>`) : ouvert, le panneau rend inerte ce qui l'entoure — ses frères, à
+> chaque niveau, jusqu'à `body` —, boucle Tab et Maj+Tab sur lui, et rend le focus à ce qui l'a
+> ouvert. Il s'annonce `role="dialog"` + `aria-modal`, ce qui retire aussi l'`aside` (les tests le
+> cherchaient en `complementary`). Le `<dialog>` en `showModal` faisait tout cela sans code, mais il
+> pose le panneau dans la couche supérieure du navigateur, au-dessus de tout `z-index` :
+>
+> - **les toasts** (z-60) passaient dessous, inertes : l'erreur d'un enregistrement raté dans un
+>   panneau se serait affichée derrière lui ;
+> - **la fenêtre de reconnexion**, volontairement non modale (deux Échap ferment un `showModal`
+>   dans Chrome, même annulé), devenait inerte sous un panneau ouvert : l'écran était bloqué.
+>
+> Rendu en place, le panneau suit l'écran : sous une session perdue, `RoleGate` le rend inerte avec
+> lui. Deux panneaux superposés tiennent d'eux-mêmes : le second, monté dans le premier, n'éteint
+> que le reste du premier. Les calques qui doivent rester actifs se rendent dans `body` et portent
+> `LIVE_LAYER` (`shared/lib/modal-layer.ts`) : le conteneur des toasts et `ReauthOverlay`. Le second
+> n'en a besoin que sous le panneau de la cloche, qui sort par un portail et rend donc inerte toute
+> l'application. À l'inverse, ce panneau échappe à `RoleGate` : caché sous le voile d'une session
+> perdue, il retenait Tab dans sa boucle. `ReauthOverlay` rend donc inerte, lui aussi, tout ce qui
+> l'entoure. Trouvés à la relecture :
+>
+> - **Échap ne ferme le panneau que s'il part de lui** (ou d'un focus retombé sur `body`). Posé
+>   dans une fenêtre au-dessus — reconnexion, « Enregistrer les modifications ? » —, il fermait
+>   aussi le panneau caché derrière. Ce défaut précédait #931.
+> - **Un panneau qui en remplace un autre rend le focus à l'opener du premier** : la séance
+>   planifiée monte un panneau « chargement », puis le vrai. Le second s'ouvrait le focus sur le
+>   premier, qui disparaît, et le focus retombait sur `body` à la fermeture.
+>
+> Deux limites assumées :
+>
+> - **Un élément ajouté à côté du panneau APRÈS son ouverture n'est pas couvert** — ce qui s'ajoute
+>   à l'intérieur d'un frère éteint hérite de son inertie, c'est le cas courant (une liste qui se
+>   recharge derrière).
+> - **La boucle de Tab ne connaît que les bords**, lus comme le navigateur le ferait (élément rendu,
+>   bouton coché d'un groupe radio). Un bord qu'elle lirait mal passe par la barre d'adresse, puis
+>   l'inertie ramène au premier champ. Au clavier, les toasts restent hors d'atteinte sous un
+>   panneau : ils partent d'eux-mêmes.
+>
+> La cloche rend désormais son focus après un `flushSync` : le panneau ne libère l'écran qu'au
+> commit qui le ferme, et la cloche, inerte jusque-là, refusait le focus.
