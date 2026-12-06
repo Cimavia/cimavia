@@ -1,5 +1,6 @@
 import { fireEvent } from "@testing-library/react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { LIVE_LAYER } from "@/shared/lib/modal-layer";
 import { renderWithProviders } from "../../../test/render";
@@ -426,6 +427,46 @@ describe("CmvPanel — modal (#931), cas de bord", () => {
     const { user, getByRole } = renderWithProviders(<Swap />);
     await user.click(getByRole("button", { name: "Ouvrir" }));
     await user.click(getByRole("button", { name: "Charger" }));
+
+    await user.keyboard("{Escape}");
+
+    expect(getByRole("button", { name: "Ouvrir" })).toHaveFocus();
+  });
+
+  /**
+   * « Enregistrer les modifications ? » est un `showModal` porté par le panneau de la séance
+   * planifiée, que son parent DÉMONTE (il est toujours `open`) : React défait alors le panneau
+   * avant ses enfants, et le navigateur refuse le focus hors d'un dialogue encore modal. jsdom ne
+   * le refuse pas : un enfant qui reprend le focus en partant joue ce refus.
+   */
+  it("rend le focus à ce qui l'a ouvert même quand un enfant le retenait à la fermeture", async () => {
+    function Holder() {
+      const held = useRef<HTMLButtonElement>(null);
+      useLayoutEffect(() => () => held.current?.focus(), []);
+      return createPortal(
+        <button ref={held} type="button">
+          Enregistrer
+        </button>,
+        document.body,
+      );
+    }
+    function Guarded() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Ouvrir
+          </button>
+          {open ? (
+            <CmvPanel open title={OUTER} onClose={() => setOpen(false)}>
+              <Holder />
+            </CmvPanel>
+          ) : null}
+        </>
+      );
+    }
+    const { user, getByRole } = renderWithProviders(<Guarded />);
+    await user.click(getByRole("button", { name: "Ouvrir" }));
 
     await user.keyboard("{Escape}");
 

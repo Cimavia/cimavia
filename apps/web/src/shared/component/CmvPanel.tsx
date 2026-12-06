@@ -271,11 +271,26 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
     return () => {
       panel.removeEventListener("keydown", trapTab);
       release();
-      returnTarget(back)?.focus();
+      giveFocusBack(back);
     };
   }, [open]);
 
   return { rootRef, panelRef };
+}
+
+/**
+ * Rend le focus à l'opener, et le rend encore une fois le commit fini s'il s'est perdu entre-temps.
+ * React défait le panneau AVANT ses enfants : un `<dialog>` qu'il porte, ouvert en `showModal`
+ * (« Enregistrer les modifications ? »), est encore dans la couche supérieure quand ce nettoyage
+ * passe, et le navigateur refuse tout focus hors de lui. Le dialogue parti, le focus tombait sur
+ * `body`. Le second essai ne vient que dans ce cas : un appelant qui a placé le focus lui-même (la
+ * cloche) le garde.
+ */
+function giveFocusBack(opener: HTMLElement | null) {
+  returnTarget(opener)?.focus();
+  queueMicrotask(() => {
+    if (document.activeElement === document.body) returnTarget(opener)?.focus();
+  });
 }
 
 function focusedElement(): HTMLElement | null {
