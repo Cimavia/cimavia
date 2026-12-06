@@ -108,6 +108,12 @@ l'[index](../dette-technique.md).
 | ~~M-5~~ | ~~**Pas de presse-papier sur mobile**~~ : l'invitation se transmettait par `Share` (SMS, WhatsApp) et non par « Copier le code » comme la maquette. | ✅ | caduque en [#390](https://github.com/Cimavia/cimavia/issues/390) — il n'y a plus de code à transmettre, ni à copier ni à partager |
 | ~~M-6~~ | ~~**Le `buster` du cache persisté se bump à la main**~~ (`CACHE_SCHEMA_VERSION`, `shared/lib/query.tsx`) : rien ne forçait à y penser, et la panne ne se voit pas chez celui qui développe — son cache est toujours neuf. | ✅ | résolue en **#187** — le buster est la version du produit, lue par `currentAppVersion()` |
 
+### Post-MVP — Couleurs d'état (#37)
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~CE-1~~ | ~~**Le texte d'un média dans une bulle à soi garde ses couleurs de carte sur l'aplat `accent-fill`**~~ : `text-hi` à 3.85:1, `text-mid` à 2.22, `error-on` à 1.91 — compteur du lecteur audio, taille d'un fichier, pastille vidéo sans vignette, « format non pris en charge », erreurs de lecture. | ✅ | résolue en [#949](https://github.com/Cimavia/cimavia/issues/949) — un ton `fill` sur les médias, tout en blanc ; rail de lecture et icône de fichier compris |
+
 ## Livraison et déploiement
 
 ### P7 — Déploiement FR

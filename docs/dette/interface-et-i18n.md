@@ -164,7 +164,7 @@ liste des domaines vivent dans l'index.
 >   sélecteur mobile, le compteur de non-lus, les badges (onglet compris, dont l'aplat et le texte
 >   sont posés à la main, faute du thème) et l'aperçu de structure. Un aplat SANS texte (point,
 >   barre de progression, barre de toast) garde le `DEFAULT`, et le bandeau `warning`, clair, son
->   texte sombre. Reste les médias d'une bulle à soi (CE-1).
+>   texte sombre. Les médias d'une bulle à soi ont suivi en #949 (CE-1).
 
 > **Tranché en [#705](https://github.com/Cimavia/cimavia/issues/705)** (les compteurs du suivi
 > prennent la couleur de leur palier, `0` compris) : « Débriefs » et « Messages » non lus passent du
@@ -182,9 +182,24 @@ liste des domaines vivent dans l'index.
 >   `soft`, `line`, `on`) et sous la même règle de lint, sans sens d'état propre : il prolonge
 >   l'échelle au-delà du rouge. `violet-on` (`#C2ADEB`) tient 7.65:1 sur `surface-hi`.
 
-| # | Dette | Statut | Suivi |
-|---|---|---|---|
-| CE-1 | **Le texte d'un média dans une bulle à soi garde ses couleurs de carte sur l'aplat `accent-fill`** : `text-hi` à 3.85:1, `text-mid` à 2.22, `error-on` à 1.91. Sont touchés le compteur du lecteur audio, la taille d'un fichier, la pastille vidéo sans vignette, « format non pris en charge » et les erreurs de lecture. Le **nom** d'un fichier diverge : sur le web il ne fixe pas de couleur et hérite du blanc de la bulle (4.58, il passe), sur le mobile, qui n'hérite d'aucune couleur, il reste en `text-hi`. Il faut à ces composants une variante « sur aplat », sur les deux apps. Le texte d'une bulle, lui, est passé au blanc. | 🟡 | — *(issue proposée à la revue de la PR de #218)* |
+> **Tranché en [#949](https://github.com/Cimavia/cimavia/issues/949)** (un média posé sur l'aplat
+> d'une bulle à soi) : les médias prennent un **ton**, `card` ou `fill`, que la bulle choisit
+> (`mine`). La table `MEDIA_TONE` vit dans le `shared/component` de chaque app : le mobile y range
+> aussi les valeurs des icônes, que `Ionicons` lit sans className. Trois écarts à CE-1 :
+>
+> - **Tout le texte passe au blanc, erreurs comprises.** Sur `accent-fill`, aucune autre couleur de
+>   la palette ne tient 4.5:1 pour du texte. Un rouge d'erreur demanderait un aplat plus sombre, donc
+>   une autre bulle. L'échec se dit par sa phrase, comme sur un bouton plein.
+> - **Deux éléments non textuels manquaient à l'inventaire** (WCAG 1.4.11, ≥ 3:1) : le rail de
+>   la barre de lecture mobile (`border`, 2.66:1) passe à `bg-0` (4.21), et l'icône d'un fichier
+>   (`error-on` sur `error-soft`, 1.88:1) au blanc (4.50). Sur une carte, elle garde le rouge du PDF.
+>   Les icônes en `text-hi` tenaient 3:1 (3.85) mais passent au blanc avec leur texte.
+> - **Le web n'a pas de compteur à corriger** : ses notes et ses vidéos sont lues par les
+>   contrôles du navigateur, qui les dessine sur son propre fond. Seuls l'erreur de lecture, la
+>   taille et l'icône d'un fichier, et « format non pris en charge » changent. Le nom d'un fichier
+>   y hérite toujours du blanc de la bulle.
+
+*Résolues, à l'[archive](archive.md) : CE-1.*
 
 ---
 
