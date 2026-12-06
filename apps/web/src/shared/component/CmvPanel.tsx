@@ -1,6 +1,8 @@
 import {
   type MouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { CmvResizeHandle } from "@/shared/component/CmvResizeHandle";
 import { useViewportSize } from "@/shared/hook/useViewportSize";
+import { inertOutside, wrapTab } from "@/shared/lib/modal-layer";
 import { cn } from "@/shared/util/cn.util";
 import { clamp } from "@/shared/util/resize.util";
 
@@ -61,7 +64,10 @@ type CmvPanelProps = {
  */
 const openPanels: object[] = [];
 
-// Panneau latéral (slide-over) — support des formulaires exercice / séance (cf. maquette).
+/**
+ * Panneau latéral (slide-over) — support des formulaires exercice / séance (cf. maquette). Modal
+ * depuis #931 : voir `useModalPanel`.
+ */
 export function CmvPanel({
   open,
   title,
@@ -83,6 +89,7 @@ export function CmvPanel({
    */
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const { rootRef, panelRef, trapTab } = useModalPanel(open, onCloseRef);
   // La largeur pendant un glisser, avant d'être rendue à l'appelant : lui ne re-rend qu'à la fin.
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   // Refermé pendant un glisser (Échap, clic sur le fond) : la poignée part sans conclure, et son
@@ -110,25 +117,6 @@ export function CmvPanel({
     if (open) openedAt.current = Date.now();
   }, [open]);
 
-  // Échap ferme le panneau. Effet monté seulement quand le panneau est ouvert.
-  useEffect(() => {
-    if (!open) return;
-    // Une identité propre à CETTE ouverture — deux panneaux se distinguent par leur objet.
-    const self = {};
-    openPanels.push(self);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && openPanels.at(-1) === self) onCloseRef.current();
-    };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      // Inscrit par CETTE ouverture et retiré une seule fois : l'index est toujours trouvé.
-      openPanels.splice(openPanels.lastIndexOf(self), 1);
-    };
-  }, [open]);
-
   if (!open) return null;
 
   const resizable =
@@ -144,17 +132,28 @@ export function CmvPanel({
         };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" onClickCapture={absorbOpeningGesture}>
+    <div
+      ref={rootRef}
+      className="fixed inset-0 z-50 flex justify-end"
+      onClickCapture={absorbOpeningGesture}
+    >
       <button
         type="button"
         aria-label={t("common.close")}
         onClick={onClose}
         className="absolute inset-0 bg-cmv-bg-0/70"
       />
+      {/* `role="dialog"` : `aria-modal` n'a de sens que sur lui, et c'est ce qui dit au lecteur
+          d'écran que rien d'autre n'est atteignable. Un `aside` resterait une région annexe. */}
       <aside
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
+        onKeyDown={trapTab}
         className={cn(
-          "relative flex h-full w-full flex-col border-cmv-border border-l bg-cmv-bg-1 shadow-xl",
+          "relative flex h-full w-full flex-col border-cmv-border border-l bg-cmv-bg-1 shadow-xl focus:outline-none",
           resizable == null && SIZE_CLASSES[size],
         )}
         // Bornée en CSS, aux mêmes bornes que la poignée : seul le panneau réglable lit la fenêtre.
@@ -185,6 +184,117 @@ export function CmvPanel({
       </aside>
     </div>
   );
+}
+
+/**
+ * Ce qui rend le panneau MODAL (#931) : la pile des panneaux ouverts, Échap, l'écran derrière rendu
+ * inerte, le focus qui entre puis revient, et Tab bouclé. Le fond cliquable ne retenait que la
+ * souris : au clavier, Tab sortait du panneau et Entrée déclenchait les boutons de l'écran
+ * recouvert. Pourquoi `inert` et pas `<dialog>` : voir `modal-layer.ts`.
+ */
+function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  // L'identité de CETTE ouverture dans la pile : seul le panneau du dessus boucle Tab.
+  const selfRef = useRef<object | null>(null);
+
+  /**
+   * Ce qui avait le focus quand le panneau s'est ouvert, lu AU RENDU qui l'ouvre : un champ
+   * `autoFocus` du panneau le prend pendant le commit, avant tout effet, et passerait pour l'opener.
+   * Le double rendu du mode strict relit la même valeur.
+   */
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open !== wasOpen.current) {
+    wasOpen.current = open;
+    if (open) opener.current = focusedElement();
+  }
+
+  // Échap ferme le panneau. Effet monté seulement quand le panneau est ouvert.
+  useEffect(() => {
+    if (!open) return;
+    // Une identité propre à CETTE ouverture — deux panneaux se distinguent par leur objet.
+    const self = {};
+    selfRef.current = self;
+    openPanels.push(self);
+
+    /**
+     * Seulement depuis le panneau — ou d'un focus perdu, retombé sur `body` : Échap dans une fenêtre
+     * posée par-dessus (la reconnexion, « Enregistrer les modifications ? ») est à elle, et fermait
+     * aussi le panneau caché derrière.
+     */
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || openPanels.at(-1) !== self) return;
+      const target = event.target;
+      if (
+        target === document.body ||
+        (target instanceof Node && rootRef.current?.contains(target))
+      ) {
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      // Inscrit par CETTE ouverture et retiré une seule fois : l'index est toujours trouvé.
+      openPanels.splice(openPanels.lastIndexOf(self), 1);
+    };
+  }, [open, onCloseRef]);
+
+  /**
+   * L'écran derrière devient inerte, le focus entre, et revient à l'opener à la fermeture. Effet de
+   * MISE EN PAGE : sa remise en état passe pendant le commit qui ferme, si bien qu'un appelant qui
+   * focalise lui-même après un `flushSync` (la cloche) trouve l'écran déjà rendu au clavier.
+   */
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    if (root == null || panel == null) return;
+    const release = inertOutside(root);
+    openers.set(panel, opener.current);
+    if (!panel.contains(document.activeElement)) panel.focus();
+    const back = opener.current;
+    return () => {
+      release();
+      returnTarget(back)?.focus();
+    };
+  }, [open]);
+
+  function trapTab(event: ReactKeyboardEvent<HTMLElement>) {
+    if (event.key !== "Tab" || event.defaultPrevented || openPanels.at(-1) !== selfRef.current) {
+      return;
+    }
+    if (wrapTab(event.currentTarget, event.shiftKey)) event.preventDefault();
+  }
+
+  return { rootRef, panelRef, trapTab };
+}
+
+function focusedElement(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+}
+
+/**
+ * Ce qui a ouvert chaque panneau, par son `aside`. Un panneau peut en REMPLACER un autre : la
+ * séance planifiée monte un panneau « chargement », puis le vrai à l'arrivée des données. Le second
+ * s'ouvre le focus sur le premier, qui disparaît ; c'est l'opener du premier qu'il faut lui rendre.
+ */
+const openers = new WeakMap<Element, HTMLElement | null>();
+
+/**
+ * Où rendre le focus : l'opener s'il est encore là, sinon celui du panneau qui le contenait, et
+ * ainsi de suite. `closest` marche aussi dans un sous-arbre détaché. Un opener démonté sans panneau
+ * (la ligne supprimée, la bascule de la cloche) : rien à rendre.
+ */
+function returnTarget(opener: HTMLElement | null): HTMLElement | null {
+  let candidate = opener;
+  while (candidate != null && !candidate.isConnected) {
+    const panel = candidate.closest('[role="dialog"][aria-modal="true"]');
+    candidate = panel == null ? null : (openers.get(panel) ?? null);
+  }
+  return candidate;
 }
 
 type PanelWidthHandleProps = {

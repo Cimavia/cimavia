@@ -459,7 +459,7 @@ describe("ExerciseBuilderScreen — édition", () => {
     );
 
     const picker = within(
-      await view.findByRole("complementary", { name: "library.builder.metrics.title" }),
+      await view.findByRole("dialog", { name: "library.builder.metrics.title" }),
     );
     expect(picker.getByRole("button", { name: "Prises" })).toBeInTheDocument();
     expect(picker.getByText("Cotation")).toBeInTheDocument();

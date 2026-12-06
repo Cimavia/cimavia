@@ -478,17 +478,17 @@ describe("DashboardScreen — la fiche athlète", () => {
     await view.user.click(await view.findByRole("button", { name: "dashboard.table.openSheet" }));
 
     expect(view.router.state.location.search).toEqual({ q: "léa", athlete: "ath_lea" });
-    expect(await view.findByRole("complementary", { name: "Léa Moreau" })).toBeInTheDocument();
+    expect(await view.findByRole("dialog", { name: "Léa Moreau" })).toBeInTheDocument();
   });
 
   it("s'ouvre par l'url, et se referme en la quittant", async () => {
     const view = await mount({}, { athlete: "ath_noah" });
-    await view.findByRole("complementary", { name: "Noah Fontaine" });
+    await view.findByRole("dialog", { name: "Noah Fontaine" });
 
     await view.user.keyboard("{Escape}");
 
     await waitFor(() => expect(view.router.state.location.search).toEqual({}));
-    expect(view.queryByRole("complementary", { name: "Noah Fontaine" })).toBeNull();
+    expect(view.queryByRole("dialog", { name: "Noah Fontaine" })).toBeNull();
   });
 
   // Un lien vers un athlète qui n'est plus dans la liste n'ouvre pas un panneau vide.
@@ -496,7 +496,7 @@ describe("DashboardScreen — la fiche athlète", () => {
     const view = await mount({}, { athlete: "ath_parti" });
 
     await view.findByText("Noah Fontaine");
-    expect(view.queryByRole("complementary")).toBeNull();
+    expect(view.queryByRole("dialog")).toBeNull();
   });
 
   /**
@@ -613,7 +613,7 @@ describe("DashboardScreen — les suivis terminés (#910)", () => {
     await view.user.click(within(row).getByRole("button", { name: "dashboard.table.openSheet" }));
 
     expect(view.router.state.location.search).toEqual({ athlete: "ath_tom" });
-    expect(await view.findByRole("complementary", { name: "Tom Girard" })).toBeInTheDocument();
+    expect(await view.findByRole("dialog", { name: "Tom Girard" })).toBeInTheDocument();
   });
 });
 

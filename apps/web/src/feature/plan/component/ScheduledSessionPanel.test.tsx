@@ -774,7 +774,7 @@ describe("ScheduledSessionPanelLoading", () => {
       <ScheduledSessionPanelLoading readOnly={readOnly} onClose={onClose} />,
     );
     // Dans le panneau : le fond, hors de lui, porte aussi « Fermer ».
-    const panel = within(getByRole("complementary", { name: "plan.session.editTitle" }));
+    const panel = within(getByRole("dialog", { name: "plan.session.editTitle" }));
     expect(panel.getByRole("status")).toHaveTextContent("common.loading");
 
     await user.click(panel.getByRole("button", { name: label }));

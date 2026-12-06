@@ -515,7 +515,7 @@ describe("PlanBuilderScreen — les semaines", () => {
 
     await user.click(getByRole("button", { name: /Force max/ }));
 
-    const panel = () => within(getByRole("complementary", { name: "plan.session.editTitle" }));
+    const panel = () => within(getByRole("dialog", { name: "plan.session.editTitle" }));
     expect(panel().getByRole("status")).toHaveTextContent("common.loading");
     expect(panel().queryByRole("textbox", { name: "plan.session.titleLabel" })).toBeNull();
     expect(getScheduledSession).toHaveBeenCalledWith("ss_1");
@@ -543,10 +543,10 @@ describe("PlanBuilderScreen — les semaines", () => {
     });
     await user.click(getByRole("button", { name: /Force max/ }));
     const name = "plan.session.editTitle";
-    expect(getByRole("complementary", { name })).toBeTruthy();
+    expect(getByRole("dialog", { name })).toBeTruthy();
 
     await user.keyboard("{Escape}");
-    expect(queryByRole("complementary", { name })).toBeNull();
+    expect(queryByRole("dialog", { name })).toBeNull();
 
     fail(new ApiError(404, "Séance planifiée introuvable", null));
     // La lecture a échoué, et React Query a oublié la séance : plus personne ne l'écoutait. Un
@@ -556,7 +556,7 @@ describe("PlanBuilderScreen — les semaines", () => {
       expect(queryClient.getQueryState(scheduledSessionKeys.detail("ss_1"))).toBeUndefined(),
     );
     expect(queryByText("Séance planifiée introuvable")).toBeNull();
-    expect(queryByRole("complementary", { name })).toBeNull();
+    expect(queryByRole("dialog", { name })).toBeNull();
   });
 
   // Maquette #597 : « Recharger » remplace la saisie par la dernière version, sans fusion (#604).

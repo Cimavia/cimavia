@@ -134,6 +134,6 @@ describe("SuggestedMetricsSection", () => {
     await user.click(getByRole("button", { name: "library.builder.metrics.edit" }));
     await user.click(getByRole("button", { name: "library.builder.metrics.done" }));
 
-    expect(queryByRole("complementary")).not.toBeInTheDocument();
+    expect(queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

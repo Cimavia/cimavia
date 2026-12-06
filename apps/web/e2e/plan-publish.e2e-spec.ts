@@ -35,7 +35,7 @@ test.describe("Créer et diffuser un cycle", () => {
       .getByRole("button", { name: t("plan.week.addSession") })
       .first()
       .click();
-    const panel = page.getByRole("complementary", { name: t("plan.session.createTitle") });
+    const panel = page.getByRole("dialog", { name: t("plan.session.createTitle") });
     await panel.getByLabel(t("plan.session.template")).selectOption({ label: sessionTitle });
     await panel.getByRole("button", { name: t("plan.session.submit"), exact: true }).click();
     await expect(panel).toBeHidden();

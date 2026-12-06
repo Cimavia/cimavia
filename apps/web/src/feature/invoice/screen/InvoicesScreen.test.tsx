@@ -205,7 +205,7 @@ describe("InvoicesScreen — coach", () => {
     await user.click(line as HTMLElement);
     await user.click(getByRole("button", { name: "common.close" }));
 
-    expect(queryByRole("complementary")).toBeNull();
+    expect(queryByRole("dialog")).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
     expect(cancelMutate).not.toHaveBeenCalled();
   });
@@ -353,7 +353,7 @@ describe("InvoicesScreen — athlète", () => {
     await user.click(getByText("juin 2026"));
 
     // Le titre nomme le COACH : l'athlète n'a pas à lire son propre nom sur sa facture.
-    expect(getByRole("complementary", { name: /invoice.byCoach/ })).toBeTruthy();
+    expect(getByRole("dialog", { name: /invoice.byCoach/ })).toBeTruthy();
     expect(queryByRole("button", { name: "invoice.markPaid" })).toBeNull();
     expect(queryByRole("button", { name: "invoice.cancel" })).toBeNull();
   });

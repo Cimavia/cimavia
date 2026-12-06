@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type SubmitEvent, useId, useRef, useState } from "react";
+import { type SubmitEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/shared/component";
 import { CmvButton } from "@/shared/component/CmvButton";
 import { CmvTextField } from "@/shared/component/CmvTextField";
 import { confirmLeave, saveBeforeLeaving } from "@/shared/hook/useLeaveGuard";
 import { authClient } from "@/shared/lib/auth";
+import { inertOutside, LIVE_LAYER } from "@/shared/lib/modal-layer";
 import { resetAccountData } from "../util/account-reset.util";
 
 type ReauthOverlayProps = {
@@ -44,6 +46,17 @@ export function ReauthOverlay({ owner }: Readonly<ReauthOverlayProps>) {
   // « Enregistrer » choisi avant de changer de compte : la reconnexion enregistre, puis part.
   const [saveOnReconnect, setSaveOnReconnect] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  /**
+   * Tout ce qui l'entoure devient inerte, pas seulement l'écran (`RoleGate`) : le panneau de la
+   * cloche, sorti par un portail, y échappait. Caché sous le voile, il retenait Tab dans sa boucle
+   * (#931), et le mot de passe n'était plus atteignable.
+   */
+  useLayoutEffect(
+    () => (dialogRef.current == null ? undefined : inertOutside(dialogRef.current)),
+    [],
+  );
 
   /**
    * Purge et part, sans rien demander. `ignoreBlocker` : quand un AUTRE compte a pris la session,
@@ -114,11 +127,15 @@ export function ReauthOverlay({ owner }: Readonly<ReauthOverlayProps>) {
     }
   }
 
-  return (
+  return createPortal(
     // `open` et non `showModal()` : l'écran dessous est déjà mis hors d'atteinte par `inert`
     // (`RoleGate`), et `showModal` laisserait Échap fermer la fenêtre sans reconnexion.
     // Les marges, bordure et tailles par défaut d'un `<dialog>` sont remises à zéro pour le voile.
+    // Rendue dans `body`, en calque vivant : un panneau sorti par un portail (celui de la cloche)
+    // rend inerte toute l'application autour de lui (#931), et la fenêtre l'aurait été avec elle.
     <dialog
+      {...LIVE_LAYER}
+      ref={dialogRef}
       open
       aria-modal="true"
       aria-labelledby={titleId}
@@ -157,6 +174,7 @@ export function ReauthOverlay({ owner }: Readonly<ReauthOverlayProps>) {
           </CmvButton>
         </div>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

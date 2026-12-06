@@ -426,8 +426,11 @@ describe("NotificationBell — le panneau réglable (#695)", () => {
   const STORAGE_KEY = "cimavia-notification-panel";
   const TO_SIDE = "notification.layout.side";
   const TO_POPOVER = "notification.layout.popover";
+  // Les deux conteneurs sont des dialogues du même nom : seul le latéral est MODAL (#931).
   const sidePanel = (view: Awaited<ReturnType<typeof mount>>) =>
-    view.queryByRole("complementary", { name: "notification.title" });
+    view
+      .queryAllByRole("dialog", { name: "notification.title" })
+      .find((dialog) => dialog.getAttribute("aria-modal") === "true") ?? null;
   const stored = () => JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
 
   // jsdom ne place rien : la cloche est posée en haut à droite d'une fenêtre de 1024 × 768.

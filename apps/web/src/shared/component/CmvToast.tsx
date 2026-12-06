@@ -7,6 +7,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
+import { LIVE_LAYER } from "@/shared/lib/modal-layer";
 import { cn } from "@/shared/util/cn.util";
 
 // Nature du message : elle porte l'information AVANT le texte (couleur + pastille).
@@ -72,15 +74,22 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
       {/*
         z au-dessus du panneau latéral (z-50) : un toast déclenché depuis un formulaire en
         panneau doit rester lisible. `aria-live` annonce le message sans déplacer le focus.
+        Rendu dans `body`, en calque vivant : un panneau ouvert rend inerte ce qui l'entoure
+        (#931), et un toast inerte ne s'annoncerait plus ni ne se fermerait au clic. Au clavier,
+        il reste hors d'atteinte : Tab boucle sur le panneau, et le toast part de lui-même.
       */}
-      <output
-        aria-live="polite"
-        className="pointer-events-none fixed top-0 right-0 z-[60] flex w-full max-w-sm flex-col gap-cmv-sm p-cmv-lg"
-      >
-        {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
-        ))}
-      </output>
+      {createPortal(
+        <output
+          {...LIVE_LAYER}
+          aria-live="polite"
+          className="pointer-events-none fixed top-0 right-0 z-[60] flex w-full max-w-sm flex-col gap-cmv-sm p-cmv-lg"
+        >
+          {toasts.map((toast) => (
+            <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
+          ))}
+        </output>,
+        document.body,
+      )}
     </ToastContext.Provider>
   );
 }
