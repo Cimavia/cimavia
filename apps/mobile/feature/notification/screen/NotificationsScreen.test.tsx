@@ -86,7 +86,6 @@ const READ = notification({ id: "n-2", readAt: "2026-09-30T09:00:00.000Z" });
 
 const FAILURE = new ApiError(500, "boom", null);
 
-/** La carte de la notification, identifiée par son libellé (la clé, sous `cimode`). */
 /** La ligne d'une notification, par son rôle : elle se nomme de son titre SUIVI de son corps. */
 const card = (container: HTMLElement) =>
   within(container)
