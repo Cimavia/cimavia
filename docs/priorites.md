@@ -99,9 +99,9 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 
 | Issue | Nom | Prio | Fermée |
 |---|---|---|---|
-| #949 | Le texte d'un média dans une bulle à soi échoue le contraste AA | 🟡 | |
-| #931 | Le panneau latéral ne retient pas le focus | 🟡 | |
-| #896 | Les Pressable de feature du mobile n'annoncent pas leur rôle | ⚪ | |
+| #949 | Le texte d'un média dans une bulle à soi échoue le contraste AA | 🟡 | ✅ |
+| #931 | Le panneau latéral ne retient pas le focus | 🟡 | ✅ |
+| #896 | Les Pressable de feature du mobile n'annoncent pas leur rôle | ⚪ | ✅ |
 | #1 | Thème clair | ⚪ | |
 
 ## Notes
