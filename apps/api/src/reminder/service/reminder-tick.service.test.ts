@@ -448,6 +448,245 @@ describe("ReminderTickService — clôture des rappels d'un suivi terminé (#909
 });
 
 /**
+ * Le rappel « fin de cycle » d'un cycle décalé (#946). La table `reminder` est en mémoire et
+ * APPLIQUE les `where` — lecture comme écriture — : on affirme ce que devient la ligne, pas la forme
+ * d'une requête. Le cycle est relu à sa NOUVELLE place ; le rappel, lui, porte l'échéance qu'il avait.
+ */
+describe("ReminderTickService — rappel de fin d'un cycle décalé (#946)", () => {
+  type Stored = {
+    id: string;
+    entityType: ReminderEntityType;
+    entityId: string;
+    reason: ReminderReason | null;
+    status: ReminderStatus;
+    note: string | null;
+    dueAt: Date;
+    readAt: Date | null;
+    pushedAt: Date | null;
+  };
+  type Where = Partial<
+    Pick<Stored, "id" | "entityType" | "reason" | "status" | "note" | "dueAt">
+  > & {
+    entityId?: { in: string[] };
+  };
+  const matches = (row: Stored, where: Where) =>
+    (["id", "entityType", "reason", "status", "note"] as const).every(
+      (key) => !(key in where) || where[key] === row[key],
+    ) &&
+    (where.entityId === undefined || where.entityId.in.includes(row.entityId)) &&
+    (where.dueAt === undefined || where.dueAt.getTime() === row.dueAt.getTime());
+
+  function buildMoved(
+    plans: { id: string; startDate: Date; weekCount: number; publishedAt?: Date }[],
+    stored: Stored[],
+    afterRead?: (rows: Stored[]) => void,
+  ) {
+    const rows = stored.map((row) => ({ ...row }));
+    // Seule la lecture du recalage nomme le motif seul ; les clôtures et le push n'y trouvent rien.
+    // Des copies : ce que le service a lu ne bouge plus, même si la ligne change ensuite.
+    const findMany = vi.fn(async ({ where }: { where: Where }) => {
+      if (where.reason !== ReminderReason.PLAN_ENDING) return [];
+      const read = rows.filter((r) => matches(r, where)).map((r) => ({ ...r }));
+      afterRead?.(rows);
+      return read;
+    });
+    const db = {
+      plan: { findMany: vi.fn().mockResolvedValue(plans) },
+      planWeek: {
+        groupBy: vi
+          .fn()
+          .mockResolvedValue(plans.map((p) => ({ planId: p.id, _count: { _all: p.weekCount } }))),
+      },
+      invoice: { findMany: vi.fn().mockResolvedValue([]) },
+      reminder: {
+        findMany,
+        // Les rappels sont déjà en base : `skipDuplicates` n'y ajoute rien.
+        createMany: vi.fn().mockResolvedValue({ count: 0 }),
+        updateMany: vi.fn(async ({ where, data }: { where: Where; data: Partial<Stored> }) => {
+          const hit = rows.filter((r) => matches(r, where));
+          for (const row of hit) Object.assign(row, data);
+          return { count: hit.length };
+        }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    } as unknown as TenantPrisma;
+    const service = new ReminderTickService(
+      { user: { findMany: vi.fn().mockResolvedValue([{ id: "c1" }]) } } as unknown as PrismaService,
+      db,
+      { run: (fn: () => unknown) => fn(), set: vi.fn() } as unknown as ClsService,
+      { notifyReminderDue: vi.fn() } as unknown as NotificationService,
+    );
+    const dueOf = (id: string) => rows.find((r) => r.id === id)?.dueAt;
+    return { service, rows, dueOf, findMany };
+  }
+
+  // Trois semaines parties le 21/09 : fin le 11/10, rappel le 4 à 0 h à Paris (3 à 22 h UTC).
+  const OLD_DUE = new Date("2026-10-03T22:00:00.000Z");
+  // Reporté d'une semaine, au 28/09 : fin le 18/10, rappel le 11 à 0 h à Paris (10 à 22 h UTC).
+  const MOVED = { id: "pln1", startDate: new Date("2026-09-28T00:00:00.000Z"), weekCount: 3 };
+  const NEW_DUE = new Date("2026-10-10T22:00:00.000Z");
+  const HOUR_MS = 3_600_000;
+
+  const generated = (id: string, overrides: Partial<Stored> = {}): Stored => ({
+    id,
+    entityType: ReminderEntityType.PLAN,
+    entityId: "pln1",
+    reason: ReminderReason.PLAN_ENDING,
+    status: ReminderStatus.PENDING,
+    note: null,
+    dueAt: OLD_DUE,
+    readAt: YESTERDAY,
+    pushedAt: YESTERDAY,
+    ...overrides,
+  });
+
+  it("recale le rappel de l'ancienne fin sur la nouvelle, comme un rappel repoussé", async () => {
+    const { service, rows, findMany } = buildMoved([MOVED], [generated("r1")]);
+
+    await service.run(NOW);
+
+    // Les rappels des seuls cycles lus : ceux d'un cycle fini ou brouillon n'ont rien à suivre.
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ entityId: { in: ["pln1"] } }),
+      }),
+    );
+
+    // Même rappel, nouvelle occurrence : ni vu ni poussé pour cette échéance (#295).
+    expect(rows).toEqual([
+      expect.objectContaining({ id: "r1", dueAt: NEW_DUE, readAt: null, pushedAt: null }),
+    ]);
+  });
+
+  // Reporté de quatre semaines, par-dessus le passage à l'heure d'hiver du 25/10 : fin le 08/11,
+  // rappel le 1er à 0 h à Paris (31/10 à 23 h UTC) — 28 jours et UNE heure après l'ancien.
+  it("reconnaît l'ancienne fin de plusieurs semaines, à travers un changement d'heure", async () => {
+    const far = { ...MOVED, startDate: new Date("2026-10-19T00:00:00.000Z") };
+    const { service, dueOf } = buildMoved([far], [generated("r1")]);
+
+    await service.run(NOW);
+
+    expect(dueOf("r1")).toEqual(new Date("2026-10-31T23:00:00.000Z"));
+  });
+
+  // L'autre sens : trois semaines parties le 01/03/2027, rappel le 14 à 0 h (13 à 23 h UTC) ;
+  // reportées de trois semaines par-dessus l'heure d'été du 28/03, rappel le 04/04 à 0 h (03/04 à
+  // 22 h UTC) — 21 jours MOINS une heure après l'ancien.
+  it("reconnaît l'ancienne fin quand le changement d'heure raccourcit l'écart", async () => {
+    const spring = { ...MOVED, startDate: new Date("2027-03-22T00:00:00.000Z") };
+    const before = new Date("2027-03-13T23:00:00.000Z");
+    const { service, dueOf } = buildMoved([spring], [generated("r1", { dueAt: before })]);
+
+    await service.run(NOW);
+
+    expect(dueOf("r1")).toEqual(new Date("2027-04-03T22:00:00.000Z"));
+  });
+
+  it("laisse le rappel d'un cycle qui n'a pas bougé, et celui d'un cycle qui n'est plus lu", async () => {
+    const { service, rows } = buildMoved(
+      [MOVED],
+      [generated("r1", { dueAt: NEW_DUE }), generated("r2", { entityId: "pln-hors-lot" })],
+    );
+
+    await service.run(NOW);
+
+    // Rien de réécrit : un rappel remis à « non poussé » repartirait en push à chaque passage.
+    expect(rows).toEqual([
+      expect.objectContaining({ id: "r1", dueAt: NEW_DUE, readAt: YESTERDAY, pushedAt: YESTERDAY }),
+      expect.objectContaining({ id: "r2", dueAt: OLD_DUE, readAt: YESTERDAY, pushedAt: YESTERDAY }),
+    ]);
+  });
+
+  // Avancé (#105 le permet) ou repoussé en deçà comme au-delà de la nouvelle échéance : la date
+  // est celle que le Coach a choisie. Aucune ne retombe pile sur minuit, une semaine en arrière.
+  it("garde la date d'un rappel que le Coach a avancé ou repoussé", async () => {
+    const chosen = {
+      avancé: new Date(OLD_DUE.getTime() - 2 * 24 * HOUR_MS + 9 * HOUR_MS),
+      "repoussé en deçà": new Date(OLD_DUE.getTime() + 3 * 24 * HOUR_MS),
+      "repoussé au-delà": new Date(NEW_DUE.getTime() + HOUR_MS),
+    };
+    const { service, dueOf } = buildMoved(
+      [MOVED],
+      Object.entries(chosen).map(([id, dueAt]) => generated(id, { dueAt })),
+    );
+
+    await service.run(NOW);
+
+    for (const [id, dueAt] of Object.entries(chosen)) expect(dueOf(id)).toEqual(dueAt);
+  });
+
+  it("n'écrase pas le report que le Coach pose entre la lecture et l'écriture", async () => {
+    const later = new Date(NEW_DUE.getTime() + HOUR_MS);
+    const { service, dueOf } = buildMoved([MOVED], [generated("r1")], (rows) => {
+      for (const row of rows) row.dueAt = later;
+    });
+
+    await service.run(NOW);
+
+    expect(dueOf("r1")).toEqual(later);
+  });
+
+  // Le recalage n'efface rien : la note du Coach (#105) suit la fin du cycle qu'elle accompagne.
+  it("recale aussi le rappel annoté, sa note gardée", async () => {
+    const note = "Préparer la suite";
+    const { service, rows } = buildMoved([MOVED], [generated("r1", { note })]);
+
+    await service.run(NOW);
+
+    expect(rows).toEqual([expect.objectContaining({ id: "r1", dueAt: NEW_DUE, note })]);
+  });
+
+  // Le Coach a répondu à la question : un report ne la repose pas (« Tranché en #946 »).
+  it("laisse le rappel déjà fait ou écarté", async () => {
+    const { service, rows } = buildMoved(
+      [MOVED],
+      [
+        generated("fait", { status: ReminderStatus.DONE }),
+        generated("écarté", { status: ReminderStatus.DISMISSED }),
+      ],
+    );
+
+    await service.run(NOW);
+
+    expect(rows.map((r) => r.dueAt)).toEqual([OLD_DUE, OLD_DUE]);
+  });
+
+  // Nouvelle échéance passée depuis plus que la fenêtre (#107) : le tick n'y ferait plus naître de
+  // rappel, il n'y en ramène pas un pour le pousser à nouveau.
+  it("ne recale pas vers une échéance passée et hors de la fenêtre de génération", async () => {
+    const now = new Date(NEW_DUE.getTime() + (REMINDER_GENERATION_WINDOW_DAYS + 1) * 24 * HOUR_MS);
+    const published = { ...MOVED, publishedAt: new Date("2026-09-01T09:00:00.000Z") };
+    const { service, rows } = buildMoved([published], [generated("r1")]);
+
+    await service.run(now);
+
+    expect(rows).toEqual([expect.objectContaining({ dueAt: OLD_DUE, pushedAt: YESTERDAY })]);
+  });
+
+  it("recale vers une échéance passée, tant qu'elle reste dans la fenêtre", async () => {
+    const now = new Date(NEW_DUE.getTime() + REMINDER_GENERATION_WINDOW_DAYS * 24 * HOUR_MS);
+    const published = { ...MOVED, publishedAt: new Date("2026-09-01T09:00:00.000Z") };
+    const { service, dueOf } = buildMoved([published], [generated("r1")]);
+
+    await service.run(now);
+
+    expect(dueOf("r1")).toEqual(NEW_DUE);
+  });
+
+  it("ne lit pas les rappels d'un coach sans cycle diffusé", async () => {
+    const { service, findMany } = buildMoved([], [generated("r1")]);
+
+    await service.run(NOW);
+
+    expect(findMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ reason: ReminderReason.PLAN_ENDING }),
+      }),
+    );
+  });
+});
+
+/**
  * La rétention des rappels traités (#107). Le `where` est lu tel quel : c'est lui qui décide ce
  * qui part — l'e2e vérifie qu'il est bien appliqué par la base.
  */
