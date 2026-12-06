@@ -491,6 +491,27 @@ describe("CmvPanel — modal (#931), cas de bord", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  /**
+   * La reconnexion par-dessus (ou `RoleGate`) éteint l'écran qui porte le panneau, et le focus
+   * retombe sur `body` : Échap est pour la reconnexion, pas pour le panneau caché.
+   */
+  it("ne se ferme pas sur Échap une fois rendu inerte", async () => {
+    const onClose = vi.fn();
+    const { user, getByTestId } = renderWithProviders(
+      <div data-testid="ecran">
+        <CmvPanel open title={OUTER} onClose={onClose}>
+          <p>Contenu</p>
+        </CmvPanel>
+      </div>,
+    );
+    getByTestId("ecran").setAttribute("inert", "");
+    (document.activeElement as HTMLElement).blur();
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   // Tab ne s'arrête que sur le bouton coché d'un groupe : c'est lui, le dernier élément.
   it("boucle depuis le bouton coché d'un groupe radio final", async () => {
     const { user, getByRole } = renderWithProviders(

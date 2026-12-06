@@ -223,14 +223,17 @@ function useModalPanel(open: boolean, onCloseRef: RefObject<() => void>) {
      * Seulement depuis le panneau — ou d'un focus perdu, retombé sur `body` : Échap dans une fenêtre
      * posée par-dessus (la reconnexion, « Enregistrer les modifications ? ») est à elle, et fermait
      * aussi le panneau caché derrière.
+     *
+     * Et jamais d'un panneau rendu inerte : la reconnexion, ou `RoleGate` sous une session perdue,
+     * éteignent l'écran qui le porte, ce qui fait justement retomber le focus sur `body`. Échap
+     * lançait alors la garde de fermeture du panneau caché, par-dessus la reconnexion.
      */
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || openPanels.at(-1) !== self) return;
+      const root = rootRef.current;
+      if (root?.closest("[inert]") != null) return;
       const target = event.target;
-      if (
-        target === document.body ||
-        (target instanceof Node && rootRef.current?.contains(target))
-      ) {
+      if (target === document.body || (target instanceof Node && root?.contains(target))) {
         onCloseRef.current();
       }
     };
