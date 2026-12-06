@@ -288,6 +288,57 @@ describe("MessageBubble — le fichier joint (#771)", () => {
 });
 
 /**
+ * Sur l'aplat `accent-fill` d'une bulle à soi, seul le blanc tient AA (4.58:1) : `text-mid` y tombe
+ * à 2.22, `error-on` à 1.91. Le média suit le texte de la bulle (#949).
+ */
+describe("MessageBubble — un média sur l'aplat d'une bulle à soi (#949)", () => {
+  const pdf = {
+    url: "https://x/programme.pdf",
+    fileName: "programme.pdf",
+    mimeType: "application/pdf",
+    sizeBytes: 320 * 1024,
+    durationSeconds: 12,
+  };
+
+  function renderMedia(type: string, mine: boolean) {
+    vi.mocked(useActingCapability).mockReturnValue("athlete");
+    const dto = { ...message(null), type, content: null, media: pdf } as unknown as MessageDto;
+    return renderInRoute(<MessageBubble message={dto} mine={mine} resolveMediaUrl={noResolve} />, {
+      path: "/messages",
+      links: LINKS,
+    });
+  }
+
+  it("passe la taille et l'icône d'un fichier au blanc", async () => {
+    const { container, getByText } = await renderMedia("FILE", true);
+
+    expect(getByText("common.fileSize.kilobytes")).toHaveClass("text-cmv-text-on-fill");
+    expect(container.querySelector("svg")?.parentElement).toHaveClass("text-cmv-text-on-fill");
+  });
+
+  it("dit un type inconnu en blanc", async () => {
+    const { getByText } = await renderMedia("STICKER", true);
+
+    expect(getByText("messages.unsupported")).toHaveClass("text-cmv-text-on-fill");
+  });
+
+  it("dit en blanc qu'une note vocale ne se lit plus", async () => {
+    const { container, findByText } = await renderMedia("AUDIO", true);
+
+    fireEvent.error(container.querySelector("audio") as HTMLAudioElement);
+
+    expect(await findByText("common.mediaUnavailable")).toHaveClass("text-cmv-text-on-fill");
+  });
+
+  it("garde les couleurs de carte dans une bulle reçue", async () => {
+    const { container, getByText } = await renderMedia("FILE", false);
+
+    expect(getByText("common.fileSize.kilobytes")).toHaveClass("text-cmv-text-mid");
+    expect(container.querySelector("svg")?.parentElement).toHaveClass("text-cmv-error-on");
+  });
+});
+
+/**
  * Un avis n'est pas une parole : le serveur le pose. Ce qui s'éprouve ici est qu'il ne se DÉGUISE
  * pas en message — ni bulle alignée, ni couleur d'auteur — tout en gardant le lien qui est sa seule
  * raison d'être.

@@ -2,6 +2,8 @@ import type { VoiceNoteCue } from "@cmv/shared";
 import { type SyntheticEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { voiceNoteFocus } from "@/shared/lib/voice-note-focus";
+import { cn } from "@/shared/util/cn.util";
+import { MEDIA_TONE, type MediaTone } from "./media-tone";
 
 type CmvMediaPlayerProps = {
   kind: "audio" | "video";
@@ -19,6 +21,11 @@ type CmvMediaPlayerProps = {
    * seul : rien ne le lance, et sa fin ne lance rien.
    */
   cue?: VoiceNoteCue | undefined;
+  /**
+   * Le fond sous le message d'échec (#949) : une carte, ou l'aplat d'une bulle à soi. Les contrôles
+   * sont ceux du navigateur, qui les dessine sur son propre fond.
+   */
+  tone?: MediaTone | undefined;
 };
 
 /** Où en était la lecture quand l'URL a lâché, pour y revenir sur la nouvelle. */
@@ -49,6 +56,7 @@ export function CmvMediaPlayer({
   preload,
   className,
   cue,
+  tone = "card",
 }: Readonly<CmvMediaPlayerProps>) {
   const { t } = useTranslation();
   const ref = useRef<HTMLMediaElement | null>(null);
@@ -160,7 +168,9 @@ export function CmvMediaPlayer({
         </video>
       )}
       {unavailable ? (
-        <p className="text-cmv-caption text-cmv-error-on">{t("common.mediaUnavailable")}</p>
+        <p className={cn("text-cmv-caption", MEDIA_TONE[tone].error)}>
+          {t("common.mediaUnavailable")}
+        </p>
       ) : null}
     </>
   );
