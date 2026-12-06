@@ -86,6 +86,7 @@ export function InvoiceDetail({ invoice, canManage, onClose }: Readonly<InvoiceD
         <View className="flex-row items-center gap-3 border-cmv-border border-b px-4 pt-14 pb-3">
           <Pressable
             onPress={onClose}
+            accessibilityRole="button"
             accessibilityLabel={t("common.close")}
             className="rounded-lg border border-cmv-border bg-cmv-surface p-2"
           >
@@ -148,6 +149,7 @@ export function InvoiceDetail({ invoice, canManage, onClose }: Readonly<InvoiceD
             <Stacked label={t("invoice.panel.document")}>
               <Pressable
                 onPress={() => void Linking.openURL(documentUrl)}
+                accessibilityRole="button"
                 className="flex-row items-center gap-2 rounded-lg border border-cmv-border bg-cmv-surface px-3 py-3"
               >
                 <Ionicons name="document-text-outline" size={16} color={cmvColors.text.mid} />

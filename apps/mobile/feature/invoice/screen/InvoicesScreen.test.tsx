@@ -1,10 +1,10 @@
 import { type InvoiceDto, InvoiceStatus } from "@cmv/shared";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useInvoices } from "@/feature/invoice/hook/useInvoices";
 import { InvoicesScreen } from "@/feature/invoice/screen/InvoicesScreen";
 import { useActingCapability } from "@/shared/hook/useExercisedCapability";
-import { press, pressButton, pressText, renderRn } from "@/test/render";
+import { press, pressButton, renderRn } from "@/test/render";
 
 /**
  * Ce qui s'éprouve ici est ce que l'ÉCRAN décide : à quel titre on lit, laquelle des deux vues est
@@ -151,7 +151,8 @@ describe("InvoicesScreen", () => {
 
     expect(screen.queryByText("invoice.panel.dueDate")).toBeNull();
 
-    pressText(container, "Prépa bloc hiver");
+    // La carte se nomme du cycle SUIVI du montant et des parties : la regex n'exige que le début.
+    press(within(container).getByRole("button", { name: /^Prépa bloc hiver/ }));
     expect(screen.getByText("invoice.panel.dueDate")).toBeTruthy();
   });
 

@@ -58,7 +58,10 @@ export function InvoiceAthleteRow({
     <View>
       <Pressable
         onPress={onToggle}
-        accessibilityState={{ expanded }}
+        // `aria-expanded` plutôt qu'`accessibilityState` : même sens en natif, et rendu sous
+        // `react-native-web` — le dépliant s'éprouve donc en test (dette Q-6).
+        accessibilityRole="button"
+        aria-expanded={expanded}
         className={`flex-row items-center gap-3 border border-cmv-border bg-cmv-surface p-3 ${
           expanded ? "rounded-t-lg" : "rounded-lg"
         }`}
