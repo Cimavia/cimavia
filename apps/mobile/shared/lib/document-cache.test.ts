@@ -35,12 +35,14 @@ class FakeDirectory {
       current = current.slice(0, current.lastIndexOf("/"));
     }
   }
-  list() {
-    return [...directories]
-      .filter(
-        (uri) => uri.startsWith(`${this.uri}/`) && !uri.slice(this.uri.length + 1).includes("/"),
-      )
-      .map((uri) => new FakeDirectory(uri));
+  /** Comme le natif : sous-répertoires ET fichiers, au premier niveau seulement. */
+  list(): (FakeDirectory | FakeFile)[] {
+    const isChild = (uri: string) =>
+      uri.startsWith(`${this.uri}/`) && !uri.slice(this.uri.length + 1).includes("/");
+    return [
+      ...[...directories].filter(isChild).map((uri) => new FakeDirectory(uri)),
+      ...[...files].filter(isChild).map((uri) => new FakeFile(uri)),
+    ];
   }
   delete() {
     for (const uri of [...directories]) {
@@ -364,6 +366,58 @@ describe("purgePlansExcept", () => {
 
   it("ne lève pas quand le magasin n'existe pas encore", () => {
     expect(() => purgePlansExcept(["plan-1"])).not.toThrow();
+  });
+
+  /**
+   * Un temporaire laissé par une app tuée n'est écrasé que par un nouvel essai du même document :
+   * retiré du cycle entre-temps, il resterait à vie sans cette purge (#947). Un document dont
+   * l'extension d'origine est « .part », lui, est un document.
+   */
+  it("jette les téléchargements interrompus des cycles gardés, et eux seuls", async () => {
+    await cacheDocument("plan-1", fileDocument());
+    await cacheDocument("plan-1", fileDocument({ id: "doc-7", fileName: "notes.part" }));
+    files.add(`${ROOT}/plan-1/doc-9.pdf.~part`);
+
+    purgePlansExcept(["plan-1"]);
+
+    expect([...files].sort()).toEqual([`${ROOT}/plan-1/doc-1.pdf`, `${ROOT}/plan-1/doc-7.part`]);
+  });
+
+  /** Une passe relancée pendant que la précédente télécharge encore ne lui retire pas son fichier. */
+  it("garde le temporaire d'un téléchargement en vol", async () => {
+    let finish: () => void = () => undefined;
+    FakeFile.downloadFileAsync.mockImplementationOnce(async (_url, destination) => {
+      files.add(destination.uri);
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return destination;
+    });
+    const pending = cacheDocument("plan-1", fileDocument());
+    await vi.waitFor(() => expect(files.has(`${ROOT}/plan-1/doc-1.pdf.~part`)).toBe(true));
+
+    purgePlansExcept(["plan-1"]);
+    finish();
+
+    await expect(pending).resolves.toBe(true);
+    expect([...files]).toEqual([`${ROOT}/plan-1/doc-1.pdf`]);
+  });
+
+  /** Un temporaire qui résiste ne coûte que lui : les cycles listés après lui partent quand même. */
+  it("purge les cycles suivants même quand un temporaire résiste", async () => {
+    await cacheDocument("plan-1", fileDocument());
+    await cacheDocument("plan-2", fileDocument());
+    files.add(`${ROOT}/plan-1/doc-9.pdf.~part`);
+    const remove = vi.spyOn(FakeFile.prototype, "delete").mockImplementation(() => {
+      throw new Error("EBUSY");
+    });
+    try {
+      purgePlansExcept(["plan-1"]);
+    } finally {
+      remove.mockRestore();
+    }
+
+    expect(directories.has(`${ROOT}/plan-2`)).toBe(false);
   });
 });
 

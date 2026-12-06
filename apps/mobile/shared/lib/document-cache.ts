@@ -188,11 +188,17 @@ function discard(file: File): void {
 }
 
 /**
- * Ne garde que les cycles listés et supprime les autres.
+ * Ne garde que les cycles listés et supprime les autres — et, dans ceux qui restent, que les
+ * fichiers ENTIERS.
  *
  * Une seule opération pour deux bornes de purge : un cycle terminé sort des cycles visibles, une
  * relation rompue les fait tous sortir. Exprimer ce qui RESTE plutôt que ce qui part évite d'avoir
  * à énumérer les causes de disparition — celle qu'on oublierait laisserait des fichiers à vie.
+ *
+ * Les temporaires partent avec (#947) : une app tuée en plein téléchargement en laisse un, que seul
+ * un nouvel essai du même document écraserait — jamais, si le coach l'a retiré entre-temps. Ceux
+ * d'un téléchargement EN VOL restent : une passe relancée pendant que la précédente tourne encore
+ * lui retirerait le fichier qu'elle écrit.
  */
 export function purgePlansExcept(keptPlanIds: readonly string[]): void {
   try {
@@ -202,10 +208,28 @@ export function purgePlansExcept(keptPlanIds: readonly string[]): void {
     const kept = new Set(keptPlanIds);
     for (const entry of root.list()) {
       const planId = entry.uri.replace(/\/$/, "").split("/").pop();
-      if (planId != null && !kept.has(planId)) entry.delete();
+      if (planId == null) continue;
+      if (!kept.has(planId)) entry.delete();
+      else if (entry instanceof Directory) discardPartials(planId, entry);
     }
   } catch {
     // Purge ratée = de l'espace disque en trop, pas une donnée fausse. La passe suivante reprendra.
+  }
+}
+
+/**
+ * Les temporaires orphelins d'un cycle gardé. Un échec ici ne doit pas arrêter la purge des cycles
+ * listés après lui : il ne coûte qu'un temporaire, eux coûtent des documents entiers.
+ */
+function discardPartials(planId: string, directory: Directory): void {
+  try {
+    for (const entry of directory.list()) {
+      const name = entry.uri.split("/").pop() ?? "";
+      if (!(entry instanceof File) || !name.endsWith(PARTIAL_SUFFIX)) continue;
+      if (!inFlight.has(flightKey(planId, name.slice(0, -PARTIAL_SUFFIX.length)))) discard(entry);
+    }
+  } catch {
+    // Le répertoire ne se liste pas : la passe suivante reprendra.
   }
 }
 
