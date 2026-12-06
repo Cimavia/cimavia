@@ -11,9 +11,8 @@ liste des domaines vivent dans l'index.
 |---|---|---|---|
 | Q-6 | **`accessibilityState` est invisible du harnais de rendu mobile** : `react-native-web` ne mappe PAS cette prop React Native héritée sur un attribut ARIA, là où `aria-checked` moderne passe. Le rendu **natif** l'honore — ce n'est donc pas un défaut d'accessibilité de l'app —, mais aucun test ne peut l'affirmer : `TrackingList` s'éprouve sur le « ✓ » que l'athlète voit. Trois autres composants en portent un (`RegisterScreen`, `ProfileScreen`, `CmvCapabilitySwitch`). **Même angle mort depuis #536** : `accessibilityActions`/`onAccessibilityAction` ne passent pas non plus — le pas d'accessibilité de `CmvSeekBar` s'éprouve en fonction pure (`nudge`), son câblage non. Sa valeur, elle, passe par `aria-value*`, rendues. | 🟢 | — *(déclencheur : un test qui voudrait affirmer sur l'état ARIA d'un composant mobile — la sortie est de passer ces quatre composants aux props modernes)* |
 | Q-7 | **Le harnais de test mobile ne charge pas `@testing-library/jest-dom`**, là où celui du web le fait (`apps/web/vitest.setup.ts`) : ni `toBeDisabled`, ni `toHaveAttribute`, ni les autres matchers DOM. Un test qui veut affirmer sur l'état d'un bouton interroge donc `aria-disabled` à la main (`PlanningScreen.test.tsx`, #236). | 🟢 | — *(déclencheur : un deuxième fichier qui recopie le contournement — la sortie est la dépendance plus son import dans `test/setup.ts`, deux lignes)* |
-| Q-8 | **35 `Pressable` de feature, dans 22 fichiers, n'annoncent pas « bouton »** (#199) : rappels, notifications, factures, mais aussi les liens de l'auth, « Retirer » d'un média, les cartes de séance, de conversation et d'athlète. L'inventaire vit dans l'issue, pas dans les tests : beaucoup n'en ont pas. Ceux qui en ont un sont pressés par `pressText()`, l'ancien geste par le texte, puisque `pressButton()` exige désormais le rôle. | 🟢 | [#896](https://github.com/Cimavia/cimavia/issues/896) |
 
-*Résolues, à l'[archive](archive.md) : Q-1, Q-2, Q-3, Q-4, Q-5.*
+*Résolues, à l'[archive](archive.md) : Q-1, Q-2, Q-3, Q-4, Q-5, Q-8.*
 
 > **Tranché en #130** (trois réglages qu'une bonne intention suffirait à défaire) — la porte e2e
 > tient à des choix qui ressemblent, de loin, à des maladresses à corriger :
@@ -105,8 +104,9 @@ liste des domaines vivent dans l'index.
 > Angle mort assumé : `cimode` PERD les paramètres d'interpolation (même prix qu'au web, #188), et
 > `CmvButton` n'ayant pas de `accessibilityRole`, `pressButton()` doit prendre le premier des deux
 > nœuds que `getAllByText` remonte. L'index disparaîtra le jour où le rôle sera posé. *Levé en
-> #199 pour les composants partagés : `pressButton()` cherche par rôle. L'index survit dans
-> `pressText()`, pour les cibles de feature encore sans rôle (Q-8).*
+> #199 pour les composants partagés : `pressButton()` cherche par rôle. L'index a survécu dans
+> `pressText()`, pour les cibles de feature encore sans rôle (Q-8), jusqu'à #896, qui leur a posé
+> leur rôle et l'a supprimé.*
 
 > **Tranché en [#199](https://github.com/Cimavia/cimavia/issues/199)** (le rôle d'accessibilité
 > sur les composants partagés du mobile) : `CmvButton`, `CmvConfirmButton` et les cibles média
@@ -130,7 +130,8 @@ liste des domaines vivent dans l'index.
 > - **`pressButton()` exige le rôle, et ce n'était pas gratuit** : environ 70 appels visaient des
 >   cibles de feature sans rôle, ou d'un autre rôle. Les cibles d'un autre rôle passent à
 >   `press(getByRole(…))` (`radio` pour `CmvToggleChip`, `checkbox` pour les casquettes). Celles
->   sans rôle passent à `pressText()` (Q-8, [#896](https://github.com/Cimavia/cimavia/issues/896)).
+>   sans rôle passent à `pressText()` (Q-8), le temps que
+>   [#896](https://github.com/Cimavia/cimavia/issues/896) leur pose leur rôle.
 >   Un `Pressable` qui contient un titre et une description a pour nom les deux, lus d'un
 >   tenant : son test le presse par un nom partiel (« Mes coachs », les casquettes du profil).
 > - **Deux annonces fausses corrigées à la revue de la PR** : sans durée connue, le lecteur audio
@@ -138,6 +139,27 @@ liste des domaines vivent dans l'index.
 >   n'annonce que la position. La vignette vidéo s'annonçait « Vidéo » et taisait la durée
 >   dessinée dessus : elle se nomme « Vidéo, 0:42 », comme la pastille sans vignette le dit par
 >   son texte.
+
+> **Tranché en [#896](https://github.com/Cimavia/cimavia/issues/896)** (le rôle des 35 `Pressable`
+> de feature, Q-8) : chaque cible annonce ce qu'elle est, et `pressText()` a disparu avec son
+> dernier appel. Ce que l'inventaire de l'issue ne disait pas :
+>
+> - **L'état passe par `aria-*`, pas par `accessibilityState`.** `aria-expanded` (ligne d'athlète
+>   des factures, consigne d'un exercice), `aria-selected` (onglets des séances et des rappels,
+>   page de l'historique), `aria-checked` (échéances d'un rappel) : même état en natif, et rendu
+>   par `react-native-web`, donc éprouvé en test (Q-6). Les deux `accessibilityState` que portaient
+>   déjà la ligne d'athlète et la page de l'historique y sont passés. `aria-selected` sur un bouton
+>   (la page) n'est pas de l'ARIA valide au web, mais seul le harnais rend ce composant en web.
+> - **Le parent dit le groupe** : `tablist` autour des onglets, `radiogroup` autour des
+>   échéances, comme `SessionBlocks` et `NotificationCategoryFilter` le faisaient déjà.
+> - **La cible d'un rappel est un `link`, pas un `button`** comme l'inventaire le proposait : elle
+>   mène à un autre écran, comme la puce « À propos de… » d'un message. « Voir la facture », qui
+>   ouvre le justificatif dans le lecteur du téléphone, reste un `button`.
+> - **La règle `usePressableRole` tient l'inventaire vide**, sur `feature/` ET `shared/` (tests
+>   exclus) : `shared/` était déjà propre depuis #199, et rien ne le gardait. Un rôle écrit `role`
+>   compte autant qu'`accessibilityRole`. Seule exemption : `accessible={false}` écrit tel quel,
+>   pour le fond de `CmvImageViewer`. Ses limites (décomposition, `false` calculé) sont écrites
+>   dans le `.grit`.
 
 > **Tranché en #58** (mesurer une couche à moitié, c'est la remettre hors de vue) : le périmètre de
 > couverture du web est **tout `src/`**, et non sa seule couche `util/` + `hook/`. La restriction
