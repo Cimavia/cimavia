@@ -26,6 +26,9 @@ import { useSendMessageMedia } from "@/feature/message/hook/useMessageMedia";
  * toujours dans le champ, et c'est de lui que l'erreur parle (comme dans le fil). Il vit ici et non
  * dans `feedbackReplySurface` : le web dit ce refus par le toast de ses mutations, il n'aurait rien
  * à en lire.
+ *
+ * `paused` : un texte ou une note vocale lancés hors ligne attendent le réseau (#948) — l'écran le
+ * dit par `CmvAwaitingNetwork`.
  */
 export function useFeedbackReply(
   input: FeedbackReplyInput,
@@ -54,6 +57,7 @@ export function useFeedbackReply(
       ),
     ),
     sendError: send.isError ? send.error : null,
+    paused: send.isPaused || media.audioPaused,
     pickAndSend: media.pickAndSend,
     recordAndSend: media.recordAndSend,
     mediaBusy: media.isUploading,

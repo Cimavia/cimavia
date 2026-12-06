@@ -6,7 +6,7 @@ import type { useFeedbackReply } from "@/feature/feedback/hook/useFeedbackReply"
 import { Composer } from "@/feature/message/component/Composer";
 import { MessageBubble, type ResolveMediaUrl } from "@/feature/message/component/MessageBubble";
 import { MESSAGE_MEDIA_PROFILE } from "@/feature/message/constant";
-import { CmvText } from "@/shared/component";
+import { CmvAwaitingNetwork, CmvText } from "@/shared/component";
 import { useVoiceNoteChain } from "@/shared/hook/useVoiceNoteChain";
 import { apiErrorMessage } from "@/shared/lib/api";
 import { mediaErrorMessage } from "@/shared/util/media.util";
@@ -131,6 +131,9 @@ export function FeedbackReplyComposer({
           {`${entry.fileName ?? t("messages.media.unnamedFile")} — ${mediaRecapText(entry.reason, t)}`}
         </CmvText>
       ))}
+
+      {/* Hors ligne, la réponse attend le réseau sans échouer (#948). */}
+      <CmvAwaitingNetwork paused={reply.paused} className="px-4 pb-1" />
 
       <Composer
         onSendText={reply.sendText}

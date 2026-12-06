@@ -24,7 +24,7 @@ import { MESSAGE_MEDIA_PROFILE } from "@/feature/message/constant";
 import { useMarkRead, useMessages, useSendMessage } from "@/feature/message/hook/useConversation";
 import { useSendMessageMedia } from "@/feature/message/hook/useMessageMedia";
 import { useOlderMessages } from "@/feature/message/hook/useOlderMessages";
-import { CmvErrorState, CmvScreen, CmvText } from "@/shared/component";
+import { CmvAwaitingNetwork, CmvErrorState, CmvScreen, CmvText } from "@/shared/component";
 import { useExercisedCapability } from "@/shared/hook/useExercisedCapability";
 import { useFollowEndedText } from "@/shared/hook/useFollowEndedText";
 import { useFreshMediaUrl } from "@/shared/hook/useFreshMediaUrl";
@@ -208,6 +208,10 @@ export function ConversationThread({ conversation }: Readonly<ConversationThread
             {`${entry.fileName ?? t("messages.media.unnamedFile")} — ${mediaRecapText(entry.reason, t)}`}
           </CmvText>
         ))}
+
+        {/* Hors ligne, un texte ou une note vocale attendent le réseau sans échouer (#948) : la
+            barre tourne, et seule cette ligne dit pourquoi. */}
+        <CmvAwaitingNetwork paused={send.isPaused || media.audioPaused} className="px-4 pb-1" />
 
         {conversation.followEndedAt == null ? null : (
           <FollowEndedNote followEndedAt={conversation.followEndedAt} />

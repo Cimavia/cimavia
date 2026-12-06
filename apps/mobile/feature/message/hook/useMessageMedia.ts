@@ -208,6 +208,8 @@ export function useSendMessageMedia(
     pickAndSend,
     recordAndSend: audio.send,
     isUploading: step != null || audio.isPending,
+    /** La note vocale attend — le réseau ou sa file : `CmvAwaitingNetwork` les distingue (#948). */
+    audioPaused: audio.isPaused,
     step,
     compressing,
     /**

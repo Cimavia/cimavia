@@ -1,6 +1,7 @@
 import type { MessageDto, ScheduledSessionDto, SessionFeedbackDto } from "@cmv/shared";
 import { ApiError, myFeedbackKeys, myPlanKeys } from "@cmv/shared";
 import { blockSession } from "@cmv/shared/test/block-session";
+import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FeedbackBlocksSection } from "@/feature/feedback/component/FeedbackBlocksSection";
@@ -119,7 +120,7 @@ beforeEach(() => {
 });
 
 /** La barre de réponse ; `sendError` : le dernier texte refusé (#922), `null` s'il n'y en a pas. */
-function mockReply(sendError: unknown): void {
+function mockReply(sendError: unknown, paused = false): void {
   vi.mocked(useFeedbackReply).mockReturnValue({
     ready: true,
     hasThreadError: false,
@@ -131,6 +132,7 @@ function mockReply(sendError: unknown): void {
     step: null,
     audioError: null,
     sendError,
+    paused,
   } as unknown as ReturnType<typeof useFeedbackReply>);
 }
 
@@ -399,6 +401,18 @@ describe("SessionFeedbackScreen", () => {
     });
 
     expect(getByText("Message trop long")).toBeTruthy();
+  });
+
+  /** Hors ligne, la réponse attend le réseau sans échouer : la barre le dit (#948). */
+  it("dit qu'une réponse envoyée hors ligne partira au retour du réseau", () => {
+    mockSession(SESSION);
+    mockReply(null, true);
+    act(() => onlineManager.setOnline(false));
+    try {
+      expect(renderRn(<SessionFeedbackScreen />).getByText("common.awaitingNetwork")).toBeTruthy();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
   });
 
   it("ne dit rien tant qu'aucune réponse n'a été refusée", () => {
