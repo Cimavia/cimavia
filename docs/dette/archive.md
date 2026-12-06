@@ -160,6 +160,7 @@ l'[index](../dette-technique.md).
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
 | ~~N-2~~ | ~~**Aucune rétention ni purge** : la table `notification` grossit indéfiniment.~~ | ✅ | résolue en **#76** (avec #107) — les lues partent six mois après leur lecture, au tick ; une non-lue reste |
+| ~~N-11~~ | ~~**Le push Android s'affiche sous un canal nommé en anglais** (règle dure n°6) : l'API n'envoie pas de `channelId`, et `expo-notifications` range la notification dans son canal de repli, « Miscellaneous ».~~ | ✅ | résolue en **#891** — l'API envoie `PUSH_CHANNEL_ID` (`@cmv/shared`), l'app pose ce canal sous le nom traduit « Activité » / « Activity » et retire le canal de repli qu'une version précédente a laissé |
 
 ### Post-MVP — Rappels ([#38](https://github.com/Cimavia/cimavia/issues/38))
 
