@@ -543,11 +543,13 @@ liste des domaines vivent dans l'index.
 ## Post-MVP — Le panneau latéral retient le focus ([#931](https://github.com/Cimavia/cimavia/issues/931))
 
 > **Tranché en [#931](https://github.com/Cimavia/cimavia/issues/931)** (`CmvPanel` modal par
-> `inert`, pas par `<dialog>`) : ouvert, le panneau rend inerte ce qui l'entoure — ses frères, à
+> `inert`, pas par `showModal`) : ouvert, le panneau rend inerte ce qui l'entoure — ses frères, à
 > chaque niveau, jusqu'à `body` —, boucle Tab et Maj+Tab sur lui, et rend le focus à ce qui l'a
-> ouvert. Il s'annonce `role="dialog"` + `aria-modal`, ce qui retire aussi l'`aside` (les tests le
-> cherchaient en `complementary`). Le `<dialog>` en `showModal` faisait tout cela sans code, mais il
-> pose le panneau dans la couche supérieure du navigateur, au-dessus de tout `z-index` :
+> ouvert. C'est un `<dialog open>` + `aria-modal`, ouvert par son attribut et jamais par
+> `showModal` : il remplace l'`aside` (les tests le cherchaient en `complementary`), et un
+> `role="dialog"` posé à la main, que SonarCloud refusait avec ses écouteurs clavier (S6819,
+> S6847). `showModal` faisait tout cela sans code, mais il pose le panneau dans la couche supérieure
+> du navigateur, au-dessus de tout `z-index` :
 >
 > - **les toasts** (z-60) passaient dessous, inertes : l'erreur d'un enregistrement raté dans un
 >   panneau se serait affichée derrière lui ;
@@ -565,7 +567,18 @@ liste des domaines vivent dans l'index.
 >
 > - **Échap ne ferme le panneau que s'il part de lui** (ou d'un focus retombé sur `body`). Posé
 >   dans une fenêtre au-dessus — reconnexion, « Enregistrer les modifications ? » —, il fermait
->   aussi le panneau caché derrière. Ce défaut précédait #931.
+>   aussi le panneau caché derrière. Ce défaut précédait #931. **Jamais non plus d'un panneau
+>   inerte** : la reconnexion éteint l'écran qui le porte, le focus retombe sur `body`, et Échap
+>   lançait la garde de fermeture du panneau caché.
+> - **Le focus est rendu une seconde fois, le commit fini, s'il est tombé sur `body`** : React
+>   défait le panneau avant ses enfants, et un `showModal` qu'il porte (« Enregistrer les
+>   modifications ? ») refuse encore le focus quand le panneau le rend. Seulement dans ce cas : la
+>   cloche, qui place son focus elle-même, le garde.
+> - **L'inertie est comptée par élément** : un frère que deux calques éteignent ne se rallume qu'au
+>   départ du dernier, quel que soit l'ordre des fermetures. Ce qu'autre chose a rendu inerte
+>   avant eux (`RoleGate`) n'est pas à eux et le reste.
+> - **Le mode strict défait puis rejoue l'effet d'un panneau monté ouvert** : le focus, rendu à
+>   l'opener entre les deux, reprend le champ du panneau qui l'avait (`autoFocus`).
 > - **Un panneau qui en remplace un autre rend le focus à l'opener du premier** : la séance
 >   planifiée monte un panneau « chargement », puis le vrai. Le second s'ouvrait le focus sur le
 >   premier, qui disparaît, et le focus retombait sur `body` à la fermeture.
@@ -576,9 +589,10 @@ liste des domaines vivent dans l'index.
 >   à l'intérieur d'un frère éteint hérite de son inertie, c'est le cas courant (une liste qui se
 >   recharge derrière).
 > - **La boucle de Tab ne connaît que les bords**, lus comme le navigateur le ferait (élément rendu,
->   bouton coché d'un groupe radio). Un bord qu'elle lirait mal passe par la barre d'adresse, puis
->   l'inertie ramène au premier champ. Au clavier, les toasts restent hors d'atteinte sous un
->   panneau : ils partent d'eux-mêmes.
+>   `visibility: hidden` compris ; bouton coché d'un groupe radio ; sans `tabindex`, un lecteur ou
+>   une zone éditable, que Chrome annonce à −1). Un bord qu'elle lirait mal passe par la barre
+>   d'adresse, puis l'inertie ramène au premier champ. Au clavier, les toasts restent hors
+>   d'atteinte sous un panneau : ils partent d'eux-mêmes.
 >
 > La cloche rend désormais son focus après un `flushSync` : le panneau ne libère l'écran qu'au
 > commit qui le ferme, et la cloche, inerte jusque-là, refusait le focus.
