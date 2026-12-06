@@ -53,7 +53,7 @@ class FakeDirectory {
 }
 
 class FakeFile {
-  readonly uri: string;
+  uri: string;
   constructor(...parts: (string | { uri: string })[]) {
     this.uri = join(parts);
   }
@@ -61,10 +61,23 @@ class FakeFile {
     if (unreadable) throw new Error("EACCES");
     return files.has(this.uri);
   }
-  static downloadFileAsync = vi.fn(async (_url: string, destination: FakeFile) => {
-    files.add(destination.uri);
-    return destination;
-  });
+  delete() {
+    files.delete(this.uri);
+  }
+  /** Comme le natif : refuse d'écraser, et l'objet désigne ensuite la destination. */
+  async move(destination: FakeFile) {
+    if (!files.has(this.uri)) throw new Error("ENOENT");
+    if (files.has(destination.uri)) throw new Error("DestinationAlreadyExists");
+    files.delete(this.uri);
+    this.uri = destination.uri;
+    files.add(this.uri);
+  }
+  static downloadFileAsync = vi.fn(
+    async (_url: string, destination: FakeFile, _options?: { idempotent?: boolean }) => {
+      files.add(destination.uri);
+      return destination;
+    },
+  );
 }
 
 vi.mock("expo-file-system", () => ({
@@ -97,6 +110,14 @@ beforeEach(() => {
   directories.clear();
   FakeFile.downloadFileAsync.mockClear();
 });
+
+/** Un téléchargement qui a commencé d'écrire puis s'est interrompu : réseau coupé en route. */
+function cutDownload() {
+  FakeFile.downloadFileAsync.mockImplementationOnce(async (_url, destination) => {
+    files.add(destination.uri);
+    throw new Error("ECONNRESET");
+  });
+}
 
 describe("localDocumentUri", () => {
   it("rend null tant que le document n'est pas descendu", () => {
@@ -171,6 +192,129 @@ describe("cacheDocument", () => {
 
     await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(false);
     expect(localDocumentUri("plan-1", fileDocument())).toBeNull();
+  });
+
+  /**
+   * Le cœur de #947 : le téléchargement écrit au fil de l'eau. Il vise un temporaire, déplacé une
+   * fois complet — le nom final n'existe que pour un fichier entier.
+   */
+  it("télécharge à côté puis déplace : seul le fichier final reste", async () => {
+    // Relevée à l'appel : le déplacement change ensuite l'uri de l'objet passé.
+    const writtenTo: string[] = [];
+    FakeFile.downloadFileAsync.mockImplementationOnce(async (_url, destination) => {
+      writtenTo.push(destination.uri);
+      files.add(destination.uri);
+      return destination;
+    });
+
+    await cacheDocument("plan-1", fileDocument());
+
+    expect(writtenTo).toEqual([`${ROOT}/plan-1/doc-1.pdf.~part`]);
+    expect(FakeFile.downloadFileAsync.mock.calls[0]?.[2]).toEqual({ idempotent: true });
+    expect([...files]).toEqual([`${ROOT}/plan-1/doc-1.pdf`]);
+  });
+
+  /**
+   * Avant #947, le morceau écrit portait le nom final : la passe suivante le croyait entier, et
+   * l'athlète ouvrait hors ligne un PDF tronqué, que rien ne retéléchargeait.
+   */
+  it("un téléchargement coupé en route ne laisse rien, et le document reste à descendre", async () => {
+    cutDownload();
+
+    await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(false);
+    expect(files.size).toBe(0);
+    expect(localDocumentUri("plan-1", fileDocument())).toBeNull();
+
+    await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(true);
+    expect(FakeFile.downloadFileAsync).toHaveBeenCalledTimes(2);
+  });
+
+  /** L'app tuée en plein téléchargement : aucun `catch` n'a tourné, le morceau est resté. */
+  it("ne compte pas un temporaire laissé comme présent, et l'écrase", async () => {
+    new FakeDirectory(ROOT, "plan-1").create();
+    files.add(`${ROOT}/plan-1/doc-1.pdf.~part`);
+
+    expect(localDocumentUri("plan-1", fileDocument())).toBeNull();
+    await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(true);
+    expect([...files]).toEqual([`${ROOT}/plan-1/doc-1.pdf`]);
+  });
+
+  it("rend false et jette le temporaire quand le déplacement échoue", async () => {
+    const move = vi.spyOn(FakeFile.prototype, "move").mockRejectedValueOnce(new Error("EIO"));
+    try {
+      await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(false);
+      expect(files.size).toBe(0);
+    } finally {
+      move.mockRestore();
+    }
+  });
+
+  /**
+   * Une passe relancée par un écran remonté pendant que la précédente tourne : deux écritures sur
+   * le même temporaire en laisseraient un mélange, que le déplacement baptiserait entier.
+   */
+  it("ne lance qu'un téléchargement pour deux appels simultanés sur le même document", async () => {
+    // Un vrai téléchargement prend du temps : le second appel arrive avant qu'il n'ait fini.
+    FakeFile.downloadFileAsync.mockImplementationOnce(async (_url, destination) => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      files.add(destination.uri);
+      return destination;
+    });
+
+    const [first, second] = await Promise.all([
+      cacheDocument("plan-1", fileDocument()),
+      cacheDocument("plan-1", fileDocument()),
+    ]);
+
+    expect([first, second]).toEqual([true, true]);
+    expect(FakeFile.downloadFileAsync).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * Une déconnexion pendant le téléchargement : le fichier qui arrive est celui du compte QUITTÉ,
+   * et le magasin vient d'être vidé pour le suivant. Il ne doit pas y entrer.
+   */
+  it("n'écrit pas le fichier d'un compte quitté pendant son téléchargement", async () => {
+    FakeFile.downloadFileAsync.mockImplementationOnce(async (_url, destination) => {
+      purgeAllDocuments();
+      files.add(destination.uri);
+      return destination;
+    });
+
+    await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(false);
+    expect(files.size).toBe(0);
+  });
+
+  /** Le compte suivant ne reprend pas le téléchargement du compte quitté : il lance le sien. */
+  it("relance le téléchargement d'un document après un changement de compte", async () => {
+    let finish: () => void = () => undefined;
+    FakeFile.downloadFileAsync.mockImplementationOnce(async (_url, destination) => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return destination;
+    });
+    const quitted = cacheDocument("plan-1", fileDocument());
+    await vi.waitFor(() => expect(FakeFile.downloadFileAsync).toHaveBeenCalledTimes(1));
+
+    purgeAllDocuments();
+
+    await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(true);
+    expect(FakeFile.downloadFileAsync).toHaveBeenCalledTimes(2);
+    finish();
+    await expect(quitted).resolves.toBe(false);
+  });
+
+  /** Le déplacement refuse d'écraser : arrivé second, il ne fait pas d'un document présent un échec. */
+  it("rend true quand le fichier final est apparu pendant le téléchargement", async () => {
+    FakeFile.downloadFileAsync.mockImplementationOnce(async (_url, destination) => {
+      files.add(destination.uri);
+      files.add(`${ROOT}/plan-1/doc-1.pdf`);
+      return destination;
+    });
+
+    await expect(cacheDocument("plan-1", fileDocument())).resolves.toBe(true);
+    expect([...files]).toEqual([`${ROOT}/plan-1/doc-1.pdf`]);
   });
 
   it("reprend l'extension du nom d'origine, et rien d'autre", async () => {
