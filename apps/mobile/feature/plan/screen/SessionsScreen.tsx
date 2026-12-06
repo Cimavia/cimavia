@@ -34,11 +34,13 @@ export function SessionsScreen() {
     <CmvScreen>
       <OfflineBanner />
 
-      <View className="flex-row gap-2 p-4">
+      <View className="flex-row gap-2 p-4" accessibilityRole="tablist">
         {SESSION_SEGMENTS.map((value) => (
           <Pressable
             key={value}
             onPress={() => setTab(value)}
+            accessibilityRole="tab"
+            aria-selected={value === tab}
             className={
               value === tab
                 ? "rounded-lg bg-cmv-surface-hi px-3 py-2"

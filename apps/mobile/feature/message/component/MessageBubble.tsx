@@ -138,7 +138,11 @@ function AttachmentChip({ attachment }: Readonly<{ attachment: MessageAttachment
   );
 
   return (
-    <Pressable onPress={() => router.push(routeOf(target, as))} hitSlop={4}>
+    <Pressable
+      onPress={() => router.push(routeOf(target, as))}
+      hitSlop={4}
+      accessibilityRole="link"
+    >
       {/* La BORDURE est ce qui dit qu'on peut appuyer : sur un fond sombre, le seul `bg-cmv-bg-1`
           ne se détachait pas assez de la bulle pour qu'on y voie autre chose qu'un intertitre.
           Le web la porte depuis le début — la puce se lit désormais pareil des deux côtés. */}

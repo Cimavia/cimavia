@@ -92,23 +92,6 @@ export function pressButton(container: HTMLElement, label: string): void {
 }
 
 /**
- * Presse une cible SANS rôle d'accessibilité, retrouvée par son texte : un `Pressable` de feature
- * qui n'annonce pas encore « bouton » (#896). Le jour où il le déclare, son test passe à
- * `pressButton`, et cette fonction disparaît avec le dernier appel.
- *
- * `getAllByText` ne retient que l'élément qui porte LUI-MÊME le texte : c'est le `Text`, pas le
- * `Pressable` qui l'enveloppe. Le presser suffit, parce que le `click` remonte jusqu'au `Pressable`,
- * qui porte le handler. `[0]` prend la première occurrence dans l'ordre du document, quand le même
- * libellé apparaît plusieurs fois.
- */
-export function pressText(container: HTMLElement, label: string): void {
-  // `getAllByText` lève quand la liste est vide, donc l'élément 0 existe forcément ici — ce que
-  // `noUncheckedIndexedAccess` ne peut pas déduire.
-  const [pressable] = within(container).getAllByText(label) as [HTMLElement, ...HTMLElement[]];
-  press(pressable);
-}
-
-/**
  * Pose un doigt sur une vue qui gère elle-même ses gestes (props `onStartShouldSetResponder`…) —
  * le curseur audio, par exemple —, puis le fait glisser, le relâche ou voit son geste repris.
  *

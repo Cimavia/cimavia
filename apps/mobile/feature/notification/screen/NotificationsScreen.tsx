@@ -112,7 +112,11 @@ export function NotificationsScreen() {
           {t("notification.title")}
         </CmvText>
         {hasUnread ? (
-          <Pressable onPress={() => markAllRead.mutate(category)} hitSlop={8}>
+          <Pressable
+            onPress={() => markAllRead.mutate(category)}
+            hitSlop={8}
+            accessibilityRole="button"
+          >
             <CmvText className="text-cmv-accent-on text-sm">
               {t("notification.markAllRead")}
             </CmvText>
@@ -202,7 +206,11 @@ function NotificationCard({ notification, onSelect }: Readonly<NotificationCardP
           : "gap-3 rounded-lg border border-cmv-border bg-cmv-bg-1 p-4"
       }
     >
-      <Pressable onPress={() => onSelect(notification)} className="flex-row gap-3">
+      <Pressable
+        onPress={() => onSelect(notification)}
+        accessibilityRole="button"
+        className="flex-row gap-3"
+      >
         {/* La pastille marque le non-lu ; l'espace reste pris pour que les cartes s'alignent. */}
         <View
           className={

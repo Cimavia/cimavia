@@ -36,6 +36,7 @@ export function SessionCard({
   return (
     <Pressable
       onPress={() => router.push(`/session/${session.id}`)}
+      accessibilityRole="button"
       className="gap-1 rounded-lg border border-cmv-border bg-cmv-surface px-3 py-2"
     >
       {planLabel == null ? null : (

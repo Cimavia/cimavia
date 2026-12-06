@@ -186,11 +186,12 @@ describe("CoachFeedbacksScreen — une ligne", () => {
   it("mène au détail de la séance débriefée, son résumé d'avance mais à relire", async () => {
     const row = summary({});
     page.mockResolvedValue(served(row));
-    const { findByText, queryClient } = renderRn(<CoachFeedbacksScreen />);
+    const { findByRole, queryClient } = renderRn(<CoachFeedbacksScreen />);
     // `gcTime: 0` jetterait aussitôt une donnée que personne n'observe : on lit l'écriture.
     const write = vi.spyOn(queryClient, "setQueryData");
 
-    press(await findByText("Léa Moreau"));
+    // La ligne se nomme de tout ce qu'elle porte : la regex n'en exige que l'athlète.
+    press(await findByRole("button", { name: /Léa Moreau/ }));
 
     expect(write).toHaveBeenCalledWith(coachFeedbackKeys.detail("f-1"), row, { updatedAt: 0 });
     expect(router.push).toHaveBeenCalledWith("/feedbacks/s-1");

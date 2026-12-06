@@ -78,7 +78,7 @@ describe("MessageBubble — la puce « à propos de… »", () => {
 
   it("mène l'athlète à la séance citée", () => {
     vi.mocked(useActingCapability).mockReturnValue("athlete");
-    const { getByText } = renderRn(
+    const { getByRole } = renderRn(
       <MessageBubble
         message={message(sessionAttachment)}
         mine={false}
@@ -86,13 +86,13 @@ describe("MessageBubble — la puce « à propos de… »", () => {
       />,
     );
 
-    press(getByText(SESSION_LABEL));
+    press(getByRole("link", { name: SESSION_LABEL }));
     expect(router.push).toHaveBeenCalledWith("/session/s1");
   });
 
   it("mène l'athlète à son débrief quand c'est lui qui est cité", () => {
     vi.mocked(useActingCapability).mockReturnValue("athlete");
-    const { getByText } = renderRn(
+    const { getByRole } = renderRn(
       <MessageBubble
         message={message(feedbackAttachment)}
         mine={false}
@@ -100,7 +100,7 @@ describe("MessageBubble — la puce « à propos de… »", () => {
       />,
     );
 
-    press(getByText(FEEDBACK_LABEL));
+    press(getByRole("link", { name: FEEDBACK_LABEL }));
     expect(router.push).toHaveBeenCalledWith("/session/s1/feedback");
   });
 
@@ -111,7 +111,7 @@ describe("MessageBubble — la puce « à propos de… »", () => {
    */
   it("mène le coach au débrief, même quand c'est une séance qui est citée", () => {
     vi.mocked(useActingCapability).mockReturnValue("coach");
-    const { getByText } = renderRn(
+    const { getByRole } = renderRn(
       <MessageBubble
         message={message(sessionAttachment)}
         mine={false}
@@ -119,7 +119,7 @@ describe("MessageBubble — la puce « à propos de… »", () => {
       />,
     );
 
-    press(getByText(SESSION_LABEL));
+    press(getByRole("link", { name: SESSION_LABEL }));
     expect(router.push).toHaveBeenCalledWith("/feedbacks/s1");
   });
 });
@@ -284,9 +284,9 @@ describe("MessageBubble — les avis de débrief", () => {
 
   // La puce reste cliquable : un avis qui ne mène nulle part ne servirait à rien.
   it("mène au débrief quand on presse sa puce", () => {
-    const { getByText } = renderNotice("FEEDBACK_CREATED", false);
+    const { getByRole } = renderNotice("FEEDBACK_CREATED", false);
 
-    press(getByText(FEEDBACK_LABEL));
+    press(getByRole("link", { name: FEEDBACK_LABEL }));
 
     expect(vi.mocked(router.push)).toHaveBeenCalledWith("/feedbacks/s1");
   });

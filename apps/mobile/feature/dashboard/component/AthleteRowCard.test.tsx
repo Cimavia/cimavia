@@ -114,9 +114,10 @@ describe("AthleteRowCard", () => {
   });
 
   it("ouvre la fiche de l'athlète au tap", () => {
-    const { getByText } = renderRn(<AthleteRowCard row={row()} />);
+    const { getByRole } = renderRn(<AthleteRowCard row={row()} />);
 
-    press(getByText("Léa Martin"));
+    // La carte se nomme de tout ce qu'elle porte : la regex n'en exige que le nom.
+    press(getByRole("button", { name: /Léa Martin/ }));
 
     expect(router.push).toHaveBeenCalledWith("/athlete/ath-1");
   });

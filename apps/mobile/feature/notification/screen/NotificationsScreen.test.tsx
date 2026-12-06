@@ -18,7 +18,7 @@ import {
   useExercisedCapability,
 } from "@/shared/hook/useExercisedCapability";
 import { ApiError } from "@/shared/lib/api";
-import { press, pressButton, pressText, renderRn } from "@/test/render";
+import { press, pressButton, renderRn } from "@/test/render";
 
 // Seuls les appels sont remplacés : les hooks, leurs clés et leurs invalidations restent les VRAIS.
 vi.mock("@/feature/notification/api", async (importOriginal) => {
@@ -87,10 +87,11 @@ const READ = notification({ id: "n-2", readAt: "2026-09-30T09:00:00.000Z" });
 const FAILURE = new ApiError(500, "boom", null);
 
 /** La carte de la notification, identifiée par son libellé (la clé, sous `cimode`). */
+/** La ligne d'une notification, par son rôle : elle se nomme de son titre SUIVI de son corps. */
 const card = (container: HTMLElement) =>
-  [...container.querySelectorAll("[tabindex]")].find((node) =>
-    node.textContent?.startsWith("notification.type.planPublished"),
-  ) as HTMLElement;
+  within(container)
+    .getAllByRole("button")
+    .find((node) => node.textContent?.startsWith("notification.type.planPublished")) as HTMLElement;
 
 beforeEach(() => {
   user.current = { id: "ath-1", isAthlete: true, isCoach: false };
@@ -256,7 +257,7 @@ describe("NotificationsScreen — les gestes", () => {
     const { container, findByText } = renderRn(<Screen />);
     await findByText("notification.markAllRead");
 
-    pressText(container, "notification.markAllRead");
+    pressButton(container, "notification.markAllRead");
 
     await waitFor(() => expect(notificationApi.markAllRead).toHaveBeenCalled());
   });
@@ -291,9 +292,9 @@ describe("NotificationsScreen — les rappels dus (#136)", () => {
 
   /** La carte d'une entrée, retrouvée par le texte de son libellé (la clé, sous `cimode`). */
   const cardOf = (container: HTMLElement, label: string) =>
-    [...container.querySelectorAll("[tabindex]")].find((node) =>
-      node.textContent?.startsWith(label),
-    )?.parentElement as HTMLElement;
+    within(container)
+      .getAllByRole("button")
+      .find((node) => node.textContent?.startsWith(label))?.parentElement as HTMLElement;
 
   // Seul un rappel dû se solde ou se repousse : une notification ordinaire n'a pas d'échéance.
   it("offre de marquer fait et de repousser un rappel dû, et lui seul", async () => {
@@ -362,10 +363,10 @@ describe("NotificationsScreen — le filtre par catégorie (#694)", () => {
     const { container, findByText } = renderRn(<Screen />);
     await findByText("notification.category.billing");
 
-    pressText(container, "notification.category.billing");
+    press(within(container).getByRole("radio", { name: "notification.category.billing" }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith("BILLING"));
     await findByText("notification.markAllRead");
-    pressText(container, "notification.markAllRead");
+    pressButton(container, "notification.markAllRead");
 
     await waitFor(() =>
       expect(notificationApi.markAllRead).toHaveBeenCalledWith("BILLING", expect.anything()),
@@ -377,7 +378,7 @@ describe("NotificationsScreen — le filtre par catégorie (#694)", () => {
     await findByText("notification.category.billing");
     list.mockResolvedValue([]);
 
-    pressText(container, "notification.category.billing");
+    press(within(container).getByRole("radio", { name: "notification.category.billing" }));
 
     expect(await findByText("notification.empty.category")).toBeTruthy();
     expect(queryByText("notification.empty.description")).toBeNull();

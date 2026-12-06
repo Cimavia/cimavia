@@ -63,7 +63,14 @@ export function ExerciseExtras({ exercise, planId, sessionId }: Readonly<Exercis
   return (
     <>
       {hasInstructions ? (
-        <Pressable onPress={() => setOpen((current) => !current)} hitSlop={8}>
+        <Pressable
+          onPress={() => setOpen((current) => !current)}
+          hitSlop={8}
+          // `aria-expanded` et non `accessibilityState` : rendu sous `react-native-web`, il
+          // s'éprouve en test (dette Q-6).
+          accessibilityRole="button"
+          aria-expanded={open}
+        >
           <CmvText className="text-cmv-accent-on text-sm">
             {t(open ? "plan.session.hideInstructions" : "plan.session.showInstructions")}
           </CmvText>
@@ -81,6 +88,7 @@ export function ExerciseExtras({ exercise, planId, sessionId }: Readonly<Exercis
                 setFailure(outcome === "opened" ? null : { id: document.id, outcome }),
               );
             }}
+            accessibilityRole="link"
             className="rounded-lg border border-cmv-border bg-cmv-bg-1 px-3 py-2"
           >
             <CmvText className="text-cmv-text-mid text-sm" numberOfLines={1}>

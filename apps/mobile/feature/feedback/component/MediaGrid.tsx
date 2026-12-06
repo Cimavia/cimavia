@@ -56,7 +56,11 @@ export function MediaGrid({ media, sessionId, onRemove, isRemoving }: Readonly<M
                 />
               )}
 
-              <Pressable onPress={() => onRemove(item.id)} disabled={isRemoving}>
+              <Pressable
+                onPress={() => onRemove(item.id)}
+                disabled={isRemoving}
+                accessibilityRole="button"
+              >
                 <CmvText className="text-center text-cmv-error-on text-xs">
                   {t("feedback.media.remove")}
                 </CmvText>
@@ -79,7 +83,11 @@ export function MediaGrid({ media, sessionId, onRemove, isRemoving }: Readonly<M
               cue={chain.cueOf(item.id)}
             />
           </View>
-          <Pressable onPress={() => onRemove(item.id)} disabled={isRemoving}>
+          <Pressable
+            onPress={() => onRemove(item.id)}
+            disabled={isRemoving}
+            accessibilityRole="button"
+          >
             <CmvText className="text-cmv-error-on text-xs">{t("feedback.media.remove")}</CmvText>
           </Pressable>
         </View>
