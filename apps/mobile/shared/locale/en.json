@@ -669,6 +669,7 @@
       "description": "Cycle publications, session changes and your coach's messages will show up here.",
       "category": "Nothing in this category yet."
     },
+    "channelName": "Activity",
     "type": {
       "planPublished": "New plan: “{{subject}}”",
       "planUpdated": "Session changed: “{{subject}}”",

@@ -1,4 +1,4 @@
-import { NotificationType, PushPlatform } from "@cmv/shared";
+import { NotificationType, PUSH_CHANNEL_ID, PushPlatform } from "@cmv/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import Constants from "expo-constants";
@@ -12,6 +12,7 @@ import {
   ExercisedCapabilityProvider,
   useExercisedCapability,
 } from "@/shared/hook/useExercisedCapability";
+import i18n from "@/shared/lib/i18n";
 
 const { registerMock, revokeMock } = vi.hoisted(() => ({
   registerMock: vi.fn(),
@@ -44,6 +45,7 @@ const { authClient } = await import("@/shared/lib/auth");
 const getPermissions = vi.mocked(Notifications.getPermissionsAsync);
 const requestPermissions = vi.mocked(Notifications.requestPermissionsAsync);
 const addResponseListener = vi.mocked(Notifications.addNotificationResponseReceivedListener);
+const setChannel = vi.mocked(Notifications.setNotificationChannelAsync);
 
 const DENIED = { status: "denied", granted: false, canAskAgain: true };
 
@@ -247,6 +249,50 @@ describe("enregistrement de l'appareil", () => {
     registerMock.mockRejectedValue(new Error("503"));
 
     await expect(mountAndSettle()).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * Le canal Android des push (#891). Le détail — importance, retrait du canal de repli — est
+ * l'affaire de `push-channel.test.ts` ; ici, QUAND il est posé et sous QUEL nom.
+ */
+describe("canal des push", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage("fr");
+  });
+
+  // Sans compte ni vrai téléphone : l'émulateur doit pouvoir montrer le canal dans ses réglages.
+  it("pose le canal sous son nom traduit, même sur un émulateur sans compte", async () => {
+    Object.assign(Platform, { OS: "android" });
+    device.isDevice = false;
+    sessionPending();
+
+    renderHook(() => usePushToken(), { wrapper });
+
+    await waitFor(() =>
+      expect(setChannel).toHaveBeenCalledWith(
+        PUSH_CHANNEL_ID,
+        expect.objectContaining({ name: "Activité" }),
+      ),
+    );
+  });
+
+  // La langue du compte arrive après la connexion (#87) : le canal la suit, sans redémarrage.
+  it("renomme le canal quand la langue change", async () => {
+    Object.assign(Platform, { OS: "android" });
+    renderHook(() => usePushToken(), { wrapper });
+    await waitFor(() => expect(setChannel).toHaveBeenCalled());
+
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+
+    await waitFor(() =>
+      expect(setChannel).toHaveBeenLastCalledWith(
+        PUSH_CHANNEL_ID,
+        expect.objectContaining({ name: "Activity" }),
+      ),
+    );
   });
 });
 

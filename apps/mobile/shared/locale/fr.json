@@ -669,6 +669,7 @@
       "description": "Les diffusions de cycle, les modifications de séance et les messages de ton coach apparaîtront ici.",
       "category": "Rien dans cette catégorie pour le moment."
     },
+    "channelName": "Activité",
     "type": {
       "planPublished": "Nouvelle planification : « {{subject}} »",
       "planUpdated": "Séance modifiée : « {{subject}} »",
