@@ -6,6 +6,7 @@
     "logout": "Log out",
     "offline": "Offline — you're seeing the data from your last visit",
     "offlineSavedAt": "Offline — you're seeing the data retrieved on {{date}}",
+    "awaitingNetwork": "Offline: this will be sent once you're back online, as long as the app stays open.",
     "imageOffline": "Image unavailable offline",
     "imageUnavailable": "Image unavailable",
     "errorTitle": "Couldn't load",
@@ -295,6 +296,7 @@
       "unreadable": "This file can't be read.",
       "uploadError": "The upload failed. Check your connection and try again.",
       "removeError": "Removal failed. Check your connection and try again.",
+      "removeAwaitingNetwork": "Offline: this will be removed once you're back online, as long as the app stays open.",
       "storageUnreachable": "The media server can't be reached from your phone. Try again on another network.",
       "storageRejected": "The server rejected this file. Try again; if it keeps happening, let your coach know."
     },
@@ -667,6 +669,7 @@
       "description": "Cycle publications, session changes and your coach's messages will show up here.",
       "category": "Nothing in this category yet."
     },
+    "channelName": "Activity",
     "type": {
       "planPublished": "New plan: “{{subject}}”",
       "planUpdated": "Session changed: “{{subject}}”",

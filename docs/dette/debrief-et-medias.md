@@ -1071,3 +1071,26 @@ liste des domaines vivent dans l'index.
 > concerné. Écarté comme pour **MC-21** : garder l'ancienne réponse à côté de la nouvelle —
 > l'issue refuse tout chemin non borné, et la bêta compte une poignée d'appareils, mis à jour par la
 > promotion qui porte l'API et le build mobile ensemble.
+
+---
+
+## v1.0 — Envoi en attente du réseau ([#948](https://github.com/Cimavia/cimavia/issues/948))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| HL-1 | **Un envoi en attente du réseau se perd si l'app est tuée** : hors ligne, TanStack Query met la mutation en pause et la rejoue au retour du réseau, mais aucune n'est persistée (`shouldDehydrateMutation: () => false`, `shared/lib/query.tsx`) — choix de #858 : restaurée sans sa fonction d'envoi, une mutation ne peut aboutir, et une note vocale restée dans sa file bloquerait les suivantes. Débrief, suivi des exercices, message, note vocale ou retrait lancés en salle ne partent donc que si l'app reste ouverte, ce que `CmvAwaitingNetwork` dit en toutes lettres. Les persister demanderait des `setMutationDefaults` par clé et `resumePausedMutations` à la restauration. | 🟢 | — *(déclencheur : un retour bêta d'un envoi perdu app fermée)* |
+
+> **Tranché en #948** (dire l'attente, pas l'éviter) : la ligne paraît sous l'envoi quand la
+> mutation est en pause **et** que `onlineManager` dit hors ligne — `isPaused` seul annonçait aussi
+> une note vocale qui attend sa file, réseau ou pas. Elle dit la condition (« si l'app reste
+> ouverte ») plutôt qu'une promesse que l'app ne tient pas (**HL-1**). Photos et vidéos n'en ont pas
+> besoin : elles ne passent pas par une mutation, échouent hors ligne, et le récapitulatif le dit.
+> Le web reste en l'état : le Coach y travaille au bureau, et `navigator.onLine` y est rarement faux.
+>
+> **Tranché en #948** (la pause se lit dans le CACHE, par clé) : le `isPaused` de `useMutation` ne
+> vaut que pour la mutation lancée par l'écran qui l'observe. Fil quitté puis rouvert, la ligne
+> disparaissait alors que l'envoi attendait toujours — et l'athlète renvoyait son message, en
+> double au retour du réseau. Chaque mutation hors ligne porte donc une `mutationKey` par cible
+> (fil, séance), et `usePausedMutation` lit le cache (`useIsMutating`). Le texte et le débrief
+> passent aussi en `scope` : sans lui, `resumePausedMutations` les rejoue EN PARALLÈLE, et un
+> ancien texte de débrief pouvait écraser le dernier.

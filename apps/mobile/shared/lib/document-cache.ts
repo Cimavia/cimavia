@@ -21,7 +21,15 @@ import { Directory, File, Paths } from "expo-file-system";
  * tomber l'écran.
  */
 
-const ROOT_DIRECTORY_NAME = "plan-documents";
+/**
+ * La racine porte une version (#947). Avant elle, un téléchargement coupé laissait sous son nom
+ * FINAL un fichier tronqué, que rien ne distingue d'un fichier entier : le téléchargement sûr ne
+ * protège que les fichiers à venir. Changer de racine abandonne d'un coup tout ce qu'une version
+ * précédente a écrit — chaque document redescend une fois, par le chemin sûr, à la première passe
+ * en ligne — et les purges effacent l'ancienne.
+ */
+const ROOT_DIRECTORY_NAME = "plan-documents-v2";
+const LEGACY_ROOT_DIRECTORY_NAMES = ["plan-documents"] as const;
 
 /**
  * L'ÉPOQUE du magasin : incrémentée à chaque purge totale, donc à chaque changement de compte.
@@ -42,6 +50,27 @@ export function storeGeneration(): number {
 // Bornée et filtrée : `fileName` vient du coach, et sert ici à composer un chemin.
 const EXTENSION_PATTERN = /^[a-z0-9]{1,8}$/;
 
+/**
+ * Le suffixe d'un document EN COURS de téléchargement (#947). Sur Android, `downloadFileAsync`
+ * écrit au fil de l'eau dans la destination qu'on lui donne : un réseau coupé en route, ou l'app
+ * tuée, y laissait un fichier tronqué que chaque passe suivante croyait entier. Le téléchargement
+ * vise donc `<nom>.~part`, déplacé au nom final une fois complet : le nom final n'existe que pour
+ * un fichier entier, et un temporaire ne compte jamais comme présent.
+ *
+ * Le tilde le rend impossible à confondre avec une extension reprise du coach : `extensionOf` n'en
+ * rend que d'alphanumériques, et un document « notes.part » reste un document.
+ */
+const PARTIAL_SUFFIX = ".~part";
+
+/**
+ * Les téléchargements en vol, par époque et chemin final. Deux appels pour le même document — une
+ * passe relancée par un écran remonté pendant que la précédente tourne encore — ne lancent qu'un
+ * téléchargement : deux écritures sur le même temporaire en laisseraient un mélange, que le
+ * déplacement baptiserait entier. L'époque dans la clé : le compte suivant ne reprend pas le
+ * téléchargement du compte quitté.
+ */
+const inFlight = new Map<string, Promise<boolean>>();
+
 function rootDirectory(): Directory {
   return new Directory(Paths.document, ROOT_DIRECTORY_NAME);
 }
@@ -61,8 +90,12 @@ export function extensionOf(fileName: string | null): string {
   return EXTENSION_PATTERN.test(candidate) ? `.${candidate}` : "";
 }
 
+function documentName(document: ExerciseDocumentDto): string {
+  return `${document.id}${extensionOf(document.fileName)}`;
+}
+
 function documentFile(planId: string, document: ExerciseDocumentDto): File {
-  return new File(planDirectory(planId), `${document.id}${extensionOf(document.fileName)}`);
+  return new File(planDirectory(planId), documentName(document));
 }
 
 /** Un lien externe n'a pas d'octets à nous : il s'ouvre chez son hôte, réseau ou pas. */
@@ -93,35 +126,90 @@ export function localDocumentUri(planId: string, document: ExerciseDocumentDto):
  * L'URL signée expire en cinq minutes : elle doit être FRAÎCHE à l'appel, ce dont l'orchestrateur
  * répond en la lisant juste avant.
  */
-export async function cacheDocument(
-  planId: string,
-  document: ExerciseDocumentDto,
-): Promise<boolean> {
-  if (!isDownloadable(document)) return false;
-  try {
-    const file = documentFile(planId, document);
-    if (file.exists) return true;
+export function cacheDocument(planId: string, document: ExerciseDocumentDto): Promise<boolean> {
+  if (!isDownloadable(document)) return Promise.resolve(false);
 
+  const key = flightKey(planId, documentName(document));
+  const current = inFlight.get(key);
+  if (current != null) return current;
+
+  const pending = download(planId, document).finally(() => {
+    if (inFlight.get(key) === pending) inFlight.delete(key);
+  });
+  inFlight.set(key, pending);
+  return pending;
+}
+
+function flightKey(planId: string, name: string): string {
+  return `${generation}:${planId}/${name}`;
+}
+
+async function download(planId: string, document: ExerciseDocumentDto): Promise<boolean> {
+  const started = generation;
+  let partial: File | null = null;
+  let target: File | null = null;
+  try {
     const directory = planDirectory(planId);
+    const name = documentName(document);
+    target = new File(directory, name);
+    if (target.exists) return true;
+
     if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
 
-    await File.downloadFileAsync(document.url, file);
+    // `idempotent` : un temporaire laissé par une app tuée est écrasé, pas un motif d'échec.
+    partial = new File(directory, `${name}${PARTIAL_SUFFIX}`);
+    await File.downloadFileAsync(document.url, partial, { idempotent: true });
+    // Le compte a changé pendant le téléchargement : ce fichier est celui du compte QUITTÉ.
+    if (generation !== started) {
+      discard(partial);
+      return false;
+    }
+    // `move` et non `rename` : sur Android, `rename` COPIE puis efface sous l'API 26, et une app
+    // tuée pendant la copie laisserait le fichier tronqué sous son nom final. `move` tente d'abord
+    // un `renameTo`, atomique dans un même répertoire à toute version — comme `moveItem` sur iOS.
+    await partial.move(target);
     return true;
   } catch {
     // Réseau coupé en route, disque plein, 403 sur une signature périmée : on réessaiera à la
-    // passe suivante. Rien à dire à l'athlète ici — c'est la LECTURE qui saura si ça manque.
+    // passe suivante. Rien à dire à l'athlète ici — c'est la LECTURE qui saura si ça manque. Le
+    // morceau déjà écrit ne sert à rien : il repart tout de suite plutôt qu'à la passe suivante.
+    if (partial != null) discard(partial);
+    return target != null && isPresent(target);
+  }
+}
+
+/** Le déplacement refuse d'écraser : un fichier final apparu entre-temps reste un document présent. */
+function isPresent(file: File): boolean {
+  try {
+    return file.exists;
+  } catch {
     return false;
   }
 }
 
+function discard(file: File): void {
+  try {
+    if (file.exists) file.delete();
+  } catch {
+    // Le prochain essai du même document l'écrase (`idempotent`).
+  }
+}
+
 /**
- * Ne garde que les cycles listés et supprime les autres.
+ * Ne garde que les cycles listés et supprime les autres — et, dans ceux qui restent, que les
+ * fichiers ENTIERS.
  *
  * Une seule opération pour deux bornes de purge : un cycle terminé sort des cycles visibles, une
  * relation rompue les fait tous sortir. Exprimer ce qui RESTE plutôt que ce qui part évite d'avoir
  * à énumérer les causes de disparition — celle qu'on oublierait laisserait des fichiers à vie.
+ *
+ * Les temporaires partent avec (#947) : une app tuée en plein téléchargement en laisse un, que seul
+ * un nouvel essai du même document écraserait — jamais, si le coach l'a retiré entre-temps. Ceux
+ * d'un téléchargement EN VOL restent : une passe relancée pendant que la précédente tourne encore
+ * lui retirerait le fichier qu'elle écrit.
  */
 export function purgePlansExcept(keptPlanIds: readonly string[]): void {
+  discardLegacyRoots();
   try {
     const root = rootDirectory();
     if (!root.exists) return;
@@ -129,10 +217,43 @@ export function purgePlansExcept(keptPlanIds: readonly string[]): void {
     const kept = new Set(keptPlanIds);
     for (const entry of root.list()) {
       const planId = entry.uri.replace(/\/$/, "").split("/").pop();
-      if (planId != null && !kept.has(planId)) entry.delete();
+      if (planId == null) continue;
+      if (!kept.has(planId)) entry.delete();
+      else if (entry instanceof Directory) discardPartials(planId, entry);
     }
   } catch {
     // Purge ratée = de l'espace disque en trop, pas une donnée fausse. La passe suivante reprendra.
+  }
+}
+
+/**
+ * Les racines d'une version précédente du magasin, dont aucun fichier n'est plus lu. Chacune à
+ * part : celle qui résiste ne doit pas garder les suivantes.
+ */
+function discardLegacyRoots(): void {
+  for (const name of LEGACY_ROOT_DIRECTORY_NAMES) {
+    try {
+      const legacy = new Directory(Paths.document, name);
+      if (legacy.exists) legacy.delete();
+    } catch {
+      // De l'espace disque en trop, jamais un document faux : la passe suivante reprendra.
+    }
+  }
+}
+
+/**
+ * Les temporaires orphelins d'un cycle gardé. Un échec ici ne doit pas arrêter la purge des cycles
+ * listés après lui : il ne coûte qu'un temporaire, eux coûtent des documents entiers.
+ */
+function discardPartials(planId: string, directory: Directory): void {
+  try {
+    for (const entry of directory.list()) {
+      const name = entry.uri.split("/").pop() ?? "";
+      if (!(entry instanceof File) || !name.endsWith(PARTIAL_SUFFIX)) continue;
+      if (!inFlight.has(flightKey(planId, name.slice(0, -PARTIAL_SUFFIX.length)))) discard(entry);
+    }
+  } catch {
+    // Le répertoire ne se liste pas : la passe suivante reprendra.
   }
 }
 
@@ -147,6 +268,7 @@ export function purgeAllDocuments(): void {
   // AVANT la suppression : ce qui compte est qu'aucune passe en vol ne se croie plus légitime,
   // même si l'effacement lui-même échoue.
   generation += 1;
+  discardLegacyRoots();
   try {
     const root = rootDirectory();
     if (root.exists) root.delete();

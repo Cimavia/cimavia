@@ -4,8 +4,10 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
 import { registerPushToken, revokePushToken } from "@/feature/notification/api";
+import { ensurePushChannel } from "@/feature/notification/lib/push-channel";
 import {
   readInstallationSecret,
   storeInstallationSecret,
@@ -30,6 +32,18 @@ export function usePushToken() {
   const acting = useActingCapability();
   const { visible, select } = useCapabilitySwitch();
   const accountId = useAccountUser()?.id;
+  const { t } = useTranslation();
+  const channelName = t("notification.channelName");
+
+  /**
+   * Le canal Android des push, posé sous son nom traduit et reposé quand la langue change (#891) —
+   * celle du compte, qui remplace celle de l'appareil juste après la connexion. Sans attendre que
+   * le compte soit résolu ni un vrai téléphone : il ne coûte rien, et l'émulateur le montre dans
+   * ses réglages.
+   */
+  useEffect(() => {
+    void ensurePushChannel(channelName);
+  }, [channelName]);
 
   /**
    * Un token ne vaut que rattaché à un compte : l'enregistrement attend qu'il y en ait un, et se
@@ -124,7 +138,7 @@ export async function revokeCurrentPushToken(): Promise<void> {
  * ce qui a laissé l'écart vivre invisible jusqu'au premier build iPhone (#134).
  *
  * `allowBadge: false` suit le minuteur sans rien coûter : `NotificationService` n'envoie que
- * `title`, `body`, `data` et `sound` — aucun `badge` ne partirait qu'on refuserait ici.
+ * `title`, `body`, `data`, `sound` et `channelId` — aucun `badge` ne partirait qu'on refuserait ici.
  */
 function requestPushPermission(): Promise<Notifications.NotificationPermissionsStatus> {
   return Notifications.requestPermissionsAsync({

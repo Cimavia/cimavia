@@ -19,7 +19,7 @@ import {
   useAddFeedbackMedia,
   useDeleteFeedbackMedia,
 } from "@/feature/feedback/hook/useFeedbackMedia";
-import { CmvText } from "@/shared/component";
+import { CmvAwaitingNetwork, CmvText } from "@/shared/component";
 import { apiErrorMessage } from "@/shared/lib/api";
 import { MediaRejectedError, mediaErrorMessage } from "@/shared/util/media.util";
 import { assetMediaKind } from "@/shared/util/media-kind.util";
@@ -50,6 +50,15 @@ export function FeedbackMediaSection({ sessionId, feedback }: Readonly<FeedbackM
   // Ce qui n'a pas été joint au dernier lot, média par média (#156).
   const [recap, setRecap] = useState<readonly MediaRecapLine[]>([]);
 
+  /**
+   * L'ÉCHEC seul : `reset` détacherait aussi l'écran d'un retrait en attente du réseau, qui
+   * partirait quand même à son retour — la grille, qui lit `isPending` sur l'écran, le croirait
+   * fini et rendrait la main sur la vignette (#948).
+   */
+  function clearRemoveError() {
+    if (removeMedia.isError) removeMedia.reset();
+  }
+
   const photosLeft = remainingMediaSlots(feedback, MediaType.IMAGE);
   const videosLeft = remainingMediaSlots(feedback, MediaType.VIDEO);
   const audiosLeft = remainingMediaSlots(feedback, MediaType.AUDIO);
@@ -64,7 +73,7 @@ export function FeedbackMediaSection({ sessionId, feedback }: Readonly<FeedbackM
     setRecap([]);
     // Un nouveau geste efface l'échec du précédent, retrait compris : sans ça, « Le retrait a
     // échoué » survivait à tout jusqu'au retrait suivant.
-    removeMedia.reset();
+    clearRemoveError();
 
     let picked: ImagePickerAsset[];
     try {
@@ -128,7 +137,7 @@ export function FeedbackMediaSection({ sessionId, feedback }: Readonly<FeedbackM
         // elle, part sans rien effacer — l'échec de la note d'avant resterait sinon tu (#858).
         onCaptureStart={() => {
           setPreUploadErrorKey(null);
-          removeMedia.reset();
+          clearRemoveError();
           addAudio.clearError();
         }}
         onRecordAudio={addAudio.send}
@@ -154,6 +163,15 @@ export function FeedbackMediaSection({ sessionId, feedback }: Readonly<FeedbackM
       )}
 
       {error == null ? null : <CmvText className="text-cmv-error-on text-sm">{error}</CmvText>}
+
+      {/* Une note vocale ou un retrait lancés hors ligne attendent le réseau sans échouer (#948).
+          Photos et vidéos, elles, ne passent pas par une mutation : hors ligne elles échouent, et
+          le récapitulatif le dit déjà. */}
+      <CmvAwaitingNetwork paused={addAudio.isPaused} />
+      <CmvAwaitingNetwork
+        paused={removeMedia.isPaused}
+        label={t("feedback.media.removeAwaitingNetwork")}
+      />
     </View>
   );
 }

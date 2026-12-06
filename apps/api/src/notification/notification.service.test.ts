@@ -1,5 +1,10 @@
 import type { PersistedNotificationType } from "@cmv/shared";
-import { NotificationEntityType, NotificationType, ReminderReason } from "@cmv/shared";
+import {
+  NotificationEntityType,
+  NotificationType,
+  PUSH_CHANNEL_ID,
+  ReminderReason,
+} from "@cmv/shared";
 import type { ConfigService } from "@nestjs/config";
 import { Expo, type ExpoPushTicket } from "expo-server-sdk";
 import type { ClsService } from "nestjs-cls";
@@ -118,6 +123,7 @@ describe("NotificationService — push", () => {
       {
         to: VALID,
         sound: "default",
+        channelId: PUSH_CHANNEL_ID,
         title: "Nouveau débrief",
         body: "Noa a débriefé « Bloc force ».",
         data: { type: NotificationType.FEEDBACK_RECEIVED, scheduledSessionId: "ss_1" },
@@ -564,7 +570,9 @@ describe("NotificationService — ce que chaque émetteur écrit", () => {
 
     if (c.trace == null) expect(create).not.toHaveBeenCalled();
     else expect(create).toHaveBeenCalledExactlyOnceWith({ data: c.trace });
-    expect(sendPush).toHaveBeenCalledExactlyOnceWith([{ to: VALID, sound: "default", ...c.push }]);
+    expect(sendPush).toHaveBeenCalledExactlyOnceWith([
+      { to: VALID, sound: "default", channelId: PUSH_CHANNEL_ID, ...c.push },
+    ]);
   });
 });
 

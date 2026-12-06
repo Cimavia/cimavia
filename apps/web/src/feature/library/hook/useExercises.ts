@@ -1,4 +1,11 @@
-import { type ChangeAccessInput, type ExerciseDto, LibraryScope } from "@cmv/shared";
+import {
+  type ChangeAccessInput,
+  copyTitle,
+  EXERCISE_TITLE_MAX_LENGTH,
+  type ExerciseDto,
+  LibraryScope,
+  required,
+} from "@cmv/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   changeExerciseAccess,
@@ -72,6 +79,10 @@ export function useDeleteExercise() {
  * document de la source, et seul le serveur peut les rattacher à la variante. Recopiée d'ici, elle
  * désignait des documents que la variante n'a pas — ni l'éditeur ni l'athlète ne les affichaient.
  * Les pièces jointes, elles, restent à la source.
+ *
+ * Le titre se raccourcit pour que le suffixe tienne dans la borne (`copyTitle`, #930) : accolé tel
+ * quel à un titre proche de 200 caractères, il faisait refuser la variante en 400, pour un titre
+ * que le coach n'a pas écrit.
  */
 export function useDuplicateExercise() {
   const queryClient = useQueryClient();
@@ -84,8 +95,14 @@ export function useDuplicateExercise() {
       source: Pick<ExerciseDto, "id" | "title">;
       suffix: string;
     }) =>
-      // Le suffixe est traduit : le serveur ne le connaît pas.
-      duplicateExercise(source.id, { title: `${source.title} ${suffix}` }),
+      // Le suffixe est traduit : le serveur ne le connaît pas. Il tient toujours dans la borne :
+      // seul le titre se raccourcit.
+      duplicateExercise(source.id, {
+        title: required(
+          copyTitle(source.title, suffix, EXERCISE_TITLE_MAX_LENGTH),
+          "titre de la variante",
+        ),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: exerciseKeys.all }),
   });
 }

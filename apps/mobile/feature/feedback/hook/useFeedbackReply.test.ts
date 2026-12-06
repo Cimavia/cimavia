@@ -15,7 +15,8 @@ const onFollowEnded = vi.fn();
 function setup(
   feedbackId: string | null,
   conversationId: string | undefined,
-  send: { isError: boolean; error: unknown } = { isError: false, error: null },
+  send: { isError: boolean; error: unknown; isPaused?: boolean } = { isError: false, error: null },
+  audioPaused = false,
 ) {
   vi.mocked(useSendMessage).mockReturnValue({
     mutateAsync,
@@ -28,6 +29,7 @@ function setup(
     isUploading: false,
     step: null,
     audioError: null,
+    audioPaused,
     clearAudioError: vi.fn(),
   } as unknown as ReturnType<typeof useSendMessageMedia>);
 
@@ -92,6 +94,15 @@ describe("useFeedbackReply (mobile)", () => {
 
     expect(setup("f-1", "c-1").sendError).toBeNull();
     expect(setup("f-1", "c-1", { isError: true, error: refused }).sendError).toBe(refused);
+  });
+
+  /** Le texte comme la note vocale peuvent attendre le réseau : l'un ou l'autre suffit (#948). */
+  it("se dit en pause quand le texte ou la note vocale attend", () => {
+    const idle = { isError: false, error: null };
+
+    expect(setup("f-1", "c-1").paused).toBe(false);
+    expect(setup("f-1", "c-1", { ...idle, isPaused: true }).paused).toBe(true);
+    expect(setup("f-1", "c-1", idle, true).paused).toBe(true);
   });
 
   it("n'est pas prêt tant que le fil n'est pas résolu", () => {

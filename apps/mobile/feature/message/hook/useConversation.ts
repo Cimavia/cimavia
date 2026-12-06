@@ -14,6 +14,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { messageApi, messageKeys } from "@/feature/message/api";
 import { useExercisedCapability } from "@/shared/hook/useExercisedCapability";
+import { usePausedMutation } from "@/shared/hook/usePausedMutation";
 import { keepThreadPageUrls, signedUrlKeeper } from "@/shared/lib/signed-url";
 
 // Le fil se rafraîchit toutes les 10 s en messagerie asynchrone (CDC §5.8) — mais seulement quand
@@ -204,11 +205,25 @@ export type SendMessageOptions = {
   pinned?: TrainingCapability;
 };
 
+/**
+ * Envoie un texte dans le fil.
+ *
+ * Les envois d'un même fil partent l'un après l'autre (`scope`) : hors ligne, TanStack les met en
+ * pause puis les rejoue tous ensemble au retour du réseau, et trois messages écrits dans l'ordre
+ * pouvaient arriver dans le désordre (#948).
+ *
+ * `isPaused` dit qu'UN envoi du fil attend, lu dans le cache : il survit à l'écran quitté puis
+ * rouvert, quand l'observateur neuf ne sait plus rien de l'envoi lancé avant (`usePausedMutation`).
+ */
 export function useSendMessage(conversationId: string, options?: SendMessageOptions) {
   const queryClient = useQueryClient();
   const as = useExercisedCapability(options?.pinned);
   const attachment = options?.attachment;
-  return useMutation({
+  const mutationKey = ["message-send", conversationId];
+  const isPaused = usePausedMutation(mutationKey);
+  const mutation = useMutation({
+    mutationKey,
+    scope: { id: `message-send:${conversationId}` },
     mutationFn: (input: SendMessageInput) =>
       messageApi.sendMessage(conversationId, { ...input, ...attachment }, as),
     onSuccess: () => {
@@ -226,6 +241,7 @@ export function useSendMessage(conversationId: string, options?: SendMessageOpti
       }
     },
   });
+  return { ...mutation, isPaused };
 }
 
 /**

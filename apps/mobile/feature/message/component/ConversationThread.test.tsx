@@ -1,7 +1,8 @@
 import type { ConversationDto, MessageDto } from "@cmv/shared";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { router } from "expo-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversationThread } from "@/feature/message/component/ConversationThread";
 import { useMarkRead, useMessages, useSendMessage } from "@/feature/message/hook/useConversation";
 import { useSendMessageMedia } from "@/feature/message/hook/useMessageMedia";
@@ -433,6 +434,55 @@ describe("ConversationThread — autour du fil", () => {
 
     expect(queryByText("Conversation fermée")).not.toBeNull();
     expect(queryByText("messages.sendError")).toBeNull();
+  });
+});
+
+/**
+ * Hors ligne, un texte ou une note vocale attendent le réseau sans échouer (#948). La pause est
+ * posée à la main : c'est la LIGNE qu'on éprouve, sur le réseau que lit TanStack Query.
+ */
+describe("ConversationThread — envoi en attente du réseau (#948)", () => {
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true));
+  });
+
+  it("dit qu'un texte envoyé hors ligne partira au retour du réseau", () => {
+    vi.mocked(useSendMessage).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: true,
+      isPaused: true,
+      isError: false,
+    } as unknown as ReturnType<typeof useSendMessage>);
+    act(() => onlineManager.setOnline(false));
+
+    const { queryByText } = renderRn(<ConversationThread {...base} />);
+
+    expect(queryByText("common.awaitingNetwork")).not.toBeNull();
+  });
+
+  it("dit qu'une note vocale enregistrée hors ligne partira au retour du réseau", () => {
+    vi.mocked(useSendMessageMedia).mockReturnValue({
+      pickAndSend,
+      recordAndSend: vi.fn(),
+      clearAudioError,
+      isUploading: true,
+      audioPaused: true,
+      step: null,
+      audioError: null,
+    } as unknown as ReturnType<typeof useSendMessageMedia>);
+    act(() => onlineManager.setOnline(false));
+
+    const { queryByText } = renderRn(<ConversationThread {...base} />);
+
+    expect(queryByText("common.awaitingNetwork")).not.toBeNull();
+  });
+
+  it("ne dit rien quand rien n'attend", () => {
+    act(() => onlineManager.setOnline(false));
+
+    expect(
+      renderRn(<ConversationThread {...base} />).queryByText("common.awaitingNetwork"),
+    ).toBeNull();
   });
 });
 

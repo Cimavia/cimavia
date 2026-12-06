@@ -1,6 +1,7 @@
 import { MediaType, type SessionFeedbackDto } from "@cmv/shared";
-import { waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { onlineManager } from "@tanstack/react-query";
+import { act, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeedbackMediaSection } from "@/feature/feedback/component/FeedbackMediaSection";
 import {
   pickFeedbackAssets,
@@ -222,12 +223,78 @@ describe("FeedbackMediaSection", () => {
     expect(queryByText("feedback.media.audioTooBig")).not.toBeNull();
   });
 
+  /**
+   * Une note vocale ou un retrait lancés hors ligne attendent le réseau sans échouer (#948). La
+   * pause de la mutation est posée à la main : c'est la LIGNE qu'on éprouve ici, sur le réseau que
+   * lit TanStack Query.
+   */
+  describe("envoi en attente du réseau (#948)", () => {
+    afterEach(() => {
+      act(() => onlineManager.setOnline(true));
+    });
+
+    function pause(which: "audio" | "removal") {
+      if (which === "audio") {
+        vi.mocked(useAddFeedbackAudio).mockReturnValue({
+          send: vi.fn(),
+          clearError: clearAudioError,
+          isPending: true,
+          isPaused: true,
+          error: null,
+          progress: 0,
+        } as unknown as ReturnType<typeof useAddFeedbackAudio>);
+      } else {
+        vi.mocked(useDeleteFeedbackMedia).mockReturnValue({
+          mutate: vi.fn(),
+          reset: removeReset,
+          isPending: true,
+          isPaused: true,
+          error: null,
+        } as unknown as ReturnType<typeof useDeleteFeedbackMedia>);
+      }
+    }
+
+    it.each([
+      ["une note vocale", "audio", "common.awaitingNetwork"],
+      ["un retrait", "removal", "feedback.media.removeAwaitingNetwork"],
+    ] as const)("dit qu'%s lancé hors ligne se fera au retour du réseau", (_, which, line) => {
+      pause(which);
+      act(() => onlineManager.setOnline(false));
+
+      const { queryByText } = renderRn(
+        <FeedbackMediaSection sessionId="ss-1" feedback={twoPhotos} />,
+      );
+
+      expect(queryByText(line)).not.toBeNull();
+    });
+
+    /**
+     * `reset` remet l'observateur au repos : la ligne s'éteignait, le retrait en attente partait
+     * quand même au retour du réseau. Un nouveau geste n'efface que l'ÉCHEC d'un retrait.
+     */
+    it("garde un retrait en attente quand un autre geste commence", async () => {
+      pause("removal");
+      act(() => onlineManager.setOnline(false));
+      vi.mocked(pickFeedbackAssets).mockResolvedValue([]);
+      const { container } = renderRn(
+        <FeedbackMediaSection sessionId="ss-1" feedback={twoPhotos} />,
+      );
+
+      pressButton(container, "démarrer");
+      pressButton(container, "feedback.media.addMedia");
+
+      await waitFor(() => expect(vi.mocked(pickFeedbackAssets)).toHaveBeenCalled());
+      expect(removeReset).not.toHaveBeenCalled();
+    });
+  });
+
   describe("retrait refusé (#366)", () => {
     function failRemoval(error: unknown) {
       vi.mocked(useDeleteFeedbackMedia).mockReturnValue({
         mutate: vi.fn(),
         reset: removeReset,
         isPending: false,
+        isError: true,
         error,
       } as unknown as ReturnType<typeof useDeleteFeedbackMedia>);
     }

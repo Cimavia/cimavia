@@ -10,6 +10,7 @@ import {
   EMAILABLE_NOTIFICATION_TYPES,
   NOTIFICATION_ENTITY_TYPE,
   NotificationType,
+  PUSH_CHANNEL_ID,
   pushPayloadOf,
 } from "@cmv/shared";
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
@@ -795,6 +796,8 @@ export class NotificationService implements OnModuleDestroy {
       const messages: ExpoPushMessage[] = valid.map((row) => ({
         to: row.token,
         sound: "default",
+        // Le canal Android que l'app crée sous un nom traduit (#891) ; iOS l'ignore.
+        channelId: PUSH_CHANNEL_ID,
         title,
         body,
         data,

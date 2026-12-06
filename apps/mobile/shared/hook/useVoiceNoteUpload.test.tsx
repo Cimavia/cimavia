@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecordedAudio } from "@/shared/component";
 import { useVoiceNoteUpload } from "./useVoiceNoteUpload";
 
@@ -39,6 +39,49 @@ function renderUpload() {
 }
 
 describe("useVoiceNoteUpload", () => {
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true));
+  });
+
+  /** Lancée hors ligne, la note attend le réseau : l'écran le lit pour le dire (#948). */
+  it("expose la pause d'une note lancée hors ligne", async () => {
+    act(() => onlineManager.setOnline(false));
+    const { result, upload } = renderUpload();
+
+    act(() => result.current.send(note(1)));
+
+    await waitFor(() => expect(result.current.isPaused).toBe(true));
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  /**
+   * L'écran quitté puis rouvert monte un observateur neuf : la note restée en pause partira quand
+   * même, et la ligne qui le dit doit rester. Sans elle, l'athlète la réenregistrait.
+   */
+  it("garde la pause d'une note quand l'écran est quitté puis rouvert", async () => {
+    act(() => onlineManager.setOnline(false));
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const sameClient = ({ children }: Readonly<{ children: ReactNode }>) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const upload = vi.fn(async () => undefined);
+    const first = renderHook(() => useVoiceNoteUpload("scope-1", upload, vi.fn()), {
+      wrapper: sameClient,
+    });
+    act(() => first.result.current.send(note(1)));
+    await waitFor(() => expect(first.result.current.isPaused).toBe(true));
+    first.unmount();
+
+    const reopened = renderHook(() => useVoiceNoteUpload("scope-1", upload, vi.fn()), {
+      wrapper: sameClient,
+    });
+
+    expect(reopened.result.current.isPaused).toBe(true);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(reopened.result.current.isPaused).toBe(false));
+    expect(upload).toHaveBeenCalledOnce();
+  });
+
   it("garde l'échec d'une note quand la suivante, relayée, réussit", async () => {
     const { result, sends } = renderUpload();
     const failure = new Error("stockage injoignable");

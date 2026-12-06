@@ -1,4 +1,4 @@
-import { type ExerciseDto, LibraryScope } from "@cmv/shared";
+import { EXERCISE_TITLE_MAX_LENGTH, type ExerciseDto, LibraryScope } from "@cmv/shared";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ExerciseFilters, exerciseKeys } from "@/feature/library/api";
@@ -204,6 +204,24 @@ describe("useDuplicateExercise", () => {
       title: "Tractions (variante)",
     });
     expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: exerciseKeys.all });
+  });
+
+  /**
+   * Accolé tel quel à un titre déjà à la borne, le suffixe la dépassait : l'API refusait la variante
+   * en 400, pour un titre que le coach n'a pas écrit (#930). C'est le titre qui cède, jamais le
+   * suffixe — c'est lui qui dit, dans la liste, laquelle est la variante.
+   */
+  it("raccourcit un titre à la borne pour que le suffixe tienne", async () => {
+    apiMock.duplicateExercise.mockResolvedValue({ ...source, id: "ex-2" });
+    const { wrapper } = spyInvalidate();
+    const longest = { ...source, title: "x".repeat(EXERCISE_TITLE_MAX_LENGTH) };
+
+    const { result } = renderHook(() => useDuplicateExercise(), { wrapper });
+    await result.current.mutateAsync({ source: longest, suffix: "(variante)" });
+
+    const title = apiMock.duplicateExercise.mock.calls[0]?.[1].title ?? "";
+    expect(title).toHaveLength(EXERCISE_TITLE_MAX_LENGTH);
+    expect(title.endsWith(" (variante)")).toBe(true);
   });
 });
 

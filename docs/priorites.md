@@ -34,10 +34,10 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | #921 | Débrief : hors ligne et sans cache, l'écran reste sur un spinner | 🟡 | ✅ |
 | #945 | Le thème de navigation du mobile est ignoré : `ThemeProvider` vient de `@react-navigation/native` | 🟡 | ✅ |
 | #946 | Le rappel « le cycle se termine » garde l'ancienne fin d'un cycle reporté | 🟡 | ✅ |
-| #947 | Un document hors ligne coupé en plein téléchargement est cru présent | 🟡 | |
-| #948 | Hors ligne, un envoi mobile se met en pause sans rien dire | 🟡 | |
-| #930 | « Dupliquer en variante » refusé en 400 près de la borne du titre | ⚪ | |
-| #891 | Les push Android tombent dans le canal anglais « Miscellaneous » | ⚪ | |
+| #947 | Un document hors ligne coupé en plein téléchargement est cru présent | 🟡 | ✅ |
+| #948 | Hors ligne, un envoi mobile se met en pause sans rien dire | 🟡 | ✅ |
+| #930 | « Dupliquer en variante » refusé en 400 près de la borne du titre | ⚪ | ✅ |
+| #891 | Les push Android tombent dans le canal anglais « Miscellaneous » | ⚪ | ✅ |
 
 ## Performance et scalabilité
 

@@ -24,7 +24,7 @@ import { MESSAGE_MEDIA_PROFILE } from "@/feature/message/constant";
 import { useMarkRead, useMessages, useSendMessage } from "@/feature/message/hook/useConversation";
 import { useSendMessageMedia } from "@/feature/message/hook/useMessageMedia";
 import { useOlderMessages } from "@/feature/message/hook/useOlderMessages";
-import { CmvErrorState, CmvScreen, CmvText } from "@/shared/component";
+import { CmvAwaitingNetwork, CmvErrorState, CmvScreen, CmvText } from "@/shared/component";
 import { useExercisedCapability } from "@/shared/hook/useExercisedCapability";
 import { useFollowEndedText } from "@/shared/hook/useFollowEndedText";
 import { useFreshMediaUrl } from "@/shared/hook/useFreshMediaUrl";
@@ -78,8 +78,8 @@ export function ThreadHeader({ conversation }: Readonly<{ conversation: Conversa
 /**
  * Une conversation, à deux ou à plusieurs, quel que soit le bout par lequel on la regarde
  * (CDC §5.8). Asynchrone : les nouveaux messages remontent par polling (10 s au premier plan) +
- * push. Écrire exige le réseau — pas d'envoi différé en MVP, et un échec se dit plutôt que de se
- * masquer.
+ * push. Un envoi lancé hors ligne attend le réseau tant que l'app reste ouverte, et la ligne
+ * sous la barre le dit (#948, HL-1) ; un échec se dit plutôt que de se masquer.
  *
  * À plusieurs (#612), chaque bulle reçue porte son auteur, et « Lu par » suit mon dernier message.
  *
@@ -208,6 +208,10 @@ export function ConversationThread({ conversation }: Readonly<ConversationThread
             {`${entry.fileName ?? t("messages.media.unnamedFile")} — ${mediaRecapText(entry.reason, t)}`}
           </CmvText>
         ))}
+
+        {/* Hors ligne, un texte ou une note vocale attendent le réseau sans échouer (#948) : la
+            barre tourne, et seule cette ligne dit pourquoi. */}
+        <CmvAwaitingNetwork paused={send.isPaused || media.audioPaused} className="px-4 pb-1" />
 
         {conversation.followEndedAt == null ? null : (
           <FollowEndedNote followEndedAt={conversation.followEndedAt} />

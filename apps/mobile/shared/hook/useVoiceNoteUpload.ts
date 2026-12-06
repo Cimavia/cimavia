@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import type { RecordedAudio } from "@/shared/component";
+import { usePausedMutation } from "@/shared/hook/usePausedMutation";
 
 /**
  * L'envoi des notes vocales d'une capture, débrief ou fil (#858).
@@ -28,7 +29,9 @@ export function useVoiceNoteUpload(
   // `null` : aucune note de la file n'a échoué depuis la dernière capture.
   const [error, setError] = useState<unknown>(null);
 
+  const mutationKey = ["voice-note", scopeId];
   const mutation = useMutation({
+    mutationKey,
     mutationFn: upload,
     onSuccess,
     onError: (failure) => setError(failure),
@@ -38,6 +41,11 @@ export function useVoiceNoteUpload(
   return {
     send: (audio: RecordedAudio) => mutation.mutate(audio),
     isPending: mutation.isPending,
+    /**
+     * Une note de la file en attente — du réseau ou de la note d'avant : `CmvAwaitingNetwork` fait
+     * la différence (#948). Lue dans le cache, elle survit à l'écran quitté puis rouvert.
+     */
+    isPaused: usePausedMutation(mutationKey),
     error,
     clearError: () => setError(null),
   };
