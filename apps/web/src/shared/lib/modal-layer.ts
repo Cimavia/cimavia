@@ -20,31 +20,55 @@ const LIVE_LAYER_SELECTOR = "[data-live-layer]";
  * frères. Le calque reste donc rendu là où il vit — sous un écran que `RoleGate` rend inerte, il
  * l'est avec lui —, et un second panneau, monté DANS le premier, n'éteint que le reste du premier.
  *
- * Rend la fonction qui retire ce qu'ELLE a posé, et rien d'autre : un frère déjà inerte (un autre
- * panneau, l'écran d'une session perdue) le reste. Un élément ajouté à côté APRÈS l'ouverture n'est
- * pas couvert ; ce qui s'ajoute À L'INTÉRIEUR d'un frère éteint hérite, lui, de son inertie.
+ * Rend la fonction qui lâche ce qu'ELLE tient, et rien d'autre : un frère que deux calques éteignent
+ * ne se rallume qu'au départ du dernier, quel que soit l'ordre des fermetures ; un frère déjà rendu
+ * inerte par autre chose (l'écran d'une session perdue) n'est pas à eux et le reste. Un élément
+ * ajouté à côté APRÈS l'ouverture n'est pas couvert ; ce qui s'ajoute À L'INTÉRIEUR d'un frère
+ * éteint hérite, lui, de son inertie.
  */
 export function inertOutside(element: HTMLElement): () => void {
-  const touched: Element[] = [];
+  const held: Element[] = [];
   for (let node = element; node !== document.body; ) {
     const parent = node.parentElement;
     if (parent == null) break;
     for (const sibling of parent.children) {
-      if (
-        sibling === node ||
-        sibling.hasAttribute("inert") ||
-        sibling.matches(LIVE_LAYER_SELECTOR)
-      ) {
-        continue;
+      if (sibling !== node && !sibling.matches(LIVE_LAYER_SELECTOR) && hold(sibling)) {
+        held.push(sibling);
       }
-      sibling.setAttribute("inert", "");
-      touched.push(sibling);
     }
     node = parent;
   }
   return () => {
-    for (const sibling of touched) sibling.removeAttribute("inert");
+    for (const sibling of held) letGo(sibling);
   };
+}
+
+/**
+ * Combien de calques tiennent chaque élément éteint. Sans ce compte, le premier calque à se fermer
+ * rallumait ce que le second éteignait encore — le second l'avait trouvé inerte et passé.
+ */
+const holds = new WeakMap<Element, number>();
+
+/** Éteint `element` pour un calque de plus ; `false` s'il l'était déjà par autre chose. */
+function hold(element: Element): boolean {
+  const count = holds.get(element);
+  if (count == null) {
+    if (element.hasAttribute("inert")) return false;
+    element.setAttribute("inert", "");
+  }
+  holds.set(element, (count ?? 0) + 1);
+  return true;
+}
+
+// `held` ne contient que des éléments comptés par `hold`.
+function letGo(element: Element) {
+  const left = (holds.get(element) as number) - 1;
+  if (left > 0) {
+    holds.set(element, left);
+    return;
+  }
+  holds.delete(element);
+  element.removeAttribute("inert");
 }
 
 const TABBABLE = [
