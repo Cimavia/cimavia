@@ -37,6 +37,10 @@ export default {
   // Timeout comme un mutant TUÉ : avec la marge par défaut (5 s), une passe lente gonflerait le
   // score sans qu'aucune assertion n'ait rien vu.
   timeoutMS: 60_000,
+  // La passe à blanc rejoue toute la suite, instrumentée, avant le premier mutant. Elle prenait
+  // 4 min 52 en CI le 07/12, sous le délai par défaut de 5 min, et le dépassait en local (#815) :
+  // au-delà, le job échoue sans juger un seul mutant. Trois fois la mesure.
+  dryRunTimeoutMinutes: 15,
   reporters: ["clear-text", "progress", "html", "json"],
   htmlReporter: { fileName: "reports/mutation/mutation.html" },
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
