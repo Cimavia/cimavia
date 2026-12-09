@@ -875,9 +875,8 @@ liste des domaines vivent dans l'index.
 |---|---|---|---|
 | GF-2 | **Les règles de verrou de squawk sont exclues** (#628) : `lock_timeout`, `statement_timeout`, index non `CONCURRENTLY`, contrainte ou clé étrangère validée d'emblée. Une migration peut donc bloquer une table le temps qu'elle dure, sans signal. Sur les volumes du Coach bêta (des milliers de lignes), ce temps se compte en millisecondes, et l'API est arrêtée pendant qu'elle migre. | 🟢 | — *(déclencheur : une table qui dépasse le million de lignes, ou une prod où l'API sert pendant la migration — #84 ; retirer alors ces règles de `excluded_rules`)* |
 | GF-3 | **Des mutants survivent encore dans `@cmv/shared`** (#635) : le cliquet est à 92, pas à 100. Le lot `util/` et motifs est livré ; restent les schémas de réponse qu'aucun test de shared ne parse, les bornes `.min`/`.max` jamais testées à leur valeur exacte, la lecture d'horloge de `date.util` et les documents riches. Chaque lot remonte le cliquet du score qu'il gagne. | 🟢 | [#635](https://github.com/Cimavia/cimavia/issues/635) |
-| GF-5 | **91 % des mutants de la tenancy rejouent toute la suite** (#677) : leurs fixtures vivent dans des `beforeAll`, dont Stryker ne rattache la couverture à aucun test. Chacun coûte les 1 113 tests, d'où 2 h 49 en CI à trois workers. | 🟢 | [#815](https://github.com/Cimavia/cimavia/issues/815) *(déclencheur : le job tenancy dépasse à nouveau ses 300 min)* |
 
-*Résolues, à l'[archive](archive.md) : GF-1, GF-4.*
+*Résolues, à l'[archive](archive.md) : GF-1, GF-4, GF-5.*
 
 > **Tranché en [#623](https://github.com/Cimavia/cimavia/issues/623)** (quatre règles dures
 > vérifiées par Biome) : des plugins **GritQL**, et non les règles natives. `style/noJsxLiterals`
@@ -1121,7 +1120,8 @@ liste des domaines vivent dans l'index.
 > délai est porté à **300 min** : ~1,8× la mesure, et non ~3× comme le veut la règle de #413 — ce
 > serait au-delà du plafond de 360 d'un runner hébergé. Un job hebdomadaire, non requis, sur les
 > minutes gratuites d'un dépôt public : sa durée compte moins que le fait qu'il finisse. Le
-> dépasser à nouveau déclenche GF-5. Turbo l'écrit en `--log-order=stream`, qui
+> dépasser à nouveau déclenche GF-5 *(levé en #815 : 298 min le 07/12, et l'ordre de la passe
+> fixé)*. Turbo l'écrit en `--log-order=stream`, qui
 > regroupait sinon sa sortie jusqu'à la fin : un job tué au timeout perdait toute sa progression.
 
 > **Tranché en [#814](https://github.com/Cimavia/cimavia/issues/814)** (la tenancy retrouve ses
@@ -1159,6 +1159,47 @@ liste des domaines vivent dans l'index.
 >     (`modelsLayer`), mais sans le typer ni le documenter, et on ne s'y appuie pas. La déclaration
 >     cache deux mutants tués de la même ligne : un nom de délégué faux, qui ferait échouer
 >     bruyamment toute création d'enfant.
+
+> **Tranché en [#815](https://github.com/Cimavia/cimavia/issues/815)** (la tenancy frôlait son
+> délai) : le job du 07/12 a fini en **298 min**, pour 300. Il prenait 122 min le 16/11, et la
+> suite n'a gagné que 13 % de tests depuis. **La moitié du temps partait en 64 timeouts**, tous
+> statiques, chacun à son délai de ~7,4 min (1,5 × la passe à blanc, plus 60 s et le surcoût) — et
+> comptés comme tués, ce que `timeoutMS` devait justement éviter (« Tranché en #626 »). Ils sont
+> apparus après #814 : le 30/11, 35 d'entre eux étaient encore tués par une assertion, 23 par
+> `tenancy.ts` et 11 par un unitaire de `src/tenancy/`. Ce n'est pas le rattachement des
+> `beforeAll` qui coûtait, c'est **l'ordre** :
+> - `tenancy.ts`, qui attaque le client tenant de front en 0,2 s, passait **en dernier**, derrière
+>   240 s d'isolation : le glob charge les domaines dans l'ordre alphabétique ;
+> - les fichiers suivaient l'ordre de Vitest — ceux en échec d'abord, puis les plus longs —, tiré
+>   d'un `results.json` que les trois workers **partagent et réécrivent** après chaque passe.
+>   L'isolation passait donc le plus souvent avant les unitaires, et l'ordre changeait d'un mutant
+>   à l'autre, au gré de ce qu'un voisin venait d'écrire.
+>
+> D'où un ordre fixé, du plus rapide au plus lent : un séquenceur propre à
+> `vitest.config.mutation.ts` (unitaires, puis les specs e2e qui montent leur app, puis
+> l'isolation, sans lire le cache), et `tenancy.ts` en tête de l'isolation, par un glob paresseux
+> — Vite place les imports d'un glob `eager` en tête du fichier, un import explicite n'y aurait
+> rien changé. Ce second ordre vaut pour toute la suite e2e, pas pour la seule mutation.
+> Mesuré en local sur 44 mutants de `tenant-scope.ts` (lignes 388-398 et 644-651), dont plusieurs
+> timeouts de la CI : tous tués par un unitaire, en 12 s pour les 44 après la passe à blanc.
+>
+> **La passe à blanc a son délai à elle**, 5 min par défaut (`dryRunTimeoutMinutes`), et prenait
+> 4 min 52 en CI le 07/12 ; en local, elle le dépassait. Au-delà, le job échoue avant de juger un
+> seul mutant : il est porté à 15 min, trois fois la mesure.
+>
+> **Le rattachement des `beforeAll` à leur bloc est écarté.** Il ne demandait pas de patcher
+> `stryker-setup.js` : `__stryker__.currentTestId` est une constante publique de
+> `@stryker-mutator/api`. Mais il fallait un runner Vitest à soi pour encadrer les hooks, et
+> recopier le format des identifiants de test du runner de Stryker, qui a déjà changé avec Vitest 5
+> — c'est là qu'était le détail interne. Un mutant couvert par un hook aurait eu besoin de tous les
+> tests du bloc et de ses sous-blocs (Vitest saute le `beforeAll` d'un bloc sans test retenu), et
+> les chemins qui coûtent le plus resteraient couverts par presque toute la suite :
+> `tenant-scope.ts:565` l'est par 883 tests, les fixtures de chaque domaine passant par lui.
+>
+> **Reste vrai : un `beforeAll` en échec ne coupe pas la passe.** Vitest marque alors ses tests
+> « skip », et `bail` ne compte que les tests en échec : un mutant qui casse des fixtures traverse
+> toute la suite avant d'être compté tué. Le couper demanderait un runner Vitest à soi ; à
+> reprendre si des timeouts reviennent.
 
 > **Tranché en [#627](https://github.com/Cimavia/cimavia/issues/627)** (les parcours du Coach
 > dans un navigateur) : **Playwright**, dans `apps/web/e2e/`, sur quatre parcours — connexion et

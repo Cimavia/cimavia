@@ -31,12 +31,19 @@ export default {
   // Un runner hébergé a 4 vCPU : un pour Stryker, Postgres et SILO, trois pour les suites. Chaque
   // worker a sa base et ses ports (#677) ; le bucket SILO reste commun, ses clés étant uniques.
   // 91 % des mutants sont « statiques » — touchés par les fixtures d'un `beforeAll` — et rejouent
-  // toute la suite : sans parallélisme, la passe ne tenait plus dans son délai.
+  // toute la suite : sans parallélisme, la passe ne tenait plus dans son délai. Ils la rejouent
+  // jusqu'au premier test en échec, d'où l'ordre fixé du plus rapide au plus lent (#815) :
+  // unitaires d'abord (`vitest.config.mutation.ts`), `tenancy.ts` en tête de l'isolation.
   concurrency: 3,
   // Chaque passe reboote Nest et la connexion Prisma avant le premier test. Stryker compte un
   // Timeout comme un mutant TUÉ : avec la marge par défaut (5 s), une passe lente gonflerait le
-  // score sans qu'aucune assertion n'ait rien vu.
+  // score sans qu'aucune assertion n'ait rien vu. Un timeout reste donc l'exception à expliquer :
+  // 64 le 07/12, des mutants que seul un test placé en fin de passe tuait (#815).
   timeoutMS: 60_000,
+  // La passe à blanc rejoue toute la suite, instrumentée, avant le premier mutant. Elle prenait
+  // 4 min 52 en CI le 07/12, sous le délai par défaut de 5 min, et le dépassait en local (#815) :
+  // au-delà, le job échoue sans juger un seul mutant. Trois fois la mesure.
+  dryRunTimeoutMinutes: 15,
   reporters: ["clear-text", "progress", "html", "json"],
   htmlReporter: { fileName: "reports/mutation/mutation.html" },
   jsonReporter: { fileName: "reports/mutation/mutation.json" },

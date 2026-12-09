@@ -88,7 +88,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 
 | Issue | Nom | Prio | Fermée |
 |---|---|---|---|
-| #815 | 91 % des mutants de la tenancy rejouent toute la suite | ⚪ | |
+| #815 | 91 % des mutants de la tenancy rejouent toute la suite | 🟠 | ✅ |
 | #851 | Passer à TypeScript 7 | ⚪ | |
 | #852 | Passer à Tailwind 4, web et mobile | ⚪ | |
 | #952 | `check:bundle` ne surveille que le mobile | ⚪ | |
