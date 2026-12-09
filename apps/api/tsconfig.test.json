@@ -1,16 +1,18 @@
 {
   // Typecheck du HARNAIS de test : les specs e2e et les configs Vitest. Aucun ne peut entrer
-  // dans l'`include` de tsconfig.json, et pour deux raisons distinctes :
+  // dans l'`include` de tsconfig.json :
   //
-  //  1. `global-setup.e2e.ts` utilise `import.meta.url`, interdit par le `module: CommonJS` de la
-  //     cible Nest (TS1343). Ces fichiers ne sont jamais chargés par le require de Node : Vitest
-  //     les transforme en ESM. On les vérifie donc dans le système de modules où ils s'exécutent
-  //     vraiment, sinon on vérifierait le mauvais code.
-  //  2. Plus insidieux : sous le `moduleResolution: Node10` de la cible Nest, les types de
-  //     `vitest/config` ne se résolvent pas — `defineConfig` vaut `any`, et une propriété
-  //     totalement inventée passe SANS erreur. Un typecheck sous ce tsconfig-là serait vert et ne
-  //     vérifierait rien. C'est `Bundler` qui a attrapé `coverage.all` et `minWorkers`, deux
-  //     options mortes depuis Vitest 4 qui étaient ignorées en silence.
+  //  - `global-setup.e2e.ts` et plusieurs specs utilisent `import.meta.url` ou un `await` de haut
+  //    niveau, que la cible Nest interdit : ses fichiers s'émettent en CommonJS (TS1470, TS1309).
+  //    Ces fichiers ne sont jamais chargés par le require de Node : Vitest les transforme en ESM.
+  //    On les vérifie donc dans le système de modules où ils s'exécutent vraiment, sinon on
+  //    vérifierait le mauvais code.
+  //
+  // Il y avait une seconde raison, levée en #851 : sous le `moduleResolution: Node10` d'alors,
+  // les types de `vitest/config` ne se résolvaient pas — `defineConfig` valait `any`, et une
+  // propriété inventée passait SANS erreur. C'est `Bundler` qui avait attrapé `coverage.all` et
+  // `minWorkers`, deux options mortes depuis Vitest 4. La cible Nest résout désormais en Node16,
+  // où la même faute échoue.
   //
   // `src` est tiré transitivement par les imports du spec (AppModule, configureApp, Prisma) :
   // c'est voulu — c'est ce qui fait qu'un DTO renommé casse ici au lieu de passer en silence.
