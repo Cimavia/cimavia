@@ -206,6 +206,25 @@ liste des domaines vivent dans l'index.
 > mortes depuis Vitest 4 qu'on croyait actives. Corollaire : ajouter un fichier à un tsconfig ne
 > prouve rien tant qu'on n'a pas vérifié qu'une faute délibérée y échoue.
 
+> **Tranché en #851** (les cibles CommonJS — l'API et le `dist` de `@cmv/shared` — passent en
+> `module: Node20`, pas en `module: Node16` ni `NodeNext` ; la résolution, elle, est
+> `moduleResolution: Node16`, celle que les trois partagent) : TypeScript 7 retire
+> `moduleResolution: Node10`, que les deux tenaient par `ignoreDeprecations`. Le choix du `module`
+> tient à un fait que `Node10` masquait : **NestJS 12 est ESM-only**, et l'API compilée en
+> CommonJS ne le charge que par le `require(esm)` de Node 22.
+>
+> - **`module: Node16`** refuse ce `require` : des centaines de TS1479, pour un code qui tourne.
+> - **`NodeNext`** l'accepte, mais suit la dernière version de Node que connaît le compilateur :
+>   le sens des imports changerait à une montée de TypeScript, sans que personne l'ait choisi.
+> - **`Node20`** décrit ce que fait l'exécution — un CommonJS qui `require` de l'ESM.
+>
+> Vérifié au passage : le JS émis est identique fichier par fichier (`nest build` comme le `dist`).
+> Seules trois déclarations de l'API changent, qui écrivaient `import("better-auth/*")` sous `Node10`.
+> Le typecheck n'a rien perdu : des fautes délibérées dans Nest, Better Auth, Vitest, le SDK S3 et
+> Sentry échouent encore, et celle de `defineConfig` (la leçon de #57) échoue désormais.
+> Le seul prix : un `await import()` relatif nomme son `.js`, que Vitest ramène au `.ts` — un
+> `typeof import()`, qui n'existe qu'au typage, s'en passe.
+
 > **Appris en #130** (un check requis se nomme par le JOB, jamais par le workflow) : le
 > `Production ruleset` exigeait les contextes `CI` et `SonarCloud` — les noms des **workflows**.
 > Les check runs publiés s'appellent `Lint + Typecheck + Test` et `SonarCloud Analysis`, d'après
