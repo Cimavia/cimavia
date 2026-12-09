@@ -121,10 +121,11 @@ updates:
       - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
       # Deux majeures qui sont des migrations, pas des bumps : la PR seule ne fait que rester rouge.
-      # TypeScript 7 retire le `moduleResolution: Node10` des cibles CommonJS et réécrit le
-      # compilateur, dont `nest build` appelle l'API (#806 → #851). Tailwind 4 déplace le plugin
-      # PostCSS et la configuration, et NativeWind 4 l'interdit au mobile (#807 → #852). L'ignore
-      # part avec l'issue qui fait la montée.
+      # TypeScript 7 réécrit le compilateur en Go et ne publie plus son API JS, que `nest build` et
+      # le plugin `@nestjs/swagger` appellent : `@nestjs/cli` épingle `typescript ~6.0.2`, et la
+      # montée l'attend (#806 → #851). Tailwind 4 déplace le plugin PostCSS et la configuration,
+      # et NativeWind 4 l'interdit au mobile (#807 → #852). L'ignore part avec l'issue qui fait la
+      # montée.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
       - dependency-name: "tailwindcss"
