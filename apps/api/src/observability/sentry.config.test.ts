@@ -68,8 +68,10 @@ beforeAll(async () => {
 
   // Le serveur de l'API, chargé APRÈS `init` comme dans `main.ts`. Un serveur `node:http` nu ne
   // suffit plus : en v11, une erreur levée dans son `req.on("end")` perd la requête, ce que
-  // Fastify ne fait pas — le test mesurerait un serveur que l'API n'a pas.
-  const { createHttpAdapter } = await import("../app.setup");
+  // Fastify ne fait pas — le test mesurerait un serveur que l'API n'a pas. Le `.js` : un `import()`
+  // dynamique est un import ESM, que la résolution Node16 veut avec son extension (#851) ; Vitest
+  // le ramène au `.ts`.
+  const { createHttpAdapter } = await import("../app.setup.js");
   const app = createHttpAdapter().getInstance();
   app.addHook("onSend", async (_request, reply) => {
     reply.header(

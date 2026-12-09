@@ -488,10 +488,11 @@ describe("pinoIntegration — les erreurs avalées par un catch", () => {
  */
 describe("Better Auth — ce que Sentry reçoit vraiment", () => {
   async function logging() {
-    // Chargés APRÈS `Sentry.init`, comme dans l'app : l'intégration instrumente `pino`.
+    // Chargés APRÈS `Sentry.init`, comme dans l'app : l'intégration instrumente `pino`. Le `.js`,
+    // comme tout `import()` sous la résolution Node16 (#851) ; Vitest le ramène au `.ts`.
     const { default: pino } = await import("pino");
     const { betterAuthLogging, runInAuthRequest } = await import(
-      "../observability/better-auth-log"
+      "../observability/better-auth-log.js"
     );
     const root = pino({ level: "debug" }, { write: () => undefined });
     return { logging: betterAuthLogging(() => root), runInAuthRequest };
