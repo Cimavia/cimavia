@@ -81,7 +81,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | #149 | Export Google Calendar | ⚪ | |
 | #150 | Cadrage : outil de facturation externe | ⚪ | |
 | #94 | Durée de séance | ⚪ | |
-| #98 | Grouper les ajustements d'un même cycle | ⚪ | |
+| #98 | Grouper les ajustements d'un même cycle | ⚪ | ✅ |
 | #155 | Miniature vidéo dans la messagerie | ⚪ | |
 
 ## Qualité et outillage
