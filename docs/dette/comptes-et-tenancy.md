@@ -1443,13 +1443,16 @@ liste des domaines vivent dans l'index.
 > - **Les durées** : une invitation sans suite — en attente, refusée ou retirée — part 30 jours
 >   après son expiration, le temps que son émetteur la renvoie ou solde un refus ; une session
 >   d'authentification à son expiration ; un compte jamais confirmé 7 jours après la dernière
->   inscription sur son adresse, la durée d'une invitation, qui laisse plusieurs renvois du lien de
->   24 h. Décisions de Kylian du 2026-12-11.
+>   inscription sur son adresse ou le dernier lien qui y est parti, la durée d'une invitation, qui
+>   laisse plusieurs renvois du lien de 24 h. Décisions de Kylian du 2026-12-11.
 > - **Les 7 jours courent depuis `updatedAt`, pas `createdAt`** : une seconde inscription sur
->   l'adresse date le compte (`onExistingUserSignUp`). L'avis qu'elle déclenche envoie le
->   propriétaire vers « mot de passe oublié » ; compté depuis la première inscription, un compte pris
->   six jours plus tôt partirait avant qu'il ait suivi le lien, et sa demande, muette pour une
->   adresse inconnue, ne lui dirait rien. Rien d'autre n'écrit un compte sans session.
+>   l'adresse, et chaque lien qui y part — confirmation, réinitialisation —, datent le compte
+>   (`touchUnverified`, dans `auth.config`). L'avis d'une seconde inscription envoie le propriétaire
+>   vers « mot de passe oublié » ; compté depuis la première, un compte pris six jours plus tôt
+>   partirait avant qu'il ait suivi le lien, et sa demande, muette pour une adresse inconnue, ne
+>   lui dirait rien. De même pour un lien redemandé la veille du seuil. La datation part après la
+>   réponse, comme l'e-mail (#924) : ni durée trahie, ni envoi retenu par son échec. Rien d'autre
+>   n'écrit un compte sans session.
 > - **Une invitation acceptée reste** : elle est la trace d'un lien, et son adresse est celle d'un
 >   compte. L'effacement de l'un des deux comptes l'emporte déjà (#256).
 > - **Un compte jamais confirmé ne porte rien** : sans adresse prouvée, aucune session (#270), donc
@@ -1459,16 +1462,19 @@ liste des domaines vivent dans l'index.
 > - **Il part par le chemin d'effacement, en variante** (`eraseUnverified`), jamais par une
 >   suppression brute. Trois écarts avec `erase` : les invitations adressées à l'adresse
 >   **restent** — elles sont au Coach qui les a envoyées et à qui possède vraiment l'adresse ;
->   **aucun e-mail**, il partirait peut-être chez un tiers ; et la suppression exige encore
->   `emailVerified = false`, si bien qu'un lien ouvert pendant l'effacement annule tout. Son
->   journal est `account.unverified-erased`, pas `account.erased` : celui-ci se rejoue à la main
->   après une restauration, par `erase`, qui emporterait les invitations adressées ; un compte
->   restauré encore non confirmé, le tick l'efface de nouveau de lui-même.
+>   **aucun e-mail**, il partirait peut-être chez un tiers ; et le compte doit être **encore
+>   périmé** au moment d'effacer — relu avant tout effet, puis exigé par la suppression même
+>   (`emailVerified = false`, `updatedAt` antérieur au seuil) : un lien ouvert ou envoyé entre la
+>   sélection et l'effacement annule tout. Les deux premiers écarts tiennent à l'adresse non
+>   prouvée, pas à la variante : `erase` les applique aussi à un compte non confirmé — l'opérateur,
+>   ou le rejeu du journal `account.erased` après une restauration, qu'il partage.
 > - **50 comptes et 15 s par passage, un échec n'arrête pas les autres** : journalisé (Axiom,
->   Sentry), le compte est repris au tick suivant. Le budget tient le tick sous les 60 s du cron.
-> - **Les trois purges sont tentées même si l'une échoue**, puis l'échec remonte : une invitation qui
->   bloque ne garde pas sessions et comptes au-delà de ce qu'annonce la politique, et le job reste
->   rouge. Les invitations partent par lots, une transaction par lot avec leurs notifications : un
+>   Sentry), le compte est repris au tick suivant. Le budget borne le temps passé à commencer des
+>   effacements : il éloigne le tick des 60 s du cron sans le garantir.
+> - **Chaque étape du tick est tentée même si une autre échoue** (`runEveryStep`) — rappels,
+>   notifications lues et les trois purges —, puis les échecs remontent ensemble : un coach dont
+>   les rappels lèvent ne garde pas invitations, sessions et comptes au-delà de ce qu'annonce la
+>   politique, et le job reste rouge. Les invitations partent par lots, une transaction par lot avec leurs notifications : un
 >   arriéré dépasserait le délai d'une transaction interactive, et ne serait jamais validé.
 > - **Pas de purge des `Verification`** (liens de réinitialisation) : Better Auth 1.7 supprime
 >   toutes les lignes expirées à chaque lecture d'un jeton, tant que `verification.disableCleanup`
@@ -1480,7 +1486,7 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| AV-1 | **Un compte pris avec l'adresse d'un autre n'est pas tout à fait neutralisé** : depuis #270, il ne sert à rien sans le lien — pas de connexion, et il compte comme « pas de compte » pour les invitations —, et une seconde inscription sur l'adresse en efface le mot de passe. Depuis #944, il est effacé s'il n'est pas confirmé 7 jours après la dernière inscription sur l'adresse. Restent deux cas, dans ces 7 jours. (1) **Personne ne conteste** : le tiers peut faire envoyer le lien à l'adresse (connexion refusée, renvoi public) ; si son propriétaire l'ouvre sans avoir rien demandé, le compte du tiers est confirmé — l'e-mail dit d'ignorer un lien non sollicité, c'est la seule parade. Le tiers peut aussi se réinscrire après la purge, et rouvrir la fenêtre. (2) **Le propriétaire reprend le compte** par « mot de passe oublié » et retrouve le nom et les capacités choisis par le tiers — une entreprise à la place d'un athlète, que rien ne défait. Au-delà des 7 jours, le compte est parti : le propriétaire s'inscrit sur une adresse libre. | 🟢 | — *(déclencheur : un premier compte usurpé signalé, ou l'ouverture des inscriptions au public)* |
+| AV-1 | **Un compte pris avec l'adresse d'un autre n'est pas tout à fait neutralisé** : depuis #270, il ne sert à rien sans le lien — pas de connexion, et il compte comme « pas de compte » pour les invitations —, et une seconde inscription sur l'adresse en efface le mot de passe. Depuis #944, il est effacé s'il n'est pas confirmé 7 jours après la dernière inscription sur l'adresse ou le dernier lien qui y est parti. Restent deux cas, dans ces 7 jours. (1) **Personne ne conteste** : le tiers peut faire envoyer le lien à l'adresse (connexion refusée, renvoi public) ; si son propriétaire l'ouvre sans avoir rien demandé, le compte du tiers est confirmé — l'e-mail dit d'ignorer un lien non sollicité, c'est la seule parade. Le tiers peut aussi tenir la fenêtre ouverte sans fin : chaque lien qu'il fait partir, chaque réinscription redate le compte, et il peut se réinscrire après la purge — chaque fois au prix d'un e-mail chez le propriétaire, qui l'alerte. Rien de pire qu'avant #944, où le compte restait à jamais. (2) **Le propriétaire reprend le compte** par « mot de passe oublié » et retrouve le nom et les capacités choisis par le tiers — une entreprise à la place d'un athlète, que rien ne défait. Au-delà des 7 jours, le compte est parti : le propriétaire s'inscrit sur une adresse libre. | 🟢 | — *(déclencheur : un premier compte usurpé signalé, ou l'ouverture des inscriptions au public)* |
 | AV-2 | **Une réponse qui dépend de l'existence d'un compte en trahit encore un peu par sa durée, à l'écriture près** : depuis #924, aucun e-mail n'y est plus attendu, et Better Auth hache le mot de passe sur les deux branches de l'inscription. Restent les écritures en base : l'adresse neuve crée le compte et ses identifiants quand la prise efface un mot de passe et date le compte (#944), ou ne fait rien ; « mot de passe oublié » écrit un jeton pour un compte et ne fait qu'une lecture factice sinon ; l'invitation d'un Coach écrit une notification pour un compte athlète et rien sinon ; celle d'une entreprise écrit une notification pour un compte qui porte la capacité du rôle, et rien sinon (son nom, elle le lit dans tous les cas). Quelques millisecondes, à extraire du bruit du réseau sous le plafond par IP — loin des centaines que coûtait l'envoi SMTP. | 🟢 | — *(déclencheur : ouverture des inscriptions au public ; égaliser demanderait une écriture factice sur chaque branche courte)* |
 | AV-3 | **Le plafond des avis « tu as déjà un compte » vit en mémoire** (`EmailVerificationMailer`) : une instance, une table. Plusieurs instances d'API multiplient le plafond, un redémarrage le remet à zéro. | 🟢 | — *(déclencheur : plus d'une instance d'API ; le déplacer alors en base ou dans le stockage secondaire de Better Auth)* |
 | AV-4 | **Un e-mail d'auth parti après la réponse se perd si l'API est arrêtée de force pendant l'envoi** (#924) : la demande a déjà répondu 200, rien ne le renverra. L'arrêt normal l'attend (`MailDispatcher.onApplicationShutdown`, APRÈS la fermeture du serveur HTTP : une requête servie pendant l'arrêt est comptée), dans le délai de grâce du conteneur (10 s) — plus court que le délai de socket du transport (30 s) : seul un fournisseur lent au moment d'une promotion le perd. Le client peut toujours redemander le lien. | 🟢 | — *(déclencheur : un lien manquant signalé autour d'une promotion ; la sortie est une file persistée)* |

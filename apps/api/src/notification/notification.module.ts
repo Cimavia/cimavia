@@ -16,7 +16,8 @@ import { PushTokenService } from "./service/push-token.service";
 //
 // ReminderModule : le centre a une seconde source depuis #51 — les rappels DUS du coach, calculés à
 // la lecture. La table `reminder` reste accessible depuis son seul module (ReminderService), ce qui
-// évite de dupliquer ici le prédicat « dû » et le scope. Pas de cycle : ReminderModule n'importe rien.
+// évite de dupliquer ici le prédicat « dû » et le scope. Pas de cycle : ReminderModule n'importe que
+// le stockage et l'effacement (#944), dont aucun ne remonte jusqu'ici.
 @Global()
 @Module({
   // MailModule : le troisième canal des notifications (#65). Importé et non global — l'envoi
