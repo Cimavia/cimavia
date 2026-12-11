@@ -1,6 +1,7 @@
 import { Role } from "@cmv/shared";
 import request from "supertest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { AccountErasureService } from "../../src/erasure/service/account-erasure.service";
 import { ERASURE_MAX_FAILURES } from "../../src/erasure/service/erasure-attempts.service";
 import { PrismaService } from "../../src/infra/prisma/prisma.service";
 import { StorageService } from "../../src/infra/storage/storage.service";
@@ -14,6 +15,7 @@ import {
   openWith,
   PASSWORD,
   signUp,
+  signUpUnverified,
   signUpWith,
 } from "../support/actors";
 import { app, baseURL, sentMails } from "../support/app";
@@ -255,6 +257,44 @@ describe("Supprimer son compte : ni ligne ni objet restant, et personne d'autre 
     expect((await eraseAs(leaving)).status).toBe(204);
 
     expect(await prisma.invitation.count({ where: { id: other.id } })).toBe(1);
+  });
+
+  /** Un seuil qui rend périmé tout compte daté d'avant ce test : la durée n'est pas le sujet. */
+  const justAfterNow = () => new Date(Date.now() + 60_000);
+
+  it("un compte jamais confirmé part, et l'invitation qu'un Coach a envoyée à son adresse reste (#944)", async () => {
+    const coach = await signUp("erasure-coach-u@cmv.test", Role.COACH);
+    expect((await signUpUnverified("erasure-unverified@cmv.test")).status).toBe(200);
+    const squatter = await prisma.user.findUniqueOrThrow({
+      where: { email: "erasure-unverified@cmv.test" },
+    });
+    const invitation = await prisma.invitation.create({
+      data: {
+        email: "erasure-unverified@cmv.test",
+        coachId: await idOf(coach),
+        expiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+
+    await expect(
+      app.get(AccountErasureService).eraseUnverified(squatter.id, justAfterNow()),
+    ).resolves.toBe(true);
+
+    expect(await prisma.user.count({ where: { id: squatter.id } })).toBe(0);
+    expect(await prisma.account.count({ where: { userId: squatter.id } })).toBe(0);
+    expect(await prisma.invitation.count({ where: { id: invitation.id } })).toBe(1);
+  });
+
+  it("un compte confirmé n'est jamais effacé par la purge des non confirmés (#944)", async () => {
+    const athlete = await signUp("erasure-verified@cmv.test", Role.ATHLETE);
+    const id = await idOf(athlete);
+
+    await expect(app.get(AccountErasureService).eraseUnverified(id, justAfterNow())).resolves.toBe(
+      false,
+    );
+
+    expect(await prisma.user.count({ where: { id } })).toBe(1);
+    expect((await athlete.get("/api/auth/get-session")).body?.user.id).toBe(id);
   });
 
   it("ne laisse pas le nom de qui part dans le catalogue du Coach qui reste", async () => {

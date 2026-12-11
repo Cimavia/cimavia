@@ -232,6 +232,12 @@ export const reminderTickResultDtoSchema = z.object({
   purgedObjects: z.number().int().min(0),
   /** Notifications lues depuis plus de six mois, purgées (#76). Une non-lue ne l'est jamais. */
   purgedNotifications: z.number().int().min(0),
+  /** Invitations sans suite expirées depuis plus d'un mois, purgées (#944). Une acceptée reste. */
+  purgedInvitations: z.number().int().min(0),
+  /** Sessions d'authentification expirées, purgées (#944). */
+  purgedSessions: z.number().int().min(0),
+  /** Comptes jamais confirmés depuis plus d'une semaine, effacés (#944). */
+  purgedAccounts: z.number().int().min(0),
 });
 export type ReminderTickResultDto = z.infer<typeof reminderTickResultDtoSchema>;
 

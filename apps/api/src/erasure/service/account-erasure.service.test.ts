@@ -13,19 +13,36 @@ import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { AccountErasureService } from "./account-erasure.service";
 import type { ErasureAttemptsService } from "./erasure-attempts.service";
 
-const USER = { name: "Camille", email: "c@cmv.test", locale: "fr" };
+const USER = {
+  name: "Camille",
+  email: "c@cmv.test",
+  locale: "fr",
+  emailVerified: true,
+  updatedAt: new Date("2026-12-01T00:00:00Z"),
+};
+/** Le seuil de la purge des comptes non confirmés (#944), et un compte jamais confirmé d'avant lui. */
+const STALE_BEFORE = new Date("2026-12-04T00:00:00Z");
+const STALE = { ...USER, emailVerified: false };
 
-/** Une transaction sur une base vide : `deleted` lignes `User` retirées. */
+/** Une transaction sur une base vide : `deleted` lignes `User` retirées. Chaque table est espionnée. */
 function emptyTx(deleted: number) {
-  const table = {
-    findMany: async () => [],
-    findFirst: async () => null,
-    findUnique: async () => null,
-    updateMany: async () => ({ count: 0 }),
-    createMany: async () => ({ count: 0 }),
-    deleteMany: async () => ({ count: deleted }),
+  const spyTable = () => ({
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
+    findUnique: vi.fn().mockResolvedValue(null),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: deleted }),
+  });
+  const tables = new Map<PropertyKey, ReturnType<typeof spyTable>>();
+  const tableOf = (model: PropertyKey) => {
+    const table = tables.get(model) ?? spyTable();
+    tables.set(model, table);
+    return table;
   };
-  return new Proxy({}, { get: () => table });
+  // Les deux tables que les tests relisent ; toutes les autres répondent pareil.
+  type Spied = Record<"user" | "invitation", ReturnType<typeof spyTable>>;
+  return new Proxy({}, { get: (_target, model) => tableOf(model) }) as Spied;
 }
 
 function serviceWith(options: {
@@ -67,7 +84,7 @@ function serviceWith(options: {
     { instance: { $context: Promise.resolve({ password: { verify } }) } } as unknown as AuthService,
     logger as unknown as PinoLogger,
   );
-  return { service, purge, mailer, attempts, verify, prisma, logger };
+  return { service, purge, mailer, attempts, verify, prisma, logger, tx };
 }
 
 const REJECTED = expect.objectContaining({ status: HttpStatus.FORBIDDEN });
@@ -141,5 +158,79 @@ describe("AccountErasureService.erase", () => {
     });
     await service.erase("u");
     expect(purged).toBe(true);
+  });
+});
+
+describe("AccountErasureService.eraseUnverified (#944)", () => {
+  it("efface sans e-mail, au journal de rejeu, et seulement un compte encore périmé", async () => {
+    const { service, mailer, logger, tx } = serviceWith({ user: STALE });
+    await expect(service.eraseUnverified("u", STALE_BEFORE)).resolves.toBe(true);
+    expect(tx.user.deleteMany).toHaveBeenCalledWith({
+      where: { id: "u", emailVerified: false, updatedAt: { lt: STALE_BEFORE } },
+    });
+    expect(mailer.send).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith({ userId: "u" }, "account.erased");
+  });
+
+  it("ne cherche pas les invitations adressées : l'adresse n'est pas la sienne", async () => {
+    const { service, tx } = serviceWith({ user: STALE });
+    await service.eraseUnverified("u", STALE_BEFORE);
+    for (const [args] of tx.invitation.findMany.mock.calls) {
+      expect(args.where).not.toHaveProperty("email");
+    }
+  });
+
+  it("rend false, sans lever, pour un compte confirmé, redaté ou parti entre-temps", async () => {
+    const lost = serviceWith({ user: STALE, deleted: 0 }).service;
+    await expect(lost.eraseUnverified("u", STALE_BEFORE)).resolves.toBe(false);
+    const gone = serviceWith({ user: null }).service;
+    await expect(gone.eraseUnverified("u", STALE_BEFORE)).resolves.toBe(false);
+  });
+
+  /** Confirmé, ou daté d'un lien parti depuis la sélection : la sélection ne fait plus foi. */
+  it.each([
+    ["confirmé", { ...STALE, emailVerified: true }],
+    ["redaté à la seconde du seuil", { ...STALE, updatedAt: STALE_BEFORE }],
+    ["redaté après le seuil", { ...STALE, updatedAt: new Date("2026-12-10T00:00:00Z") }],
+  ])("ne touche à rien d'un compte %s, pas même aux citations des autres", async (_label, user) => {
+    const { service, prisma } = serviceWith({ user });
+    await expect(service.eraseUnverified("u", STALE_BEFORE)).resolves.toBe(false);
+    expect(prisma.sessionExercise.findMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("laisse remonter tout autre échec", async () => {
+    const { service } = serviceWith({
+      user: STALE,
+      transaction: () => Promise.reject(new Error("base")),
+    });
+    await expect(service.eraseUnverified("u", STALE_BEFORE)).rejects.toThrow("base");
+  });
+});
+
+describe("AccountErasureService.erase garde le comportement d'un compte prouvé", () => {
+  it("cherche les invitations adressées à l'adresse, et supprime sans condition de confirmation", async () => {
+    const { service, tx } = serviceWith({});
+    await service.erase("u");
+    expect(tx.user.deleteMany).toHaveBeenCalledWith({ where: { id: "u" } });
+    expect(tx.invitation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { email: { equals: USER.email, mode: "insensitive" } } }),
+    );
+  });
+
+  /**
+   * L'opérateur qui efface un compte jamais confirmé : l'adresse n'a jamais été prouvée. Ni les
+   * invitations qui lui sont adressées — celles du vrai propriétaire —, ni un e-mail à une boîte qui
+   * n'est peut-être pas celle de l'inscrit.
+   */
+  it("efface un compte jamais confirmé sans ses invitations adressées, ni e-mail", async () => {
+    const { service, tx, mailer, logger } = serviceWith({ user: STALE });
+    await service.erase("u");
+    expect(tx.user.deleteMany).toHaveBeenCalledWith({ where: { id: "u" } });
+    for (const [args] of tx.invitation.findMany.mock.calls) {
+      expect(args.where).not.toHaveProperty("email");
+    }
+    expect(mailer.send).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith({ userId: "u" }, "account.erased");
   });
 });

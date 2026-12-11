@@ -24,7 +24,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | #259 | Cadrage : les données imposent-elles un hébergeur HDS ? | 🔴 | |
 | #943 | L'e-mail d'invitation ne renvoie pas à la politique de confidentialité | 🟠 | ✅ |
 | #783 | Cadrage : quelles données personnelles partent chez Sentry, Axiom, Scaleway, Expo et Cloudflare ? | 🟡 | |
-| #944 | Invitations expirées, comptes jamais confirmés et sessions expirées restent en base | 🟡 | |
+| #944 | Invitations expirées, comptes jamais confirmés et sessions expirées restent en base | 🟡 | ✅ |
 
 ## Bugs
 

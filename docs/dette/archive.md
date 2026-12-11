@@ -53,7 +53,14 @@ l'[index](../dette-technique.md).
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
+| ~~RG-4~~ | ~~**Aucune purge des données périmées** : les invitations expirées, les comptes jamais confirmés et les sessions expirées restent en base (RGPD art. 5-1-e). La politique le dit pour les invitations ; pour les sessions, elle annonce une expiration, pas un effacement.~~ | ✅ | résolue en [#944](https://github.com/Cimavia/cimavia/issues/944) — au passage du tick, une invitation sans suite part 30 jours après son expiration, une session à son expiration, un compte jamais confirmé 7 jours après la dernière inscription sur son adresse (par `eraseUnverified`) ; une acceptée reste. La politique annonce ces durées |
 | ~~RG-5~~ | ~~**L'e-mail d'invitation ne renvoie pas à la politique** : la personne invitée n'a pas fourni elle-même son adresse, et RGPD art. 14 veut qu'elle soit informée dès le premier contact. Laissé hors de la relecture des textes : c'est un changement de gabarit d'e-mail.~~ | ✅ | résolue en [#943](https://github.com/Cimavia/cimavia/issues/943) — les deux invitations, d'un Coach et d'une entreprise, disent en pied qui a confié l'adresse et pourquoi, puis lient la politique par `legalDocumentUrl`, dans la langue de l'e-mail ; sans `WEB_URL`, le paragraphe reste sans le lien. L'information n'est complète qu'avec RG-6 : la page liée nomme encore « prenom nom » pour responsable |
+
+### v1.0 — Vérification d'adresse à l'inscription ([#270](https://github.com/Cimavia/cimavia/issues/270))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~AV-5~~ | ~~**Un effacement de mot de passe qui échoue passe inaperçu** (#270, vu en revue de #924) : sur une seconde inscription visant un compte jamais confirmé, si `deleteMany` échoue (base coupée), Better Auth journalise l'erreur et répond 200 comme d'habitude. Le mot de passe du tiers survit, l'avis au propriétaire ne part pas, et rien ne refera l'effacement. Le faire échouer changerait la réponse pour une adresse prise seulement — l'oracle que #270 ferme.~~ | ✅ | résolue en [#944](https://github.com/Cimavia/cimavia/issues/944) — le compte dont le mot de passe a survécu est effacé s'il n'est pas confirmé 7 jours après la dernière inscription sur l'adresse ; d'ici là, c'est le cas 1 d'AV-1 |
 
 ## Débrief et médias
 
