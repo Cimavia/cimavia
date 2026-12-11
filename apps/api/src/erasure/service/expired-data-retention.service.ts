@@ -11,19 +11,14 @@ import {
 import { AccountErasureService } from "./account-erasure.service";
 
 /**
- * Comptes non confirmés effacés en un passage, au plus, et le temps qu'on y passe. Chacun est une
- * transaction d'effacement entière : une vague d'inscriptions jamais confirmées s'écoule sur
- * plusieurs ticks. Le budget tient le passage loin des 60 s qu'attend le cron (`--max-time` de
- * `reminder-tick.yml`), avec les 20 s de la file des objets (`OBJECT_PURGE_BUDGET_MS`).
+ * Comptes non confirmés effacés en un passage, au plus, et le temps passé à en COMMENCER. Chacun
+ * est une transaction d'effacement entière : une vague d'inscriptions jamais confirmées s'écoule
+ * sur plusieurs ticks. Le budget éloigne le passage des 60 s qu'attend le cron (`--max-time` de
+ * `reminder-tick.yml`) sans le garantir : un effacement commencé va à son terme, et le reste du
+ * tick (file des objets, rappels, autres purges) n'est pas borné par lui.
  */
 export const UNVERIFIED_PURGE_BATCH = 50;
 export const UNVERIFIED_PURGE_BUDGET_MS = 15_000;
-
-export type ExpiredDataPurge = {
-  purgedInvitations: number;
-  purgedSessions: number;
-  purgedAccounts: number;
-};
 
 /**
  * La limitation de la conservation (#944, RGPD art. 5-1-e) : ce qui a cessé de servir s'efface au
@@ -43,35 +38,6 @@ export class ExpiredDataRetentionService {
     private readonly erasure: AccountErasureService,
     @InjectPinoLogger(ExpiredDataRetentionService.name) private readonly logger: PinoLogger,
   ) {}
-
-  /**
-   * Les trois purges, chacune tentée même si une autre échoue : une invitation qui bloque ne doit
-   * pas laisser vivre sessions et comptes au-delà de ce qu'annonce la politique. Un échec remonte
-   * quand même, une fois les autres faites : le job rouge le dit au passage.
-   */
-  async purge(now: Date): Promise<ExpiredDataPurge> {
-    const failures: unknown[] = [];
-    const attempt = async (run: () => Promise<number>) => {
-      try {
-        return await run();
-      } catch (error) {
-        failures.push(error);
-        return 0;
-      }
-    };
-    const result = {
-      purgedInvitations: await attempt(() => this.purgeExpiredInvitations(now)),
-      purgedSessions: await attempt(() => this.purgeExpiredSessions(now)),
-      purgedAccounts: await attempt(() => this.purgeUnverifiedAccounts(now)),
-    };
-    if (failures.length > 0) {
-      throw new AggregateError(
-        failures,
-        "purge des données périmées : échec, repris au tick suivant",
-      );
-    }
-    return result;
-  }
 
   /**
    * Les invitations qui n'ont pas abouti, expirées depuis plus de `EXPIRED_INVITATION_RETENTION_DAYS`

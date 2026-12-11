@@ -6,6 +6,7 @@ import { ExpiredDataRetentionService } from "../../erasure/service/expired-data-
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { NotificationRetentionService } from "../../notification/service/notification-retention.service";
 import { NoRateLimit } from "../../rate-limit/rate-limit.policy";
+import { runEveryStep } from "../../util/run-every-step.util";
 import { ReminderTickGuard } from "../guard/reminder-tick.guard";
 import { ReminderTickService } from "../service/reminder-tick.service";
 
@@ -54,22 +55,28 @@ export class ReminderTickController {
    * Avant les rappels, et sans pouvoir échouer : un rappel qui lève à chaque passage ne doit pas
    * bloquer indéfiniment le retrait des fichiers d'un compte supprimé.
    *
-   * La rétention des notifications lues (#76) passe en dernier : les rappels sont déjà partis
-   * quand elle s'exécute. Elle peut échouer, elle — le job rouge le dira au passage suivant, sans
-   * qu'aucun rappel n'ait attendu une purge.
-   *
-   * Les données périmées (#944) suivent, pour la même raison : invitations sans suite, sessions
-   * expirées, comptes jamais confirmés. Les objets d'un compte effacé ici rejoignent la file, que le
-   * passage suivant vide.
+   * Viennent ensuite les rappels, puis les purges : notifications lues (#76), et données périmées
+   * (#944) — invitations sans suite, sessions expirées, comptes jamais confirmés. Chaque étape est
+   * tentée même si une autre lève (`runEveryStep`) : un rappel qui échoue à chaque passage ne doit
+   * pas garder en base, au-delà de ce qu'annonce la politique, ce que la suite efface. L'échec
+   * remonte quand même, et le job rouge le dit. Les objets d'un compte effacé ici rejoignent la
+   * file, que le passage suivant vide.
    */
   @Post("tick")
   @HttpCode(HttpStatus.OK)
   async run(): Promise<ReminderTickResultDto> {
     const now = new Date();
     const purgedObjects = await this.purge.drainSafely();
-    const reminders = await this.tick.run(now);
-    const purgedNotifications = await this.notificationRetention.purgeRead(now);
-    const expired = await this.expiredData.purge(now);
-    return { ...reminders, purgedObjects, purgedNotifications, ...expired };
+    const { reminders, ...purged } = await runEveryStep(
+      {
+        reminders: () => this.tick.run(now),
+        purgedNotifications: () => this.notificationRetention.purgeRead(now),
+        purgedInvitations: () => this.expiredData.purgeExpiredInvitations(now),
+        purgedSessions: () => this.expiredData.purgeExpiredSessions(now),
+        purgedAccounts: () => this.expiredData.purgeUnverifiedAccounts(now),
+      },
+      "tick : une étape a échoué, les autres sont faites",
+    );
+    return { ...reminders, purgedObjects, ...purged };
   }
 }

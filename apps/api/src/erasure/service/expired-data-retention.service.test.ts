@@ -124,24 +124,3 @@ describe("ExpiredDataRetentionService.purgeUnverifiedAccounts, son budget", () =
     expect(erasure.eraseUnverified).not.toHaveBeenCalled();
   });
 });
-
-describe("ExpiredDataRetentionService.purge", () => {
-  it("rend les trois comptes", async () => {
-    const { service } = serviceWith({ invitations: [{ id: "a" }], users: [{ id: "u" }] });
-    expect(await service.purge(NOW)).toEqual({
-      purgedInvitations: 1,
-      purgedSessions: 4,
-      purgedAccounts: 1,
-    });
-  });
-
-  it("tente les autres purges quand une échoue, puis fait remonter l'échec", async () => {
-    const failure = new Error("invitations");
-    const { service, prisma, erasure } = serviceWith({ users: [{ id: "u" }] });
-    prisma.invitation.findMany.mockRejectedValueOnce(failure);
-
-    await expect(service.purge(NOW)).rejects.toMatchObject({ errors: [failure] });
-    expect(prisma.authSession.deleteMany).toHaveBeenCalledOnce();
-    expect(erasure.eraseUnverified).toHaveBeenCalledWith("u");
-  });
-});
