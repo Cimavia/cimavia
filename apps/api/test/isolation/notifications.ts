@@ -528,6 +528,8 @@ describe("Rafale d'ajustements d'un cycle diffusé (#98)", () => {
   const sent: ExpoPushMessage[] = [];
   /** Posée, elle retient chaque push en route jusqu'à ce qu'on la lève. */
   let heldPushes: Promise<void> | null = null;
+  /** Le type dont Expo refuse chaque envoi — un push refusé ne part pas, et n'est pas noté. */
+  let refusedType: string | null = null;
 
   type Cycle = { planId: string; planWeekId: string };
   type PlanPush = { type: string; notificationId: string | undefined };
@@ -566,6 +568,25 @@ describe("Rafale d'ajustements d'un cycle diffusé (#98)", () => {
     expect((await billAndPublish(coach, cycle.planId)).status).toBe(200);
     return cycle;
   };
+  /** Joue le geste pendant que chaque push reste retenu en route, puis les relâche. */
+  const withPushesHeld = async <T>(gesture: () => Promise<T>): Promise<T> => {
+    let release = () => {};
+    heldPushes = new Promise((resolve) => {
+      release = resolve;
+    });
+    try {
+      return await gesture();
+    } finally {
+      heldPushes = null;
+      release();
+    }
+  };
+  const publishedThenAdjusted = (title: string) =>
+    withPushesHeld(async () => {
+      const cycle = await publishedCycle(title);
+      await addSession(cycle, "Séance ajoutée aussitôt");
+      return cycle;
+    });
   const registerDevice = async () =>
     expect([200, 201]).toContain(
       (await athlete.post("/me/push-tokens").send({ token: DEVICE, platform: "ANDROID" })).status,
@@ -576,6 +597,9 @@ describe("Rafale d'ajustements d'un cycle diffusé (#98)", () => {
       .spyOn(Expo.prototype, "sendPushNotificationsAsync")
       .mockImplementation(async (chunk) => {
         if (heldPushes != null) await heldPushes;
+        if (chunk.some((message) => message.data?.type === refusedType)) {
+          return chunk.map(() => ({ status: "error", message: "refusé" }) as const);
+        }
         sent.push(...chunk);
         return chunk.map(() => ({ status: "ok", id: "ticket" }) as const);
       });
@@ -637,24 +661,26 @@ describe("Rafale d'ajustements d'un cycle diffusé (#98)", () => {
   // la réponse : retenu en route, le push de la diffusion tait déjà l'ajustement qui le suit de près.
   it("un push encore en route tait l'ajustement qui le suit de près", async () => {
     await registerDevice();
-    let release = () => {};
-    heldPushes = new Promise((resolve) => {
-      release = resolve;
-    });
-    let cycle: Cycle;
-    try {
-      cycle = await publishedCycle("Cycle pressé");
-      await addSession(cycle, "Séance ajoutée aussitôt");
-    } finally {
-      heldPushes = null;
-      release();
-    }
+    const cycle = await publishedThenAdjusted("Cycle pressé");
 
     expect(await typesPushed(cycle)).toEqual(["PLAN_PUBLISHED"]);
   });
 
-  // Seul un push PARTI garde sa date : diffusé avant que l'athlète ait un appareil, le cycle n'a
-  // prévenu personne, sa trace perd la sienne, et son premier ajustement doit prévenir.
+  // L'ajustement a attendu le push de la diffusion ; Expo le refuse : personne n'a été prévenu, et
+  // l'ajustement doit le faire au lieu de se taire derrière un push qui n'est jamais parti.
+  it("un push refusé après avoir fait attendre la suite ne la tait pas", async () => {
+    await registerDevice();
+    refusedType = "PLAN_PUBLISHED";
+    try {
+      const cycle = await publishedThenAdjusted("Cycle refusé");
+      expect(await typesPushed(cycle)).toEqual(["PLAN_SESSION_ADDED"]);
+    } finally {
+      refusedType = null;
+    }
+  });
+
+  // Seul un push PARTI date sa ligne : diffusé avant que l'athlète ait un appareil, le cycle n'a
+  // prévenu personne, et son premier ajustement doit prévenir.
   it("une diffusion dont le push n'est pas parti ne tait pas l'ajustement suivant", async () => {
     expect((await athlete.delete(`/me/push-tokens/${DEVICE}`)).status).toBe(204);
     const cycle = await publishedCycle("Cycle sans appareil");
