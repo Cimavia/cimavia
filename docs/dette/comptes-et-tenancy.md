@@ -1401,11 +1401,10 @@ liste des domaines vivent dans l'index.
 | RG-1 | **Textes rédigés sans juriste** : politique de confidentialité, mentions légales et conditions d'utilisation (`apps/web/legal/fr/`) partent d'un brouillon relu par l'éditeur seul. Les rôles RGPD y sont simplifiés : l'éditeur est posé seul responsable, alors que le Coach décide lui-même d'une partie de ce qu'il fait des données de ses athlètes. | 🔴 | — *(déclencheur : la mise en production — une relecture juridique, pas une issue de code)* |
 | RG-2 | **Prestataires nommés sans inventaire complet** : la politique cite Sentry, Axiom, Scaleway, Expo, Cloudflare et le NAS tels que le code les montre. Vérifié le 2026-11-11 dans les consoles et sur la liste DPF : DPA Sentry 5.1.0 signé ; Sentry et Expo certifiés Data Privacy Framework (Expo en recertification) ; Axiom absent de la liste, couvert par les clauses contractuelles types de son DPA, accepté par l'usage ; rétention de 30 jours chez les deux (offre Developer de Sentry, dataset Axiom `cimavia-logs`), que la politique annonce telle quelle — à amender si l'une des offres change, l'offre Team de Sentry gardant les erreurs 90 jours. Restent la région de Sentry et d'Axiom, le DPA d'Expo (aucun en libre-service), Scaleway et Cloudflare, et le registre des traitements. À amender à la clôture de #783 et de #259. | 🔴 | [#783](https://github.com/Cimavia/cimavia/issues/783) *(et [#259](https://github.com/Cimavia/cimavia/issues/259))* |
 | RG-3 | **Mention, et non case, à l'inscription** : juste tant que la base du traitement est le contrat. Si #259 qualifie les débriefs de données de santé (RGPD art. 9), il faut un consentement explicite : une case, et la date et la version acceptées en base. | 🔴 | [#259](https://github.com/Cimavia/cimavia/issues/259) |
-| RG-4 | **Aucune purge des données périmées** : les invitations expirées, les comptes jamais confirmés et les sessions expirées restent en base (RGPD art. 5-1-e). La politique le dit pour les invitations ; pour les sessions, elle annonce une expiration, pas un effacement. | 🔴 | — *(déclencheur : la mise en production)* |
 | RG-6 | **Identité de l'éditeur non renseignée** : « prenom nom », « adresse postale » et « telephone » sont publiés tels quels par `legal-notice`, `privacy` et `terms`. `0b63cc7e` a retiré les `&lt;…&gt;`, et le test « n'a plus de champ à remplir » ne voit plus rien. Tant que le NAS héberge, l'éditeur est aussi l'hébergeur : LCEN art. 1-1 exige nom, adresse et téléphone, sans anonymat possible. | 🔴 | — *(déclencheur : l'ouverture publique de `/legal`, avant l'URL en Play Console)* |
 | RG-7 | **URL de suppression de compte non déclarée au Play Store** : Google l'exige dans « Sécurité des données » pour toute app qui crée des comptes, mais aucun compte Play Console n'existe encore : Android n'est distribué qu'en interne. La page `/legal/<langue>/account-deletion` est prête. À la déclaration : l'URL de production, pas `app-preview`, et une page qui nomme l'app et le développeur comme la fiche du Store. | 🟡 | — *(déclencheur : la première publication sur le Play Store, avec NV-2)* |
 
-*Résolues, à l'[archive](archive.md) : RG-5.*
+*Résolues, à l'[archive](archive.md) : RG-4, RG-5.*
 
 > **Tranché en #778** (des pages statiques, hors de la SPA) : l'issue demandait « une route publique
 > du web ». Elle ne survivrait pas à Cloudflare Access, qui garde tout `app-preview` (#263). Ouvrir
@@ -1438,17 +1437,55 @@ liste des domaines vivent dans l'index.
 > vérification dans l'app. `<Trans i18nKey>` entre au dépôt pour cette phrase à liens :
 > `check:i18n` lit désormais l'attribut, sans quoi une clé absente serait passée inaperçue.
 
+> **Tranché en #944** (ce qui a cessé de servir s'efface, au passage du tick) : RGPD art. 5-1-e,
+> sans second cron — `ExpiredDataRetentionService`, appelé par `POST /internal/reminders/tick`.
+>
+> - **Les durées** : une invitation sans suite — en attente, refusée ou retirée — part 30 jours
+>   après son expiration, le temps que son émetteur la renvoie ou solde un refus ; une session
+>   d'authentification à son expiration ; un compte jamais confirmé 7 jours après la dernière
+>   inscription sur son adresse, la durée d'une invitation, qui laisse plusieurs renvois du lien de
+>   24 h. Décisions de Kylian du 2026-12-11.
+> - **Les 7 jours courent depuis `updatedAt`, pas `createdAt`** : une seconde inscription sur
+>   l'adresse date le compte (`onExistingUserSignUp`). L'avis qu'elle déclenche envoie le
+>   propriétaire vers « mot de passe oublié » ; compté depuis la première inscription, un compte pris
+>   six jours plus tôt partirait avant qu'il ait suivi le lien, et sa demande, muette pour une
+>   adresse inconnue, ne lui dirait rien. Rien d'autre n'écrit un compte sans session.
+> - **Une invitation acceptée reste** : elle est la trace d'un lien, et son adresse est celle d'un
+>   compte. L'effacement de l'un des deux comptes l'emporte déjà (#256).
+> - **Un compte jamais confirmé ne porte rien** : sans adresse prouvée, aucune session (#270), donc
+>   ni invitation acceptée, ni ressource, ni fichier ; l'annuaire le compte pour « pas de compte »,
+>   il ne reçoit aucune notification. Seule la ligne `organization` d'une Entreprise, qui part en
+>   cascade. La migration de #270 a marqué vérifiés tous les comptes d'avant : aucun n'est visé.
+> - **Il part par le chemin d'effacement, en variante** (`eraseUnverified`), jamais par une
+>   suppression brute. Trois écarts avec `erase` : les invitations adressées à l'adresse
+>   **restent** — elles sont au Coach qui les a envoyées et à qui possède vraiment l'adresse ;
+>   **aucun e-mail**, il partirait peut-être chez un tiers ; et la suppression exige encore
+>   `emailVerified = false`, si bien qu'un lien ouvert pendant l'effacement annule tout. Son
+>   journal est `account.unverified-erased`, pas `account.erased` : celui-ci se rejoue à la main
+>   après une restauration, par `erase`, qui emporterait les invitations adressées ; un compte
+>   restauré encore non confirmé, le tick l'efface de nouveau de lui-même.
+> - **50 comptes et 15 s par passage, un échec n'arrête pas les autres** : journalisé (Axiom,
+>   Sentry), le compte est repris au tick suivant. Le budget tient le tick sous les 60 s du cron.
+> - **Les trois purges sont tentées même si l'une échoue**, puis l'échec remonte : une invitation qui
+>   bloque ne garde pas sessions et comptes au-delà de ce qu'annonce la politique, et le job reste
+>   rouge. Les invitations partent par lots, une transaction par lot avec leurs notifications : un
+>   arriéré dépasserait le délai d'une transaction interactive, et ne serait jamais validé.
+> - **Pas de purge des `Verification`** (liens de réinitialisation) : Better Auth 1.7 supprime
+>   toutes les lignes expirées à chaque lecture d'un jeton, tant que `verification.disableCleanup`
+>   n'est pas posé. Le poser un jour demanderait de l'ajouter ici.
+
 ---
 
 ## Vérification d'adresse à l'inscription ([#270](https://github.com/Cimavia/cimavia/issues/270))
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| AV-1 | **Un compte pris avec l'adresse d'un autre n'est pas tout à fait neutralisé** : depuis #270, il ne sert à rien sans le lien — pas de connexion, et il compte comme « pas de compte » pour les invitations —, et une seconde inscription sur l'adresse en efface le mot de passe. Restent deux cas. (1) **Personne ne conteste** : le tiers peut faire envoyer le lien à l'adresse (connexion refusée, renvoi public) ; si son propriétaire l'ouvre sans avoir rien demandé, le compte du tiers est confirmé — l'e-mail dit d'ignorer un lien non sollicité, c'est la seule parade. (2) **Le propriétaire reprend le compte** par « mot de passe oublié » et retrouve le nom et les capacités choisis par le tiers — une entreprise à la place d'un athlète, que rien ne défait. Rien n'efface un compte jamais confirmé. | 🟢 | — *(déclencheur : un premier compte usurpé signalé, ou l'ouverture des inscriptions au public ; une purge des comptes non confirmés après la durée du lien fermerait le cas 1 hors de cette fenêtre, et le cas 2 entièrement)* |
-| AV-2 | **Une réponse qui dépend de l'existence d'un compte en trahit encore un peu par sa durée, à l'écriture près** : depuis #924, aucun e-mail n'y est plus attendu, et Better Auth hache le mot de passe sur les deux branches de l'inscription. Restent les écritures en base : l'adresse neuve crée le compte et ses identifiants quand la prise efface un mot de passe ou rien ; « mot de passe oublié » écrit un jeton pour un compte et ne fait qu'une lecture factice sinon ; l'invitation d'un Coach écrit une notification pour un compte athlète et rien sinon ; celle d'une entreprise écrit une notification pour un compte qui porte la capacité du rôle, et rien sinon (son nom, elle le lit dans tous les cas). Quelques millisecondes, à extraire du bruit du réseau sous le plafond par IP — loin des centaines que coûtait l'envoi SMTP. | 🟢 | — *(déclencheur : ouverture des inscriptions au public ; égaliser demanderait une écriture factice sur chaque branche courte)* |
+| AV-1 | **Un compte pris avec l'adresse d'un autre n'est pas tout à fait neutralisé** : depuis #270, il ne sert à rien sans le lien — pas de connexion, et il compte comme « pas de compte » pour les invitations —, et une seconde inscription sur l'adresse en efface le mot de passe. Depuis #944, il est effacé s'il n'est pas confirmé 7 jours après la dernière inscription sur l'adresse. Restent deux cas, dans ces 7 jours. (1) **Personne ne conteste** : le tiers peut faire envoyer le lien à l'adresse (connexion refusée, renvoi public) ; si son propriétaire l'ouvre sans avoir rien demandé, le compte du tiers est confirmé — l'e-mail dit d'ignorer un lien non sollicité, c'est la seule parade. Le tiers peut aussi se réinscrire après la purge, et rouvrir la fenêtre. (2) **Le propriétaire reprend le compte** par « mot de passe oublié » et retrouve le nom et les capacités choisis par le tiers — une entreprise à la place d'un athlète, que rien ne défait. Au-delà des 7 jours, le compte est parti : le propriétaire s'inscrit sur une adresse libre. | 🟢 | — *(déclencheur : un premier compte usurpé signalé, ou l'ouverture des inscriptions au public)* |
+| AV-2 | **Une réponse qui dépend de l'existence d'un compte en trahit encore un peu par sa durée, à l'écriture près** : depuis #924, aucun e-mail n'y est plus attendu, et Better Auth hache le mot de passe sur les deux branches de l'inscription. Restent les écritures en base : l'adresse neuve crée le compte et ses identifiants quand la prise efface un mot de passe et date le compte (#944), ou ne fait rien ; « mot de passe oublié » écrit un jeton pour un compte et ne fait qu'une lecture factice sinon ; l'invitation d'un Coach écrit une notification pour un compte athlète et rien sinon ; celle d'une entreprise écrit une notification pour un compte qui porte la capacité du rôle, et rien sinon (son nom, elle le lit dans tous les cas). Quelques millisecondes, à extraire du bruit du réseau sous le plafond par IP — loin des centaines que coûtait l'envoi SMTP. | 🟢 | — *(déclencheur : ouverture des inscriptions au public ; égaliser demanderait une écriture factice sur chaque branche courte)* |
 | AV-3 | **Le plafond des avis « tu as déjà un compte » vit en mémoire** (`EmailVerificationMailer`) : une instance, une table. Plusieurs instances d'API multiplient le plafond, un redémarrage le remet à zéro. | 🟢 | — *(déclencheur : plus d'une instance d'API ; le déplacer alors en base ou dans le stockage secondaire de Better Auth)* |
 | AV-4 | **Un e-mail d'auth parti après la réponse se perd si l'API est arrêtée de force pendant l'envoi** (#924) : la demande a déjà répondu 200, rien ne le renverra. L'arrêt normal l'attend (`MailDispatcher.onApplicationShutdown`, APRÈS la fermeture du serveur HTTP : une requête servie pendant l'arrêt est comptée), dans le délai de grâce du conteneur (10 s) — plus court que le délai de socket du transport (30 s) : seul un fournisseur lent au moment d'une promotion le perd. Le client peut toujours redemander le lien. | 🟢 | — *(déclencheur : un lien manquant signalé autour d'une promotion ; la sortie est une file persistée)* |
-| AV-5 | **Un effacement de mot de passe qui échoue passe inaperçu** (#270, vu en revue de #924) : sur une seconde inscription visant un compte jamais confirmé, si `deleteMany` échoue (base coupée), Better Auth journalise l'erreur et répond 200 comme d'habitude. Le mot de passe du tiers survit, l'avis au propriétaire ne part pas, et rien ne refera l'effacement. Le faire échouer changerait la réponse pour une adresse prise seulement — l'oracle que #270 ferme. | 🟢 | — *(déclencheur : un échec d'effacement vu dans Axiom ; la sortie est une purge des comptes non confirmés, celle d'AV-1)* |
+
+*Résolues, à l'[archive](archive.md) : AV-5.*
 
 > **Tranché en #270** (une adresse se prouve avant toute connexion) : P7-9 laissait qui connaissait
 > l'adresse d'un Athlete invité créer le compte à sa place. Better Auth porte la vérification
