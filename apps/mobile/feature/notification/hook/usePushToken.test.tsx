@@ -315,6 +315,12 @@ describe("toucher une notification", () => {
   }
 
   /**
+   * `mutate` n'appelle l'api qu'après quelques microtâches : sans ce vidage, une assertion « rien
+   * n'est marqué » passerait avant l'appel qu'elle doit exclure.
+   */
+  const flushMutations = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  /**
    * Le cache est PERSISTÉ et frais 5 min : arriver par un push sans invalider afficherait la
    * version d'avant l'événement qu'on vient d'annoncer.
    */
@@ -396,6 +402,7 @@ describe("toucher une notification", () => {
     await mountAndSettle();
 
     touchPush({ type: NotificationType.PLAN_PUBLISHED, planId: "plan-1" });
+    await flushMutations();
 
     expect(router.push).toHaveBeenCalledWith("/planning");
     expect(markReadMock).not.toHaveBeenCalled();
@@ -407,6 +414,7 @@ describe("toucher une notification", () => {
     const { rerender } = renderHook(() => usePushToken(), { wrapper });
 
     touchPush({ type: NotificationType.PLAN_UPDATED, planId: "plan-1", notificationId: "n-2" });
+    await flushMutations();
     expect(markReadMock).not.toHaveBeenCalled();
 
     signedInAs({ isCoach: false, isAthlete: true });
