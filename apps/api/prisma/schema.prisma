@@ -1243,9 +1243,13 @@ model Notification {
   // ne réécrit pas les notifications déjà émises, et c'est voulu.
   actorName    String?
   subjectLabel String?
-  // null = non lue. C'est ce qui alimente le badge. Pas d'`updatedAt` sur ce modèle : la table est
-  // en ajout seul, et `readAt` EST l'horodatage de sa seule mutation.
+  // null = non lue. C'est ce qui alimente le badge. Pas d'`updatedAt` sur ce modèle : ses deux
+  // seules mutations portent chacune leur horodatage, `readAt` et `pushedAt`.
   readAt       DateTime?
+  // Quand son push est parti (#98) : posé à l'écriture de la ligne, retiré si rien n'est parti.
+  // null = aucun push — pas d'appareil, échec, push retenu par une rafale, ou ligne antérieure à
+  // #98. Ouvre la rafale d'ajustements d'un cycle.
+  pushedAt     DateTime?
   createdAt    DateTime               @default(now())
 
   @@index([recipientId, createdAt(sort: Desc)]) // liste du centre, la plus récente d'abord

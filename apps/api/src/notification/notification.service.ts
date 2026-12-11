@@ -610,6 +610,7 @@ export class NotificationService implements OnModuleDestroy {
         body: "note" in label ? label.note : reminder.reason[label.reason],
       }),
       { type: NotificationType.REMINDER_DUE, reminderId: event.reminderId },
+      null,
     );
   }
 
@@ -653,10 +654,16 @@ export class NotificationService implements OnModuleDestroy {
       ...event,
       entityType: NOTIFICATION_ENTITY_TYPE[event.type],
     };
-    if (channels.trace) await this.persist(record);
+    // Le push porte l'id de sa ligne (#98) : le toucher la marque lue, comme un clic au centre.
+    const notificationId = channels.trace ? await this.persist(record, channels.push) : null;
     if (channels.push) {
       this.deliverLater(
-        this.push(event.recipientId, text, pushPayloadOf(event.type, event.entityId)),
+        this.push(
+          event.recipientId,
+          text,
+          pushPayloadOf(event.type, event.entityId, notificationId),
+          notificationId,
+        ),
       );
     }
     if (channels.trace) this.deliverLater(this.email(record));
@@ -747,15 +754,45 @@ export class NotificationService implements OnModuleDestroy {
     }
   }
 
-  private async persist(record: NotificationRecord): Promise<void> {
+  /**
+   * L'id de la ligne écrite — `null` si l'écriture a échoué, le push partant alors sans elle.
+   *
+   * Une ligne qui sera poussée naît datée (`pushedAt`, #98), DANS la requête : c'est ce qui ouvre
+   * une rafale d'ajustements, et l'ajustement suivant doit la voir même si le push n'est pas encore
+   * parti — il part après la réponse, et la boucle d'`announce` émet plusieurs fois dans la même
+   * requête. Dater au départ réel laissait chacun pousser. Un push qui ne part finalement pas
+   * retire la date (`retractPush`). Horloge de l'API, comme `readAt`, à quoi elle se compare.
+   */
+  private async persist(record: NotificationRecord, pushing: boolean): Promise<string | null> {
+    const data = pushing ? { ...record, pushedAt: new Date() } : record;
     try {
-      await this.prisma.notification.create({ data: record });
+      const { id } = await this.prisma.notification.create({ data, select: { id: true } });
+      return id;
     } catch (error) {
       // Règle 2 : l'action métier a déjà réussi et commité — on journalise, on rend la main.
       this.logger.error(
         { err: error, recipientId: record.recipientId, type: record.type },
         "Échec d'enregistrement de la notification",
       );
+      return null;
+    }
+  }
+
+  /**
+   * Retire la date d'un push qui n'est pas parti (#98) — aucun appareil, ou Expo n'a accepté aucun
+   * envoi : une trace dont rien n'a vibré ne doit faire taire personne. Un échec se journalise et
+   * ne remonte pas (règle 2) ; il laisse au pire dix minutes d'ajustements sans vibration, que le
+   * centre porte quand même.
+   */
+  private async retractPush(notificationId: string): Promise<void> {
+    try {
+      await this.prisma.notification.update({
+        where: { id: notificationId },
+        data: { pushedAt: null },
+        select: { id: true },
+      });
+    } catch (error) {
+      this.logger.error({ err: error, notificationId }, "Push non parti resté daté");
     }
   }
 
@@ -785,7 +822,13 @@ export class NotificationService implements OnModuleDestroy {
    * Le texte est composé ICI, dans la langue du destinataire (#937) — lue à l'envoi, et seulement
    * quand un appareil attend : le cas courant d'un compte sans appareil ne coûte pas de lecture.
    */
-  private async push(userId: string, text: PushTextOf, data: PushPayload): Promise<void> {
+  private async push(
+    userId: string,
+    text: PushTextOf,
+    data: PushPayload,
+    notificationId: string | null,
+  ): Promise<void> {
+    let delivered = false;
     try {
       const tokens = await this.prisma.pushToken.findMany({ where: { userId } });
       // Un token stocké peut avoir été invalidé côté Expo depuis : on filtre avant l'envoi.
@@ -809,10 +852,13 @@ export class NotificationService implements OnModuleDestroy {
       for (const chunk of chunks) {
         tickets.push(...(await this.expo.sendPushNotificationsAsync(chunk)));
       }
+      delivered = tickets.some((ticket) => ticket.status === "ok");
       await this.handleTickets(userId, valid, tickets);
     } catch (error) {
       // Règle 2 : on journalise et on rend la main — l'action métier a déjà réussi.
       this.logger.error({ err: error, userId }, "Échec d'envoi de la notification push");
+    } finally {
+      if (!delivered && notificationId != null) await this.retractPush(notificationId);
     }
   }
 
@@ -879,8 +925,9 @@ export class NotificationService implements OnModuleDestroy {
 /**
  * Le type, s'il fait partie de ceux qu'on envoie par e-mail — `null` sinon.
  *
- * Les trois ajustements de cycle n'y sont pas : ils arrivent par rafales et rien ne les groupe
- * (dette N-6). La liste vit dans `@cmv/shared` parce que l'écran de réglages la rend aussi.
+ * Les ajustements de cycle n'y sont pas : ils arrivent par rafales, et #98 n'en a groupé que le
+ * push — l'e-mail suit la trace, une ligne par ajustement. La liste vit dans `@cmv/shared` parce
+ * que l'écran de réglages la rend aussi.
  */
 function emailableType(type: PersistedNotificationType): EmailableNotificationType | null {
   return EMAILABLE_NOTIFICATION_TYPES.find((emailable) => emailable === type) ?? null;

@@ -1151,6 +1151,7 @@ export {
   notificationOpeningCapability,
   notificationSubject,
   notificationTypesOf,
+  pushNotificationIdOf,
   pushPayloadOf,
   pushTargetOf,
 } from "./util/notification.util";

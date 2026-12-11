@@ -36,6 +36,7 @@ type Setup = {
     locale?: boolean;
     push?: boolean;
     mail?: boolean;
+    pushedAt?: boolean;
   };
   emailWanted?: boolean;
   recipient?: { email: string; locale: string } | null;
@@ -44,12 +45,19 @@ type Setup = {
 };
 
 const LOCALE_FAILURE = new Error("pool saturé");
+/** L'id que la base rend à chaque ligne écrite — le push le transporte (#98). */
+const NOTIFICATION_ID = "notif_1";
 
 function serviceWith(setup: Setup = {}) {
   const logger = { info: vi.fn(), error: vi.fn(), debug: vi.fn() };
   const failing = setup.failing ?? {};
   const create = vi.fn(() =>
-    failing.persist ? Promise.reject(new Error("base injoignable")) : Promise.resolve({}),
+    failing.persist
+      ? Promise.reject(new Error("base injoignable"))
+      : Promise.resolve({ id: NOTIFICATION_ID }),
+  );
+  const update = vi.fn(() =>
+    failing.pushedAt ? Promise.reject(new Error("base injoignable")) : Promise.resolve({}),
   );
   const deleteMany = vi.fn(() => Promise.resolve({ count: 0 }));
   const nameOf = (id: string) => {
@@ -63,7 +71,7 @@ function serviceWith(setup: Setup = {}) {
     return Promise.resolve(setup.recipient === undefined ? null : setup.recipient);
   });
   const prisma = {
-    notification: { create },
+    notification: { create, update },
     pushToken: {
       findMany: () => Promise.resolve(setup.tokens ?? []),
       deleteMany,
@@ -93,7 +101,7 @@ function serviceWith(setup: Setup = {}) {
     { send } as unknown as NotificationMailer,
     { get: () => undefined } as unknown as ConfigService<never, true>,
   );
-  return { service, logger, create, deleteMany, send, sendPush, findUnique };
+  return { service, logger, create, update, deleteMany, send, sendPush, findUnique };
 }
 
 const FEEDBACK = {
@@ -126,7 +134,11 @@ describe("NotificationService — push", () => {
         channelId: PUSH_CHANNEL_ID,
         title: "Nouveau débrief",
         body: "Noa a débriefé « Bloc force ».",
-        data: { type: NotificationType.FEEDBACK_RECEIVED, scheduledSessionId: "ss_1" },
+        data: {
+          type: NotificationType.FEEDBACK_RECEIVED,
+          scheduledSessionId: "ss_1",
+          notificationId: NOTIFICATION_ID,
+        },
       },
     ]);
   });
@@ -569,9 +581,17 @@ describe("NotificationService — ce que chaque émetteur écrit", () => {
     await service.settled();
 
     if (c.trace == null) expect(create).not.toHaveBeenCalled();
-    else expect(create).toHaveBeenCalledExactlyOnceWith({ data: c.trace });
+    // Chaque ligne de ce tableau est poussée : elle naît datée (#98).
+    else
+      expect(create).toHaveBeenCalledExactlyOnceWith({
+        data: { ...c.trace, pushedAt: expect.any(Date) },
+        select: { id: true },
+      });
+    // Une ligne écrite voyage avec son push (#98) ; un push sans trace n'en porte aucune.
+    const data =
+      c.trace == null ? c.push.data : { ...c.push.data, notificationId: NOTIFICATION_ID };
     expect(sendPush).toHaveBeenCalledExactlyOnceWith([
-      { to: VALID, sound: "default", channelId: PUSH_CHANNEL_ID, ...c.push },
+      { to: VALID, sound: "default", channelId: PUSH_CHANNEL_ID, ...c.push, data },
     ]);
   });
 });
@@ -1023,7 +1043,10 @@ describe("NotificationService — acteur sans nom", () => {
     expect(sendPush).toHaveBeenCalledWith([
       expect.objectContaining({ title: c.title, body: c.body }),
     ]);
-    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ actorName: null }) });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ actorName: null }),
+      select: { id: true },
+    });
   });
 
   it("lecture du nom en échec : journalisée, et la notification part quand même", async () => {
@@ -1042,5 +1065,126 @@ describe("NotificationService — acteur sans nom", () => {
     expect(sendPush).toHaveBeenCalledWith([
       expect.objectContaining({ body: "Un de tes athlètes a débriefé « Bloc force »." }),
     ]);
+  });
+});
+
+/**
+ * #98 : le push porte l'id de la ligne qu'il annonce — le toucher la marque lue —, et la ligne
+ * naît datée de son push, dans la requête : l'ajustement suivant doit voir la rafale ouverte avant
+ * même que le push parte, après la réponse. Un push qui ne part finalement pas retire la date : il
+ * ne doit faire taire personne.
+ */
+describe("NotificationService — un push daté par sa ligne (#98)", () => {
+  const withDevice = (setup: Setup = {}) =>
+    serviceWith({ tokens: [{ id: "tok_1", token: VALID }], ...setup });
+  const RETRACT = {
+    where: { id: NOTIFICATION_ID },
+    data: { pushedAt: null },
+    select: { id: true },
+  };
+
+  it("une ligne poussée naît datée, à l'heure de l'api, et le reste", async () => {
+    const { service, create, update } = withDevice();
+    const before = Date.now();
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    const [[args]] = create.mock.calls as unknown as [[{ data: { pushedAt: Date } }]];
+    expect(args.data.pushedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(args.data.pushedAt.getTime()).toBeLessThanOrEqual(Date.now());
+
+    await service.settled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("sans appareil enregistré, la date se retire", async () => {
+    const { service, update } = serviceWith({ tokens: [] });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(update).toHaveBeenCalledExactlyOnceWith(RETRACT);
+  });
+
+  it("quand Expo refuse chaque envoi, la date se retire", async () => {
+    const { service, update } = withDevice({
+      tickets: [{ status: "error", message: "trop de requêtes" }],
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(update).toHaveBeenCalledExactlyOnceWith(RETRACT);
+  });
+
+  it("quand Expo est injoignable, la date se retire", async () => {
+    const { service, update } = withDevice({ failing: { push: true } });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(update).toHaveBeenCalledExactlyOnceWith(RETRACT);
+  });
+
+  it("un envoi accepté sur deux appareils suffit : la date reste", async () => {
+    const { service, update } = serviceWith({
+      tokens: [
+        { id: "tok_1", token: VALID },
+        { id: "tok_2", token: OTHER },
+      ],
+      tickets: [
+        { status: "error", message: "trop de requêtes" },
+        { status: "ok", id: "tkt" },
+      ],
+    });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("une ligne qui n'a pas pu s'écrire : le push part sans id, et rien n'est retiré", async () => {
+    const { service, update, sendPush } = serviceWith({ tokens: [], failing: { persist: true } });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(sendPush).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("une ligne qui n'a pas pu s'écrire : le push part quand même, sans id", async () => {
+    const { service, sendPush } = withDevice({ failing: { persist: true } });
+
+    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.settled();
+
+    expect(sendPush).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({
+        data: { type: NotificationType.FEEDBACK_RECEIVED, scheduledSessionId: "ss_1" },
+      }),
+    ]);
+  });
+
+  it("un push sans trace ne date ni ne retire rien", async () => {
+    const { service, update, create } = serviceWith({ tokens: [] });
+
+    await service.notifyFeedbackCompleted(FEEDBACK);
+    await service.settled();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("retirer en panne se journalise, sans remonter", async () => {
+    const { service, logger } = serviceWith({ tokens: [], failing: { pushedAt: true } });
+
+    await expect(service.notifyFeedbackReceived(FEEDBACK)).resolves.toBeUndefined();
+    await service.settled();
+
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ notificationId: NOTIFICATION_ID }),
+      "Push non parti resté daté",
+    );
   });
 });

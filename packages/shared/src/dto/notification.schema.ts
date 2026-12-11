@@ -214,10 +214,17 @@ type PushIdKeyOf<T extends PersistedNotificationType> =
  * La charge utile d'un push, dérivée des deux tables : chaque type porte SA clé d'id, et aucune
  * autre. `REMINDER_DUE` s'y ajoute à part — poussé sans ligne en base (#47), il transporte l'id du
  * rappel, pas celui de sa cible.
+ *
+ * `notificationId` (#98) : la ligne du centre que le push annonce, pour que le toucher la marque
+ * lue comme le ferait un clic dans le centre. Absent quand le push part sans trace (#537), ou
+ * quand l'écrire a échoué. Clé HISTORIQUE dès sa première livraison, comme `PUSH_ID_KEY`.
  */
 export type PushPayload =
   | {
-      [T in PersistedNotificationType]: { type: T } & Record<PushIdKeyOf<T>, string>;
+      [T in PersistedNotificationType]: { type: T; notificationId?: string } & Record<
+        PushIdKeyOf<T>,
+        string
+      >;
     }[PersistedNotificationType]
   | { type: typeof NotificationType.REMINDER_DUE; reminderId: string };
 
