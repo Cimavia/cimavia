@@ -5,6 +5,7 @@ import {
   burstWindowStart,
   continuesBurst,
   isBurstAdjustment,
+  isPlanChange,
   PLAN_CHANGE_TYPES,
 } from "./adjustment-burst";
 
@@ -70,5 +71,11 @@ describe("isBurstAdjustment — qui peut se taire", () => {
       NotificationType.PLAN_SESSION_REMOVED,
       NotificationType.PLAN_SESSIONS_REORDERED,
     ]);
+  });
+});
+
+describe("isPlanChange — la famille relue par la rafale", () => {
+  it("les six types d'un cycle, et eux seuls", () => {
+    expect(Object.values(NotificationType).filter(isPlanChange)).toEqual([...PLAN_CHANGE_TYPES]);
   });
 });

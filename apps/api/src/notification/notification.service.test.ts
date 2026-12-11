@@ -588,12 +588,7 @@ describe("NotificationService — ce que chaque émetteur écrit", () => {
     await service.settled();
 
     if (c.trace == null) expect(create).not.toHaveBeenCalled();
-    // Chaque ligne de ce tableau est poussée : elle naît datée (#98).
-    else
-      expect(create).toHaveBeenCalledExactlyOnceWith({
-        data: { ...c.trace, pushedAt: expect.any(Date) },
-        select: { id: true },
-      });
+    else expect(create).toHaveBeenCalledExactlyOnceWith({ data: c.trace, select: { id: true } });
     // Une ligne écrite voyage avec son push (#98) ; un push sans trace n'en porte aucune.
     const data =
       c.trace == null ? c.push.data : { ...c.push.data, notificationId: NOTIFICATION_ID };
@@ -1076,63 +1071,84 @@ describe("NotificationService — acteur sans nom", () => {
 });
 
 /**
- * #98 : le push porte l'id de la ligne qu'il annonce — le toucher la marque lue —, et la ligne
- * naît datée de son push, dans la requête : l'ajustement suivant doit voir la rafale ouverte avant
- * même que le push parte, après la réponse. Un push qui ne part finalement pas retire la date : il
- * ne doit faire taire personne.
+ * #98 : le push porte l'id de la ligne qu'il annonce — le toucher la marque lue —, et une ligne de
+ * cycle garde la trace de son push PARTI : c'est ce départ, et non la trace, qui ouvre une rafale
+ * d'ajustements. Un push qui n'est jamais parti ne doit faire taire personne.
  */
 describe("NotificationService — un push daté par sa ligne (#98)", () => {
+  const PUBLISHED = { athleteId: "ath_1", planId: "plan_1", planTitle: "Cycle" };
   const withDevice = (setup: Setup = {}) =>
     serviceWith({ tokens: [{ id: "tok_1", token: VALID }], ...setup });
-  const RETRACT = {
-    where: { id: NOTIFICATION_ID },
-    data: { pushedAt: null },
-    select: { id: true },
-  };
 
-  it("une ligne poussée naît datée, à l'heure de l'api, et le reste", async () => {
-    const { service, create, update } = withDevice();
-    const before = Date.now();
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Une lecture au centre entre l'écriture et l'acceptation d'Expo doit compter comme postérieure.
+  it("date la ligne de son écriture, une fois qu'Expo a accepté son push", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const writtenAt = new Date("2026-12-11T10:00:00.000Z");
+    vi.setSystemTime(writtenAt);
+    const { service, create, update, sendPush } = withDevice();
+    sendPush.mockImplementationOnce((chunk) => {
+      vi.setSystemTime(new Date("2026-12-11T10:00:05.000Z"));
+      return Promise.resolve(chunk.map(() => ({ status: "ok", id: "tkt" }) as const));
+    });
+
+    await service.notifyPlanPublished(PUBLISHED);
+    expect(create).toHaveBeenCalledWith({
+      data: expect.not.objectContaining({ pushedAt: expect.anything() }),
+      select: { id: true },
+    });
+    await service.settled();
+
+    expect(update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: NOTIFICATION_ID },
+      data: { pushedAt: writtenAt },
+      select: { id: true },
+    });
+  });
+
+  it("ne date pas une notification hors cycle : seule la rafale relit la date", async () => {
+    const { service, update, sendPush } = withDevice();
 
     await service.notifyFeedbackReceived(FEEDBACK);
-    const [[args]] = create.mock.calls as unknown as [[{ data: { pushedAt: Date } }]];
-    expect(args.data.pushedAt.getTime()).toBeGreaterThanOrEqual(before);
-    expect(args.data.pushedAt.getTime()).toBeLessThanOrEqual(Date.now());
-
     await service.settled();
+
+    expect(sendPush).toHaveBeenCalledTimes(1);
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("sans appareil enregistré, la date se retire", async () => {
+  it("ne date rien sans appareil enregistré", async () => {
     const { service, update } = serviceWith({ tokens: [] });
 
-    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.notifyPlanPublished(PUBLISHED);
     await service.settled();
 
-    expect(update).toHaveBeenCalledExactlyOnceWith(RETRACT);
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("quand Expo refuse chaque envoi, la date se retire", async () => {
+  it("ne date rien quand Expo refuse chaque envoi", async () => {
     const { service, update } = withDevice({
       tickets: [{ status: "error", message: "trop de requêtes" }],
     });
 
-    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.notifyPlanPublished(PUBLISHED);
     await service.settled();
 
-    expect(update).toHaveBeenCalledExactlyOnceWith(RETRACT);
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("quand Expo est injoignable, la date se retire", async () => {
+  it("ne date rien quand Expo est injoignable", async () => {
     const { service, update } = withDevice({ failing: { push: true } });
 
-    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.notifyPlanPublished(PUBLISHED);
     await service.settled();
 
-    expect(update).toHaveBeenCalledExactlyOnceWith(RETRACT);
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("un envoi accepté sur deux appareils suffit : la date reste", async () => {
+  it("un envoi accepté sur deux appareils suffit à dater", async () => {
     const { service, update } = serviceWith({
       tokens: [
         { id: "tok_1", token: VALID },
@@ -1144,54 +1160,36 @@ describe("NotificationService — un push daté par sa ligne (#98)", () => {
       ],
     });
 
-    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.notifyPlanPublished(PUBLISHED);
     await service.settled();
 
-    expect(update).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(1);
   });
 
-  it("une ligne qui n'a pas pu s'écrire : le push part sans id, et rien n'est retiré", async () => {
-    const { service, update, sendPush } = serviceWith({ tokens: [], failing: { persist: true } });
+  it("une ligne qui n'a pas pu s'écrire : le push part sans id, et rien n'est daté", async () => {
+    const { service, update, sendPush } = withDevice({ failing: { persist: true } });
 
-    await service.notifyFeedbackReceived(FEEDBACK);
-    await service.settled();
-
-    expect(sendPush).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it("une ligne qui n'a pas pu s'écrire : le push part quand même, sans id", async () => {
-    const { service, sendPush } = withDevice({ failing: { persist: true } });
-
-    await service.notifyFeedbackReceived(FEEDBACK);
+    await service.notifyPlanPublished(PUBLISHED);
     await service.settled();
 
     expect(sendPush).toHaveBeenCalledExactlyOnceWith([
       expect.objectContaining({
-        data: { type: NotificationType.FEEDBACK_RECEIVED, scheduledSessionId: "ss_1" },
+        data: { type: NotificationType.PLAN_PUBLISHED, planId: "plan_1" },
       }),
     ]);
-  });
-
-  it("un push sans trace ne date ni ne retire rien", async () => {
-    const { service, update, create } = serviceWith({ tokens: [] });
-
-    await service.notifyFeedbackCompleted(FEEDBACK);
-    await service.settled();
-
-    expect(create).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("retirer en panne se journalise, sans remonter", async () => {
-    const { service, logger } = serviceWith({ tokens: [], failing: { pushedAt: true } });
+  it("dater en panne se journalise, sans rien défaire : le push est parti", async () => {
+    const { service, sendPush, logger } = withDevice({ failing: { pushedAt: true } });
 
-    await expect(service.notifyFeedbackReceived(FEEDBACK)).resolves.toBeUndefined();
+    await service.notifyPlanPublished(PUBLISHED);
     await service.settled();
 
+    expect(sendPush).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ notificationId: NOTIFICATION_ID }),
-      "Push non parti resté daté",
+      "Départ du push non daté",
     );
   });
 });
@@ -1247,7 +1245,6 @@ describe("NotificationService — rafale d'ajustements (#98)", () => {
 
       expect(sendPush).not.toHaveBeenCalled();
       expect(create).toHaveBeenCalledTimes(1);
-      expect(create.mock.calls[0]).not.toHaveProperty("0.data.pushedAt");
       expect(update).not.toHaveBeenCalled();
     },
   );
@@ -1266,6 +1263,7 @@ describe("NotificationService — rafale d'ajustements (#98)", () => {
     const before = Date.now();
 
     await service.notifyPlanSessionAdded(PLAN_SESSION);
+    await service.settled();
 
     const [[args]] = aggregate.mock.calls as unknown as [
       [{ where: { OR: { pushedAt?: { gte: Date }; readAt?: { gte: Date } }[] } }],
@@ -1330,6 +1328,64 @@ describe("NotificationService — rafale d'ajustements (#98)", () => {
 
     expect(sendPush).toHaveBeenCalledTimes(2);
     expect(aggregate).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Le tour de cycle : sans lui, la boucle d'`announce` et deux retouches rapprochées liraient la
+   * rafale avant que le premier push soit daté, et pousseraient toutes. Un push retenu chez Expo
+   * fait attendre l'ajustement suivant, qui ne décide qu'une fois son sort connu.
+   */
+  describe("le tour de chaque cycle", () => {
+    function holdFirstPush(sendPush: ReturnType<typeof serviceWith>["sendPush"]) {
+      let release = () => {};
+      sendPush.mockImplementationOnce(
+        (chunk) =>
+          new Promise((resolve) => {
+            release = () => resolve(chunk.map(() => ({ status: "ok", id: "tkt" }) as const));
+          }),
+      );
+      return () => release();
+    }
+    const PUBLISHED = { athleteId: "ath_1", planId: "plan_1", planTitle: "Cycle" };
+
+    it("un ajustement attend le push précédent du même cycle avant de lire la rafale", async () => {
+      const { service, sendPush, aggregate } = withBurst(RECENT_UNREAD);
+      const release = holdFirstPush(sendPush);
+
+      await service.notifyPlanPublished(PUBLISHED);
+      await service.notifyPlanSessionAdded(PLAN_SESSION);
+      await vi.waitFor(() => expect(sendPush).toHaveBeenCalledTimes(1));
+      expect(aggregate).not.toHaveBeenCalled();
+
+      release();
+      await service.settled();
+
+      expect(aggregate).toHaveBeenCalledTimes(1);
+      expect(sendPush).toHaveBeenCalledTimes(1);
+    });
+
+    it("un autre cycle n'attend pas", async () => {
+      const { service, sendPush, aggregate } = withBurst(RECENT_UNREAD);
+      const release = holdFirstPush(sendPush);
+
+      await service.notifyPlanPublished(PUBLISHED);
+      await service.notifyPlanSessionAdded({ ...PLAN_SESSION, planId: "plan_2" });
+
+      await vi.waitFor(() => expect(aggregate).toHaveBeenCalledTimes(1));
+      release();
+      await service.settled();
+    });
+
+    it("un push qui échoue ne bloque pas le suivant du cycle", async () => {
+      const { service, sendPush } = withBurst({ pushedAt: null, readAt: null });
+      sendPush.mockImplementationOnce(() => Promise.reject(new Error("exp.host injoignable")));
+
+      await service.notifyPlanPublished(PUBLISHED);
+      await service.notifyPlanSessionAdded(PLAN_SESSION);
+      await service.settled();
+
+      expect(sendPush).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("une lecture en panne pousse, et le journalise", async () => {

@@ -21,6 +21,10 @@ export const PLAN_CHANGE_TYPES = [
 
 export type PlanChangeType = (typeof PLAN_CHANGE_TYPES)[number];
 
+export function isPlanChange(type: NotificationType): type is PlanChangeType {
+  return (PLAN_CHANGE_TYPES as readonly NotificationType[]).includes(type);
+}
+
 /**
  * Les ajustements qui arrivent en RAFALE, quand le coach remanie une semaine : seuls eux peuvent
  * se taire (#98). La diffusion et le report poussent toujours — ils n'arrivent pas en rafale, et
@@ -35,8 +39,8 @@ export const BURST_ADJUSTMENT_TYPES = [
 
 export type BurstAdjustmentType = (typeof BURST_ADJUSTMENT_TYPES)[number];
 
-export function isBurstAdjustment(type: PlanChangeType): type is BurstAdjustmentType {
-  return (BURST_ADJUSTMENT_TYPES as readonly PlanChangeType[]).includes(type);
+export function isBurstAdjustment(type: NotificationType): type is BurstAdjustmentType {
+  return (BURST_ADJUSTMENT_TYPES as readonly NotificationType[]).includes(type);
 }
 
 /**
@@ -52,7 +56,10 @@ export const ADJUSTMENT_BURST_WINDOW_MS = 10 * 60_000;
  * pousse alors. Les deux dates viennent de l'horloge de l'API, qui seule les écrit.
  */
 export type CycleTrace = {
-  /** Le dernier push qu'Expo a accepté pour l'une d'elles (`pushedAt`). */
+  /**
+   * Le dernier push qu'Expo a accepté pour l'une d'elles (`pushedAt`) — daté de l'écriture de sa
+   * ligne, pour qu'une lecture au centre postérieure à la ligne compte même si elle a devancé Expo.
+   */
   lastPushedAt: Date | null;
   /** La lecture la plus récente, de n'importe laquelle d'entre elles. */
   lastReadAt: Date | null;

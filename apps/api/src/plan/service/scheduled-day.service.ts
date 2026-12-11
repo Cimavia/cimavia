@@ -126,8 +126,8 @@ export class ScheduledDayService {
    * a fait distinguer les quatre types d'ajustement plutôt que les fondre en un seul.
    *
    * Un seul déplacement par geste dans l'interface : la boucle sert le cas où l'API est appelée
-   * autrement. Elle ne vibre alors qu'une fois : la première ligne naît datée de son push, et la
-   * rafale de #98 tait les suivantes, dans la même requête.
+   * autrement. Elle ne vibre alors qu'une fois : chaque push du cycle attend le précédent, et la
+   * rafale de #98 tait les suivants une fois le premier parti.
    */
   private async announce(
     plan: Plan,

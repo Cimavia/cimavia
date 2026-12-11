@@ -1246,9 +1246,9 @@ model Notification {
   // null = non lue. C'est ce qui alimente le badge. Pas d'`updatedAt` sur ce modèle : ses deux
   // seules mutations portent chacune leur horodatage, `readAt` et `pushedAt`.
   readAt       DateTime?
-  // Quand son push est parti (#98) : posé à l'écriture de la ligne, retiré si rien n'est parti.
-  // null = aucun push — pas d'appareil, échec, push retenu par une rafale, ou ligne antérieure à
-  // #98. Ouvre la rafale d'ajustements d'un cycle.
+  // Son push est parti (#98) : posé quand Expo l'a accepté, à la date d'écriture de la ligne.
+  // Cycles seulement — seule leur rafale d'ajustements le relit. null = aucun push parti (pas
+  // d'appareil, échec, push retenu par une rafale), autre type, ou ligne antérieure à #98.
   pushedAt     DateTime?
   createdAt    DateTime               @default(now())
 
