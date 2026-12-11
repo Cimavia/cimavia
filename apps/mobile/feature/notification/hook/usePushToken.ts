@@ -1,4 +1,4 @@
-import { PushPlatform } from "@cmv/shared";
+import { PushPlatform, pushNotificationIdOf } from "@cmv/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
 import { registerPushToken, revokePushToken } from "@/feature/notification/api";
+import { useMarkNotificationRead } from "@/feature/notification/hook/useNotifications";
 import { ensurePushChannel } from "@/feature/notification/lib/push-channel";
 import {
   readInstallationSecret,
@@ -31,6 +32,7 @@ export function usePushToken() {
   const { isCoach, isAthlete, isCompany, isPending } = useCapabilities();
   const acting = useActingCapability();
   const { visible, select } = useCapabilitySwitch();
+  const { mutate: markRead } = useMarkNotificationRead();
   const accountId = useAccountUser()?.id;
   const { t } = useTranslation();
   const channelName = t("notification.channelName");
@@ -75,14 +77,21 @@ export function usePushToken() {
   // Ouvrir la notification doit mener à ce dont elle parle — sinon l'athlète atterrit sur l'accueil
   // et cherche lui-même la séance dont on vient de lui parler. Destinations partagées avec le
   // centre (#50) : même endroit, même titre (#344), par construction.
+  //
+  // Toucher le push, c'est ouvrir sa ligne (#98) : elle passe lue comme au clic dans le centre — le
+  // badge s'éteint, et une rafale d'ajustements du même cycle peut de nouveau prévenir l'athlète,
+  // qui vient de recharger son cycle. Après la session, comme la navigation : l'appel l'exige.
+  // Sans id (push sans trace, API antérieure), rien à marquer.
   useEffect(() => {
     if (touched == null || isPending) return;
     setTouched(null);
+    const notificationId = pushNotificationIdOf(touched.data);
+    if (notificationId != null) markRead(notificationId);
     openDestination(routeForPushPayload(touched.data, { isCoach, isAthlete, isCompany }, acting), {
       visible,
       select,
     });
-  }, [touched, isPending, isCoach, isAthlete, isCompany, acting, visible, select]);
+  }, [touched, isPending, isCoach, isAthlete, isCompany, acting, visible, select, markRead]);
 }
 
 async function registerDevice(): Promise<void> {
