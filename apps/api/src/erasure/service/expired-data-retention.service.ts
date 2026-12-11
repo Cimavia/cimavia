@@ -96,11 +96,9 @@ export class ExpiredDataRetentionService {
    */
   async purgeUnverifiedAccounts(now: Date, budgetMs = UNVERIFIED_PURGE_BUDGET_MS): Promise<number> {
     const deadline = Date.now() + budgetMs;
+    const staleBefore = daysBefore(now, UNVERIFIED_ACCOUNT_RETENTION_DAYS);
     const stale = await this.prisma.user.findMany({
-      where: {
-        emailVerified: false,
-        updatedAt: { lt: daysBefore(now, UNVERIFIED_ACCOUNT_RETENTION_DAYS) },
-      },
+      where: { emailVerified: false, updatedAt: { lt: staleBefore } },
       orderBy: { updatedAt: "asc" },
       take: UNVERIFIED_PURGE_BATCH,
       select: { id: true },
@@ -109,7 +107,7 @@ export class ExpiredDataRetentionService {
     for (const { id } of stale) {
       if (Date.now() >= deadline) break;
       try {
-        if (await this.erasure.eraseUnverified(id)) erased += 1;
+        if (await this.erasure.eraseUnverified(id, staleBefore)) erased += 1;
       } catch (err) {
         this.logger.error(
           { err, userId: id },

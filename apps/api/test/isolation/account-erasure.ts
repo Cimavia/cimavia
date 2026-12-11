@@ -259,6 +259,9 @@ describe("Supprimer son compte : ni ligne ni objet restant, et personne d'autre 
     expect(await prisma.invitation.count({ where: { id: other.id } })).toBe(1);
   });
 
+  /** Un seuil qui rend périmé tout compte daté d'avant ce test : la durée n'est pas le sujet. */
+  const justAfterNow = () => new Date(Date.now() + 60_000);
+
   it("un compte jamais confirmé part, et l'invitation qu'un Coach a envoyée à son adresse reste (#944)", async () => {
     const coach = await signUp("erasure-coach-u@cmv.test", Role.COACH);
     expect((await signUpUnverified("erasure-unverified@cmv.test")).status).toBe(200);
@@ -273,7 +276,9 @@ describe("Supprimer son compte : ni ligne ni objet restant, et personne d'autre 
       },
     });
 
-    await expect(app.get(AccountErasureService).eraseUnverified(squatter.id)).resolves.toBe(true);
+    await expect(
+      app.get(AccountErasureService).eraseUnverified(squatter.id, justAfterNow()),
+    ).resolves.toBe(true);
 
     expect(await prisma.user.count({ where: { id: squatter.id } })).toBe(0);
     expect(await prisma.account.count({ where: { userId: squatter.id } })).toBe(0);
@@ -284,7 +289,9 @@ describe("Supprimer son compte : ni ligne ni objet restant, et personne d'autre 
     const athlete = await signUp("erasure-verified@cmv.test", Role.ATHLETE);
     const id = await idOf(athlete);
 
-    await expect(app.get(AccountErasureService).eraseUnverified(id)).resolves.toBe(false);
+    await expect(app.get(AccountErasureService).eraseUnverified(id, justAfterNow())).resolves.toBe(
+      false,
+    );
 
     expect(await prisma.user.count({ where: { id } })).toBe(1);
     expect((await athlete.get("/api/auth/get-session")).body?.user.id).toBe(id);

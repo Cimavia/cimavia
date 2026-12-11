@@ -13,7 +13,7 @@ const NOW = new Date("2026-12-11T10:00:00.000Z");
 function serviceWith(options: {
   invitations?: { id: string }[];
   users?: { id: string }[];
-  eraseUnverified?: (id: string) => Promise<boolean>;
+  eraseUnverified?: (id: string, staleBefore: Date) => Promise<boolean>;
 }) {
   const prisma = {
     notification: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
@@ -94,13 +94,19 @@ describe("ExpiredDataRetentionService.purgeUnverifiedAccounts", () => {
     });
   });
 
-  it("efface chacun par le chemin d'effacement, sans compter un compte confirmé entre-temps", async () => {
+  /** Le seuil suit chaque compte : un lien parti depuis la sélection le sauve encore (#944). */
+  it("efface chacun par le chemin d'effacement, au même seuil, sans compter un compte sauvé entre-temps", async () => {
     const { service, erasure } = serviceWith({
       users: [{ id: "a" }, { id: "b" }, { id: "c" }],
       eraseUnverified: async (id) => id !== "b",
     });
     expect(await service.purgeUnverifiedAccounts(NOW)).toBe(2);
-    expect(erasure.eraseUnverified.mock.calls).toEqual([["a"], ["b"], ["c"]]);
+    const staleBefore = new Date("2026-12-04T10:00:00.000Z");
+    expect(erasure.eraseUnverified.mock.calls).toEqual([
+      ["a", staleBefore],
+      ["b", staleBefore],
+      ["c", staleBefore],
+    ]);
   });
 
   it("journalise un échec et passe au suivant", async () => {
