@@ -23,6 +23,13 @@ import { NotificationMailer } from "../infra/mail/notification.mailer";
 import { PrismaService } from "../infra/prisma/prisma.service";
 import { TENANT_CLS_KEY, type TenantContext } from "../tenancy/tenant-context.type";
 import { PendingTasks } from "../util/pending-tasks.util";
+import {
+  burstWindowStart,
+  continuesBurst,
+  isBurstAdjustment,
+  PLAN_CHANGE_TYPES,
+  type PlanChangeType,
+} from "./adjustment-burst";
 
 export type PlanPublishedEvent = {
   athleteId: string;
@@ -191,21 +198,6 @@ type NotificationEvent = {
 type NotificationRecord = NotificationEvent & { entityType: NotificationEntityTypeType };
 
 /**
- * Un cycle diffusé, ou l'un de ses ajustements : l'athlète en est prévenu, sans nom d'acteur.
- *
- * LISTÉS plutôt que lus dans `NOTIFICATION_ENTITY_TYPE` (#351) : `emitPlanChange` fixe le
- * destinataire et tait l'acteur, et viser un cycle ne suffit pas à le justifier — un futur type
- * « cycle copié par X », destiné au coach, y entrerait sans erreur. L'ajouter ici est une décision.
- */
-type PlanChangeType =
-  | typeof NotificationType.PLAN_PUBLISHED
-  | typeof NotificationType.PLAN_UPDATED
-  | typeof NotificationType.PLAN_SESSION_ADDED
-  | typeof NotificationType.PLAN_SESSION_REMOVED
-  | typeof NotificationType.PLAN_SESSIONS_REORDERED
-  | typeof NotificationType.PLAN_RESCHEDULED;
-
-/**
  * Point d'émission des notifications métier (CDC §12) : nouvelle planif, ajustement de planif,
  * débrief reçu — puis message (P5) et facture (P6).
  *
@@ -333,6 +325,10 @@ export class NotificationService implements OnModuleDestroy {
    * Ce que la diffusion d'un cycle et ses ajustements ont en commun : l'athlète est le
    * destinataire, le cycle la cible, et l'acteur n'est pas nommé — c'est son coach, qu'il connaît.
    * Seul le sujet change : le titre du cycle, d'une séance, ou le jour réordonné.
+   *
+   * Un ajustement qui prolonge une rafale déjà annoncée laisse sa trace sans pousser (#98) : le
+   * centre garde une ligne par ajustement, seul le téléphone ne vibre qu'une fois. La rafale n'est
+   * pas lue pour soi-même : `emit` taira tout, et la lecture serait perdue.
    */
   private async emitPlanChange(
     type: PlanChangeType,
@@ -340,6 +336,10 @@ export class NotificationService implements OnModuleDestroy {
     subjectLabel: string,
     text: PushTextOf,
   ): Promise<void> {
+    const silent =
+      isBurstAdjustment(type) &&
+      !this.isActor(event.athleteId) &&
+      (await this.continuesBurst(event, type));
     await this.emit(
       {
         recipientId: event.athleteId,
@@ -349,7 +349,53 @@ export class NotificationService implements OnModuleDestroy {
         subjectLabel,
       },
       text,
+      { push: !silent, trace: true },
     );
+  }
+
+  /**
+   * La rafale se lit dans les lignes déjà en base (#98) — ni minuteur, ni annonce en attente : la
+   * règle tient au redémarrage de l'API comme à un conteneur qui dort entre deux requêtes.
+   *
+   * Bornée à la fenêtre, par le départ d'un push ou par une lecture : rien de plus ancien ne peut
+   * ni prolonger une rafale ni la réarmer (`continuesBurst`). L'agrégat passe par l'index du
+   * destinataire : il ne lit que les lignes de cet athlète, sans index dédié au cycle — quelques
+   * centaines au plus, la rétention élaguant les lues (#107).
+   *
+   * Une lecture en panne pousse : sous-notifier est le pire des deux — l'athlète s'entraînerait sur
+   * une version périmée (CDC §5.7) —, un push de trop n'est qu'une vibration.
+   */
+  private async continuesBurst(
+    event: { athleteId: string; planId: string },
+    type: PlanChangeType,
+  ): Promise<boolean> {
+    const now = new Date();
+    const since = burstWindowStart(now);
+    try {
+      const { _max } = await this.prisma.notification.aggregate({
+        where: {
+          recipientId: event.athleteId,
+          entityId: event.planId,
+          type: { in: [...PLAN_CHANGE_TYPES] },
+          OR: [{ pushedAt: { gte: since } }, { readAt: { gte: since } }],
+        },
+        _max: { pushedAt: true, readAt: true },
+      });
+      const silent = continuesBurst({ lastPushedAt: _max.pushedAt, lastReadAt: _max.readAt }, now);
+      if (silent) {
+        this.logger.debug(
+          { recipientId: event.athleteId, planId: event.planId, type },
+          "Ajustement sans push : la rafale du cycle est déjà annoncée",
+        );
+      }
+      return silent;
+    } catch (error) {
+      this.logger.error(
+        { err: error, recipientId: event.athleteId, planId: event.planId, type },
+        "Lecture de la rafale impossible : l'ajustement pousse",
+      );
+      return false;
+    }
   }
 
   async notifyFeedbackReceived(event: FeedbackReceivedEvent): Promise<void> {
@@ -641,8 +687,7 @@ export class NotificationService implements OnModuleDestroy {
     //
     // Hors contexte tenant (aucun acteur), on émet : c'est le cas d'un déclencheur système, où
     // personne n'a « fait » l'action.
-    const actor = this.cls.get<TenantContext | undefined>(TENANT_CLS_KEY);
-    if (actor?.userId === event.recipientId) {
+    if (this.isActor(event.recipientId)) {
       this.logger.debug(
         { recipientId: event.recipientId, type: event.type },
         "Notification vers soi-même ignorée (auto-coaching)",
@@ -667,6 +712,11 @@ export class NotificationService implements OnModuleDestroy {
       );
     }
     if (channels.trace) this.deliverLater(this.email(record));
+  }
+
+  /** Le destinataire est-il l'acteur de la requête ? Jamais hors contexte tenant (déclencheur système). */
+  private isActor(userId: string): boolean {
+    return this.cls.get<TenantContext | undefined>(TENANT_CLS_KEY)?.userId === userId;
   }
 
   /**
