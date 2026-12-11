@@ -1,7 +1,7 @@
 import { Role } from "@cmv/shared";
 import { InvitationStatus } from "@prisma/client";
 import request from "supertest";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../../src/infra/prisma/prisma.service";
 import { idOf, required, signUp, signUpUnverified } from "../support/actors";
 import { app, baseURL } from "../support/app";
@@ -31,6 +31,17 @@ describe("Purge des données périmées au passage du tick", () => {
       data: { createdAt: daysAgo(days), updatedAt: daysAgo(days) },
     });
     return id;
+  }
+
+  /**
+   * La datation part après la réponse (`touchUnverified`, détachée) : le tick ne doit passer
+   * qu'une fois le compte redaté, sans quoi le test jugerait l'ordre d'arrivée et pas la règle.
+   */
+  async function redated(email: string): Promise<void> {
+    await vi.waitFor(async () => {
+      const { updatedAt } = await prisma().user.findUniqueOrThrow({ where: { email } });
+      expect(updatedAt.getTime()).toBeGreaterThan(daysAgo(1).getTime());
+    });
   }
 
   beforeAll(async () => {
@@ -79,6 +90,22 @@ describe("Purge des données périmées au passage du tick", () => {
     // de passe oublié », et il lui faut le temps de le suivre.
     accounts.claimed = await unverifiedSince("purge-unverified-claimed@cmv.test", 8);
     expect((await signUpUnverified("purge-unverified-claimed@cmv.test")).status).toBe(200);
+    await redated("purge-unverified-claimed@cmv.test");
+    // Inscrit il y a 8 jours, il redemande la veille du seuil le lien de confirmation, ou celui de
+    // « mot de passe oublié » : chaque lien doit encore mener à un compte quand il l'ouvre.
+    accounts.resent = await unverifiedSince("purge-unverified-resent@cmv.test", 8);
+    const resent = await request(baseURL)
+      .post("/api/auth/send-verification-email")
+      .send({ email: "purge-unverified-resent@cmv.test" });
+    expect(resent.status).toBe(200);
+    await redated("purge-unverified-resent@cmv.test");
+    accounts.reset = await unverifiedSince("purge-unverified-reset@cmv.test", 8);
+    const reset = await request(baseURL).post("/api/auth/request-password-reset").send({
+      email: "purge-unverified-reset@cmv.test",
+      redirectTo: "http://localhost:5173/reset-password",
+    });
+    expect(reset.status).toBe(200);
+    await redated("purge-unverified-reset@cmv.test");
     const verified = await signUp("purge-verified-old@cmv.test", Role.ATHLETE);
     accounts.verified = await idOf(verified);
     await prisma().user.update({
@@ -128,6 +155,11 @@ describe("Purge des données périmées au passage du tick", () => {
 
   it("compte les 7 jours depuis la dernière inscription sur l'adresse, pas depuis la première", async () => {
     expect(await userExists("claimed")).toBe(true);
+  });
+
+  it("compte aussi depuis le dernier lien envoyé à l'adresse, confirmation ou réinitialisation", async () => {
+    expect(await userExists("resent")).toBe(true);
+    expect(await userExists("reset")).toBe(true);
   });
 
   it("garde un compte confirmé, même inscrit depuis 8 jours", async () => {

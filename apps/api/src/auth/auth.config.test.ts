@@ -175,19 +175,6 @@ describe("createAuth — vérification d'adresse (#270)", () => {
     });
 
     /**
-     * La purge des comptes non confirmés (#944) compte depuis là : le propriétaire a 7 jours pour
-     * suivre l'avis, quel que soit l'âge du compte pris.
-     */
-    it("date le compte jamais confirmé de cette inscription", async () => {
-      const { updateMany, notify } = setup();
-      await notify?.({ user: { id: "u1", email: "a@cmv.test", emailVerified: false } as never });
-      expect(updateMany).toHaveBeenCalledExactlyOnceWith({
-        where: { id: "u1", emailVerified: false },
-        data: { updatedAt: expect.any(Date) },
-      });
-    });
-
-    /**
      * L'avis part sans être attendu (#924), l'effacement non : la réponse ne doit pas arriver avant
      * lui — une connexion relancée aussitôt avec l'ancien mot de passe passerait encore.
      */
@@ -481,6 +468,99 @@ describe("createAuth — e-mails d'auth détachés de la route (#924)", () => {
         "Échec d'un e-mail d'auth parti après la réponse",
         expect.objectContaining({ message: "smtp injoignable" }),
       );
+    },
+  );
+});
+
+/**
+ * La purge des comptes non confirmés (#944) compte ses 7 jours depuis `updatedAt` : chaque
+ * inscription sur l'adresse et chaque lien qui y part les relancent. Sans quoi un lien demandé la
+ * veille du seuil — ou l'avis suivi au sixième jour d'un compte pris — mènerait à un compte effacé.
+ */
+describe("createAuth — datation des comptes non confirmés (#944)", () => {
+  const UNVERIFIED = { id: "u1", email: "a@cmv.test", emailVerified: false } as never;
+  const VERIFIED = { id: "u1", email: "a@cmv.test", emailVerified: true } as never;
+
+  function callbacksWith(updateMany: () => Promise<unknown>) {
+    const send = vi.fn();
+    const logging = { log: vi.fn(), onError: vi.fn() };
+    const prisma = {
+      account: { deleteMany: vi.fn(() => Promise.resolve({ count: 1 })) },
+      user: { updateMany: vi.fn(updateMany) },
+    } as unknown as PrismaClient;
+    const { options } = authWith(
+      {
+        sendResetPassword: send,
+        sendVerificationEmail: send,
+        notifyExistingAccount: send,
+        logging,
+      },
+      prisma,
+    );
+    const callbacks = {
+      reset: (user: never) =>
+        options.emailAndPassword?.sendResetPassword?.({ user, url: "u", token: "t" }),
+      verify: (user: never) =>
+        options.emailVerification?.sendVerificationEmail?.({ user, url: "u", token: "t" }),
+      notice: (user: never) => options.emailAndPassword?.onExistingUserSignUp?.({ user }),
+    };
+    return { callbacks, send, logging, updateMany: prisma.user.updateMany };
+  }
+
+  const flush = () => new Promise((tick) => setImmediate(tick));
+
+  it.each(["reset", "verify", "notice"] as const)(
+    "%s : date le compte jamais confirmé",
+    async (name) => {
+      const { callbacks, updateMany } = callbacksWith(() => Promise.resolve({ count: 1 }));
+
+      await callbacks[name](UNVERIFIED);
+      await flush();
+
+      expect(updateMany).toHaveBeenCalledExactlyOnceWith({
+        where: { id: "u1", emailVerified: false },
+        data: { updatedAt: expect.any(Date) },
+      });
+    },
+  );
+
+  it.each(["reset", "verify", "notice"] as const)(
+    "%s : n'écrit rien d'un compte confirmé",
+    async (name) => {
+      const { callbacks, updateMany, send } = callbacksWith(() => Promise.resolve({ count: 1 }));
+
+      await callbacks[name](VERIFIED);
+      await flush();
+
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalledOnce();
+    },
+  );
+
+  /** Détachée comme l'e-mail : la réponse n'attend pas la base, et son échec ne retient pas l'envoi. */
+  it.each(["reset", "verify", "notice"] as const)(
+    "%s : une datation en échec est journalisée, l'e-mail part quand même",
+    async (name) => {
+      const failure = new Error("base injoignable");
+      const { callbacks, send, logging } = callbacksWith(() => Promise.reject(failure));
+
+      await expect(callbacks[name](UNVERIFIED)).resolves.toBeUndefined();
+      await flush();
+
+      expect(send).toHaveBeenCalledOnce();
+      expect(logging.log).toHaveBeenCalledWith(
+        "error",
+        "Échec de la datation d'un compte non confirmé",
+        failure,
+      );
+    },
+  );
+
+  it.each(["reset", "verify", "notice"] as const)(
+    "%s : la réponse n'attend pas la datation",
+    async (name) => {
+      const { callbacks } = callbacksWith(() => new Promise(() => undefined));
+      await expect(callbacks[name](UNVERIFIED)).resolves.toBeUndefined();
     },
   );
 });

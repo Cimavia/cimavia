@@ -86,9 +86,10 @@ export class ExpiredDataRetentionService {
    * `UNVERIFIED_ACCOUNT_RETENTION_DAYS`, par le chemin d'effacement (`eraseUnverified`) et jamais
    * par une suppression brute : la cascade ne sait rien des notifications, ni des objets stockés.
    *
-   * `updatedAt` et non `createdAt` : une nouvelle inscription sur l'adresse date le compte
-   * (`onExistingUserSignUp`), et laisse 7 jours entiers au propriétaire pour suivre l'avis. Rien
-   * d'autre n'écrit un compte sans session.
+   * `updatedAt` et non `createdAt` : une nouvelle inscription sur l'adresse, comme tout lien qui y
+   * part — confirmation, réinitialisation —, date le compte (`touchUnverified`, `auth.config`). Le
+   * propriétaire qu'un avis envoie vers « mot de passe oublié », ou qui reçoit un lien neuf la veille
+   * du seuil, a le temps de s'en servir. Rien d'autre n'écrit un compte sans session.
    *
    * Un échec est journalisé (Pino → Axiom, Sentry) sans arrêter les suivants : un compte qui lève à
    * chaque passage ne doit pas bloquer la purge des autres. Le plus ancien d'abord, pour que celui

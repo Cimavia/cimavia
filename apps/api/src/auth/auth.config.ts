@@ -228,13 +228,42 @@ function passwordRequired(request: Request | undefined, baseURL: string): APIErr
  *
  * Rend une promesse déjà résolue : la forme qu'attend Better Auth, sans rien à attendre.
  */
-function detach(send: () => unknown, logging: BetterAuthLogging): Promise<void> {
+function detach(
+  send: () => unknown,
+  logging: BetterAuthLogging,
+  failure = "Échec d'un e-mail d'auth parti après la réponse",
+): Promise<void> {
   void Promise.resolve()
     .then(send)
     .catch((error: unknown) => {
-      logging.log("error", "Échec d'un e-mail d'auth parti après la réponse", error);
+      logging.log("error", failure, error);
     });
   return Promise.resolve();
+}
+
+/**
+ * Date un compte jamais confirmé (#944) : la purge compte ses 7 jours depuis `updatedAt`. Appelée
+ * à chaque inscription sur son adresse et à chaque lien qui y part — confirmation, réinitialisation
+ * —, sans quoi un lien demandé la veille du seuil mènerait à un compte effacé entre-temps.
+ *
+ * Détachée comme l'e-mail : la réponse ne change pas de durée, et un échec ne retient ni l'envoi ni
+ * la route. Le filtre `emailVerified: false` ne date jamais un compte confirmé entre-temps.
+ */
+function touchUnverified(
+  prisma: PrismaClient,
+  user: { id: string; emailVerified: boolean },
+  logging: BetterAuthLogging,
+): Promise<void> {
+  if (user.emailVerified) return Promise.resolve();
+  return detach(
+    () =>
+      prisma.user.updateMany({
+        where: { id: user.id, emailVerified: false },
+        data: { updatedAt: new Date() },
+      }),
+    logging,
+    "Échec de la datation d'un compte non confirmé",
+  );
 }
 
 /**
@@ -291,11 +320,13 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
       resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_TTL_SECONDS,
       // L'envoi n'est pas attendu (`detach`, #924) : sans quoi une adresse inscrite répondrait
       // plus lentement qu'une inconnue, que Better Auth traite en simple lecture.
-      sendResetPassword: ({ user, url }) =>
-        detach(
+      sendResetPassword: async ({ user, url }) => {
+        await touchUnverified(prisma, user, config.logging);
+        await detach(
           () => config.sendResetPassword({ to: user.email, locale: localeOf(user), url }),
           config.logging,
-        ),
+        );
+      },
       /**
        * Pas de session sans adresse vérifiée (#270). L'adresse est le verrou des invitations
        * nominatives (#146, #390) et de la porte d'un environnement fermé (#263) : sans cette
@@ -328,19 +359,17 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
        * arrive. S'il échoue, Better Auth journalise l'erreur et répond quand même 200, sans avis —
        * le mot de passe du tiers survit, jusqu'à la purge du compte (#944).
        *
-       * Le compte est aussi DATÉ de cette inscription (`updatedAt`) : la purge des comptes non
-       * confirmés compte ses 7 jours depuis là. Sans quoi le propriétaire, invité par l'avis à passer
-       * par « mot de passe oublié » au sixième jour d'un compte pris, le verrait effacé avant d'avoir
-       * reçu le lien — et la demande, muette pour une adresse inconnue, ne lui dirait rien.
+       * Le compte est aussi DATÉ de cette inscription (`touchUnverified`) : la purge des comptes
+       * non confirmés compte ses 7 jours depuis là. Sans quoi le propriétaire, invité par l'avis à
+       * passer par « mot de passe oublié » au sixième jour d'un compte pris, le verrait effacé avant
+       * d'avoir reçu le lien — et la demande, muette pour une adresse inconnue, ne lui dirait rien.
+       * Détachée : un échec de la datation ne retient pas l'avis.
        */
       onExistingUserSignUp: async ({ user }) => {
         if (!user.emailVerified) {
           await prisma.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
-          await prisma.user.updateMany({
-            where: { id: user.id, emailVerified: false },
-            data: { updatedAt: new Date() },
-          });
         }
+        await touchUnverified(prisma, user, config.logging);
         await detach(
           () =>
             config.notifyExistingAccount({
@@ -386,11 +415,13 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
       // Pas attendu non plus (#924) : le plancher de 500 ms de `/send-verification-email` ne
       // tenait pas devant un SMTP plus lent que lui, et l'inscription d'une adresse neuve aurait
       // répondu plus lentement que celle d'une adresse prise.
-      sendVerificationEmail: ({ user, url }) =>
-        detach(
+      sendVerificationEmail: async ({ user, url }) => {
+        await touchUnverified(prisma, user, config.logging);
+        await detach(
           () => config.sendVerificationEmail({ to: user.email, locale: localeOf(user), url }),
           config.logging,
-        ),
+        );
+      },
       /**
        * Un lien ouvert sur un compte dont le mot de passe a été effacé (`onExistingUserSignUp`) :
        * un lien parti avant l'effacement, ou un renvoi demandé depuis « vérifie ta boîte ».
