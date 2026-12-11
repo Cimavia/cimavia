@@ -48,15 +48,14 @@ liste des domaines vivent dans l'index.
 | N-3 | **Une entrée par rafale de messages**, pas une par message : la trace garde le throttle « first-unread » que le push a quitté en #537. | 🟢 | — *(comportement voulu, déclencheur : aucun)* |
 | N-4 | **`entityId` sans clé étrangère** : la cible est polymorphe, rien ne garantit qu'elle existe encore. L'effacement d'un compte purge les siennes (#256), et la rupture d'un lien ne supprime rien (Tranché en [#213](https://github.com/Cimavia/cimavia/issues/213)) : aucun chemin connu ne laisse de notification orpheline. | 🟢 | — *(déclencheur : un nouveau chemin qui supprime un cycle, une facture, un débrief ou un fil ; il purge alors ses notifications dans sa transaction)* |
 | N-5 | **Réglage limité au canal e-mail** : l'épic [#61](https://github.com/Cimavia/cimavia/issues/61) a livré l'opt-in par type et ses deux écrans, **pour l'e-mail seul**. Le push et le centre restent non réglables — on ne peut ni couper un type en push, ni se taire complètement. Un utilisateur qui coupe tout par e-mail continue donc de recevoir les push. | 🟡 | — *(déclencheur : un retour beta demandant à couper le push ; l'ouvrir demanderait un second axe dans le modèle, `channel` en plus de `type`)* |
-| N-6 | **Aucun groupement des ajustements de cycle** : ajouter trois séances à un cycle diffusé produit trois notifications. | 🟢 | [#98](https://github.com/Cimavia/cimavia/issues/98) |
 | N-7 | **Les receipts Expo ne sont pas relus** : un échec de livraison **tardif** n'est jamais remonté. | 🟢 | [#99](https://github.com/Cimavia/cimavia/issues/99) |
-| N-8 | **L'e-mail suit le rythme de la trace** (N-3) : une rafale de messages produit UN e-mail, qui annonce « un message » là où il y en a cinq. La relance attendue de #91 n'a plus d'objet depuis #537 : le push prévient de chaque message. | 🟢 | [#98](https://github.com/Cimavia/cimavia/issues/98) |
+| N-8 | **L'e-mail suit le rythme de la trace** (N-3) : une rafale de messages produit UN e-mail, qui annonce « un message » là où il y en a cinq. La relance attendue de #91 n'a plus d'objet depuis #537 : le push prévient de chaque message. | 🟢 | — *(déclencheur : un retour bêta sur l'e-mail d'une rafale de messages ; un résumé différé le servirait, la règle de [#98](https://github.com/Cimavia/cimavia/issues/98) non — voir « Tranché en #98 »)* |
 | N-9 | **Aucun lien vers l'entité dans l'e-mail de notification** : seul le pied « gérer mes notifications » est cliquable. Ouvrir le cycle ou la conversation demande de retrouver l'application à la main. | 🟢 | — *(déclencheur : un retour beta disant que l'e-mail ne sert à rien sans lien — voir « Tranché en #65 »)* |
 | N-10 | **Le filtre par catégorie n'a pas d'index dédié** (#694) : `type IN (…)` trié par date parcourt l'index `(recipientId, createdAt)` jusqu'à trouver 50 lignes du type demandé. Pour une catégorie rare chez un destinataire qui a beaucoup reçu, c'est toutes ses lignes — quelques milliers au plus aujourd'hui, et la purge des lues à six mois ([#76](https://github.com/Cimavia/cimavia/issues/76)) borne désormais ce qu'il garde. | 🟢 | — *(déclencheur : une lecture filtrée lente en observabilité ; la sortie est un index `(recipientId, type, createdAt)`)* |
 | N-12 | **La purge des notifications lues parcourt toute la table** (#76) : `readAt < seuil`, chez tous les destinataires, ne s'appuie sur aucun index — `(recipientId, readAt)` commence par le destinataire. Un parcours séquentiel par tick horaire, sans conséquence au volume de la bêta. | 🟢 | — *(déclencheur : un tick qui ralentit, ou une table `notification` volumineuse ; la sortie est un index partiel sur `readAt` des seules lues)* |
 | N-13 | **Le push n'a pas de délai maximum** : `expo-server-sdk` appelle le `fetch` d'undici sans délai réglé, jusqu'à ~300 s avant les en-têtes. Depuis #350, aucune requête d'utilisateur ne l'attend plus ; restent le tick des rappels, qui attend chaque push — le `curl` du cron abandonne à 60 s et le job sort en échec —, et l'arrêt de l'API, que seul l'arrêt forcé du conteneur borne alors. | 🟢 | — *(déclencheur : un tick ou un arrêt bloqué sur Expo en observabilité ; la sortie est un `httpAgent` undici à délais courts passé au client Expo)* |
 
-*Résolues, à l'[archive](archive.md) : N-2, N-11.*
+*Résolues, à l'[archive](archive.md) : N-2, N-6, N-11.*
 
 > **Tranché en [#350](https://github.com/Cimavia/cimavia/issues/350)** (la requête n'attend que la trace) : push et e-mail d'une notification
 > partent **après** la réponse (`deliverLater`). Les attendre faisait payer au client chaque
@@ -118,6 +117,51 @@ liste des domaines vivent dans l'index.
 > coïncidence : le code ne relie les deux canaux nulle part. **[#91](https://github.com/Cimavia/cimavia/issues/91)** (relancer ce qui
 > reste non lu) perd son objet et se ferme avec elles.
 
+> **Tranché en [#98](https://github.com/Cimavia/cimavia/issues/98)** (une rafale d'ajustements ne vibre qu'une fois) : un
+> ajustement de cycle diffusé — séance modifiée, ajoutée, retirée, journée réordonnée — **ne pousse
+> pas** si un push du même cycle, chez le même athlète, est parti il y a moins de **dix minutes**
+> et qu'aucune notification de ce cycle n'a été **lue** depuis ce push. Sinon il pousse, avec son
+> type exact. La règle est pure (`adjustment-burst.ts`), la lecture est un agrégat de
+> `NotificationService.continuesBurst` sur la colonne `pushedAt`. Ce que le code ne justifie pas
+> seul :
+>
+> - **On retient, on ne diffère pas.** Écartés : un résumé envoyé après dix minutes de calme
+>   (« 3 séances ajoutées, 1 retirée »), puis un push immédiat suivi d'un résumé. Tous deux
+>   demandaient un état d'annonce en attente et un minuteur — qui meurt en scale-to-zero, la cible
+>   de production n'étant pas tranchée, alors que le tick est horaire et externe —, et le premier
+>   retardait même un ajustement isolé. La règle retenue se lit dans les lignes déjà en base : une
+>   colonne, ni minuteur, et un redémarrage ne perd rien. C'est aussi pourquoi **N-8** n'en dépend
+>   plus : seul un résumé l'aurait servie.
+> - **Seul le push se groupe, la trace garde une ligne par ajustement.** Le titre d'une séance
+>   retirée est la seule trace qui en reste ; et une ligne de plus au centre ne coûte rien, une
+>   vibration de plus si. Le push ne ment donc jamais sur la nature de l'ajustement — il annonce le
+>   premier pour ce qu'il est, et l'athlète qui l'ouvre voit l'état COURANT.
+> - **C'est un push, pas une trace, qui ouvre la rafale.** Une ligne poussée naît datée
+>   (`pushedAt`), dans la requête : l'ajustement qui la suit de près doit voir la rafale avant que
+>   le push parte, après la réponse — et `announce` émet plusieurs fois dans une même requête.
+>   Un push qui ne part finalement pas (aucun appareil, Expo refuse) retire sa date : un cycle
+>   diffusé avant que l'athlète installe l'app ne fait taire personne.
+> - **La fenêtre est fixe, comptée depuis ce push.** Les ajustements muets ne la prolongent pas :
+>   au plus dix minutes sans vibration, même pour un coach qui remanie une heure durant. Une
+>   fenêtre glissante l'aurait fait taire tout ce temps.
+> - **Toucher le push le marque lu.** Le push porte l'id de sa ligne (`notificationId`), et l'app
+>   la marque lue quand on le touche, comme un clic au centre. La lecture compte sur toute la
+>   famille du cycle : les ajustements muets restent non lus, mais l'athlète vient de recharger son
+>   cycle, la suite doit le prévenir. Une diffusion ou un report poussent toujours, et ouvrent une
+>   rafale à leur tour.
+> - **Dans le doute, on pousse.** Une lecture en panne laisse partir le push : sous-notifier
+>   ferait s'entraîner l'athlète sur une version périmée (CDC §5.7), un push de trop n'est qu'une
+>   vibration.
+>
+> **Ce qui reste assumé** : un athlète qui ouvre l'app sans toucher la notification n'a rien lu
+> pour le serveur, et peut manquer jusqu'à dix minutes d'ajustements — le centre les porte. Un
+> push accepté par Expo puis perdu en route compte comme parti (**N-7**). Un push qu'Expo refuse
+> tait les ajustements qui le suivent avant le retrait de sa date — une poignée de secondes. Deux
+> ajustements validés au même instant lisent chacun une rafale vide et poussent tous les deux. Le
+> collage dans un cycle diffusé reste refusé (« Tranché en #4 », [planifications](planifications.md)),
+> et l'e-mail des ajustements reste fermé : #98 ne les rouvre pas, la trace fait toujours une
+> ligne par séance.
+
 > **Tranché en #66** (les réglages sont une SECTION, pas un écran) : l'issue annonçait, côté
 > mobile, de « donner enfin une destination à la ligne Notifications » de la maquette
 > `athlete_profile.dc.html` — donc un écran à part, atteint par un lien. Quatre interrupteurs
@@ -145,9 +189,10 @@ liste des domaines vivent dans l'index.
 >   il serait mort donc jamais éprouvé.
 > - **Quatre types seulement** (`EMAILABLE_NOTIFICATION_TYPES`), et c'est une LISTE, pas un
 >   `Exclude<>` comme `PersistedNotificationType` : la frontière est un choix produit révisable,
->   pas une conséquence du modèle. Les trois ajustements de cycle en sont exclus tant que **N-6**
->   n'est pas traitée — trois séances ajoutées produiraient trois e-mails. Élargir la liste ne
->   compile plus tant que les gabarits manquent, dans les deux langues.
+>   pas une conséquence du modèle. Les ajustements de cycle en sont exclus : l'e-mail suit la
+>   trace, et depuis #98 la trace garde une ligne par ajustement — trois séances ajoutées
+>   produiraient trois e-mails. Élargir la liste ne compile plus tant que les gabarits manquent,
+>   dans les deux langues.
 > - **Canal indépendant du push.** L'e-mail part que le push soit arrivé ou non. Le conditionner à
 >   l'absence d'appareil aurait produit un comportement qui change tout seul le jour où
 >   l'utilisateur installe l'app — et Expo ne confirme la livraison qu'en différé (**N-7**).

@@ -55,13 +55,14 @@ liste des domaines vivent dans l'index.
 > remplaçant 4 séances par 2 passerait inaperçu.
 
 > **Tranché en #4** (le cycle diffusé) : coller dans un `PUBLISHED` est **refusé** (409). Chaque
-> séance écrite notifierait l'athlète séparément et rien ne groupe ces notifications (dette **N-6**,
-> [#98](https://github.com/Cimavia/cimavia/issues/98)) : une semaine de cinq séances lui enverrait
-> cinq notifications et cinq push. Le geste n'existe donc pas sur un cycle diffusé plutôt que
-> d'exister en harcelant. **Ce n'est PAS de la dette** : c'est un choix de périmètre, et non une
-> feature reportée — aucune issue ne la porte. Le jour où on voudrait l'ouvrir, #98 devrait atterrir
-> d'abord. En revanche, **copier DEPUIS un cycle diffusé est autorisé** : lire ne mute rien, et
-> « reprendre le bloc du mois dernier » est le cas d'usage même de la feature.
+> séance écrite notifierait l'athlète séparément : une semaine de cinq séances lui enverrait cinq
+> notifications. Le geste n'existe donc pas sur un cycle diffusé plutôt que d'exister en harcelant.
+> **Ce n'est PAS de la dette** : c'est un choix de périmètre, et non une feature reportée — aucune
+> issue ne la porte. Depuis [#98](https://github.com/Cimavia/cimavia/issues/98), une rafale ne
+> vibre plus qu'une fois, mais elle laisse encore cinq lignes au centre : l'ouvrir reste un
+> arbitrage produit, que #98 a laissé fermé. En revanche, **copier DEPUIS un cycle diffusé est
+> autorisé** : lire ne mute rien, et « reprendre le bloc du mois dernier » est le cas d'usage même
+> de la feature.
 
 > **Tranché en #4** (la brique partagée avec [#5](https://github.com/Cimavia/cimavia/issues/5)) : on
 > n'écrit **pas** de service de copie profonde générique, mais on isole l'**atome** que #5 appellera N

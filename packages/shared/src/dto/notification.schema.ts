@@ -98,13 +98,14 @@ export type PersistedNotificationType = Exclude<
  * Les types qu'on peut recevoir **par e-mail** (#65) — un sous-ensemble volontairement court.
  *
  * Les quatre ajustements d'un cycle diffusé (`PLAN_UPDATED`, `PLAN_SESSION_ADDED`,
- * `PLAN_SESSION_REMOVED`, `PLAN_SESSIONS_REORDERED`) en sont exclus : ils arrivent par RAFALES et
- * rien ne les groupe encore (dette N-6). Ajouter trois séances à un cycle produirait trois e-mails,
- * ce qui vide une boîte de sa valeur et nous fait classer indésirable. Ils restent servis par le
- * push et par le centre, où une rafale coûte une ligne et non un message. Le report
- * (`PLAN_RESCHEDULED`, #231) en est exclu aussi : il n'arrive pas en rafale, mais c'est un
- * ajustement comme eux, et la frontière se tient par famille. `REMINDER_DUE` en est absent pour une
- * autre raison : il n'est jamais persisté et ne passe pas par le point d'émission commun.
+ * `PLAN_SESSION_REMOVED`, `PLAN_SESSIONS_REORDERED`) en sont exclus : ils arrivent par RAFALES, et
+ * #98 n'a groupé que le push — l'e-mail suit la trace, qui garde une ligne par ajustement. Ajouter
+ * trois séances à un cycle produirait trois e-mails, ce qui vide une boîte de sa valeur et nous
+ * fait classer indésirable. Ils restent servis par le push et par le centre, où une rafale coûte
+ * une ligne et non un message. Le report (`PLAN_RESCHEDULED`, #231) en est exclu aussi : il
+ * n'arrive pas en rafale, mais c'est un ajustement comme eux, et la frontière se tient par famille.
+ * `REMINDER_DUE` en est absent pour une autre raison : il n'est jamais persisté et ne passe pas par
+ * le point d'émission commun.
  *
  * Les trois types d'invitation (#146) n'y sont pas non plus, pour une raison qui leur est propre :
  * ils ne s'adressent QU'À des comptes existants. Une adresse sans compte reçoit l'e-mail

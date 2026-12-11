@@ -341,7 +341,8 @@ export class ScheduledCompositionService {
       }
     });
 
-    // Un enregistrement, une annonce — quel que soit le nombre de semaines qu'il touche (N-6).
+    // Un enregistrement, une annonce — quel que soit le nombre de semaines qu'il touche : la rafale
+    // de #98 ne tairait que leurs push, une annonce par semaine chargerait encore le centre.
     if (plan.status === PlanStatus.PUBLISHED) {
       await this.notifications.notifyPlanUpdated({
         athleteId: athleteRecipientOrThrow(plan),

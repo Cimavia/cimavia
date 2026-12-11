@@ -41,7 +41,8 @@ export class ScheduledDayService {
    *
    * Réordonner reste autorisé sur un cycle DIFFUSÉ, contrairement au collage de semaine (#4) qui
    * s'y refuse : la différence n'est pas le statut, c'est le nombre d'écritures. Un collage émet
-   * une notification par séance et rien ne les groupe (dette N-6) ; ici le geste est UN.
+   * une notification par séance — #98 n'en tait que la vibration, le centre en garde une ligne par
+   * séance ; ici le geste est UN.
    */
   async reorderDay(
     planWeekId: string,
@@ -125,7 +126,8 @@ export class ScheduledDayService {
    * a fait distinguer les quatre types d'ajustement plutôt que les fondre en un seul.
    *
    * Un seul déplacement par geste dans l'interface : la boucle sert le cas où l'API est appelée
-   * autrement, et la dette N-6 (aucun groupement) ne mord pas sur un tableau qui en porte un.
+   * autrement. Elle ne vibre alors qu'une fois : la première ligne naît datée de son push, et la
+   * rafale de #98 tait les suivantes, dans la même requête.
    */
   private async announce(
     plan: Plan,

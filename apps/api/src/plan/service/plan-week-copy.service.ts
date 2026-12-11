@@ -42,10 +42,10 @@ export class PlanWeekCopyService {
 
     /**
      * Coller dans un cycle DIFFUSÉ est refusé (#4). Ce n'est pas une limite technique : chaque
-     * séance écrite notifierait l'athlète séparément (`notifyPlanSessionAdded`), et rien ne groupe
-     * ces notifications aujourd'hui (dette N-6, #98). Coller une semaine de cinq séances lui
-     * enverrait cinq notifications et cinq push. Tant que #98 n'a pas atterri, le geste n'existe
-     * pas sur un cycle diffusé — plutôt que d'exister en harcelant.
+     * séance écrite notifierait l'athlète séparément (`notifyPlanSessionAdded`). Depuis #98, la
+     * rafale ne vibre qu'une fois, mais coller une semaine de cinq séances laisserait encore cinq
+     * lignes à son centre. Le geste n'existe pas sur un cycle diffusé — plutôt que d'exister en
+     * harcelant ; l'ouvrir est un arbitrage produit, que #98 a laissé fermé.
      */
     if (targetPlan.status === PlanStatus.PUBLISHED) {
       throw new ConflictException("Un cycle diffusé ne peut pas recevoir de copie");
