@@ -1,6 +1,16 @@
 import { EMAILABLE_NOTIFICATION_TYPES, Role } from "@cmv/shared";
+import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 import { PrismaService } from "../../src/infra/prisma/prisma.service";
 import {
   type Agent,
@@ -12,7 +22,7 @@ import {
   signUp,
   signUpWith,
 } from "../support/actors";
-import { app, baseURL, deliveredMails, sentMails } from "../support/app";
+import { app, baseURL, deliveredMails, sentMails, settleDeliveries } from "../support/app";
 import { blocksOf } from "../support/blocks";
 import { fromTemplate, inPast, mondayOfCurrentWeek } from "../support/fixtures";
 import { deleteAtLatest, publishAtLatest, putAtLatest } from "../support/version";
@@ -501,6 +511,162 @@ describe("Centre de notifications (#48)", () => {
   });
 });
 
+/**
+ * #98 : la rafale se lit en base — c'est la requête, ici, qu'on éprouve contre le vrai Postgres (la
+ * règle pure et ses bornes de temps le sont en unitaire). Le seul bloc où l'athlète a un appareil :
+ * Expo est intercepté au niveau du SDK, aucun push ne quitte la machine.
+ */
+describe("Rafale d'ajustements d'un cycle diffusé (#98)", () => {
+  const DEVICE = "ExponentPushToken[rafale-athlete]";
+  let coach: Agent;
+  let athlete: Agent;
+  let athleteId: string;
+  const monday = mondayOfCurrentWeek();
+  let sendPush: MockInstance<Expo["sendPushNotificationsAsync"]>;
+  // Tenus par l'implémentation de l'espion et non relus dans `mock.calls`, qui a perdu en route un
+  // envoi parti en même temps qu'un autre (la diffusion et sa facture).
+  const sent: ExpoPushMessage[] = [];
+  /** Posée, elle retient chaque push en route jusqu'à ce qu'on la lève. */
+  let heldPushes: Promise<void> | null = null;
+
+  type Cycle = { planId: string; planWeekId: string };
+  type PlanPush = { type: string; notificationId: string | undefined };
+
+  /** Les push d'un cycle partis vers l'appareil de l'athlète, dans l'ordre. */
+  const pushesOf = async ({ planId }: Cycle): Promise<PlanPush[]> => {
+    await settleDeliveries();
+    return sent
+      .filter((message) => message.to === DEVICE && message.data?.planId === planId)
+      .map((message) => ({
+        type: String(message.data?.type),
+        notificationId: message.data?.notificationId as string | undefined,
+      }));
+  };
+  const typesPushed = async (cycle: Cycle) => (await pushesOf(cycle)).map((push) => push.type);
+  const tracesOf = async ({ planId }: Cycle): Promise<{ id: string; type: string }[]> =>
+    (await athlete.get("/me/notifications")).body.filter(
+      (notification: { entityId: string }) => notification.entityId === planId,
+    );
+  const addSession = async ({ planWeekId }: Cycle, title: string): Promise<string> => {
+    const added = await coach
+      .post(`/plan-weeks/${planWeekId}/sessions`)
+      .send(await fromTemplate(coach, { title, scheduledDate: monday }));
+    expect(added.status).toBe(201);
+    return added.body.id;
+  };
+  const publishedCycle = async (title: string): Promise<Cycle> => {
+    const plan = await coach.post("/plans").send({
+      athleteId,
+      title,
+      startDate: monday,
+      weeks: [{ type: "TRAINING" }],
+    });
+    const cycle = { planId: plan.body.id, planWeekId: plan.body.weeks[0].id };
+    await addSession(cycle, "Séance de départ");
+    expect((await billAndPublish(coach, cycle.planId)).status).toBe(200);
+    return cycle;
+  };
+  const registerDevice = async () =>
+    expect([200, 201]).toContain(
+      (await athlete.post("/me/push-tokens").send({ token: DEVICE, platform: "ANDROID" })).status,
+    );
+
+  beforeAll(async () => {
+    sendPush = vi
+      .spyOn(Expo.prototype, "sendPushNotificationsAsync")
+      .mockImplementation(async (chunk) => {
+        if (heldPushes != null) await heldPushes;
+        sent.push(...chunk);
+        return chunk.map(() => ({ status: "ok", id: "ticket" }) as const);
+      });
+    coach = await signUp("rafale-coach@cmv.test", Role.COACH);
+    athlete = await signUp("rafale-athlete@cmv.test", Role.ATHLETE);
+    const invitation = await inviteFor(coach, athlete);
+    const accepted = await athlete.post(`/invitations/${invitation.body.id}/accept`);
+    athleteId = accepted.body[0].athleteId;
+  });
+
+  afterAll(() => {
+    sendPush.mockRestore();
+  });
+
+  describe("un cycle remanié", () => {
+    let cycle: Cycle;
+
+    beforeAll(async () => {
+      await registerDevice();
+      cycle = await publishedCycle("Cycle remanié");
+    });
+
+    it("une semaine remaniée d'affilée vibre une fois, et le centre garde chaque ajustement", async () => {
+      await addSession(cycle, "Séance du mardi");
+      await addSession(cycle, "Séance du jeudi");
+
+      // Le push de la diffusion, encore non lu, a ouvert la rafale : les deux ajouts se taisent.
+      expect(await typesPushed(cycle)).toEqual(["PLAN_PUBLISHED"]);
+      expect((await tracesOf(cycle)).map((n) => n.type).sort()).toEqual([
+        "PLAN_PUBLISHED",
+        "PLAN_SESSION_ADDED",
+        "PLAN_SESSION_ADDED",
+      ]);
+    });
+
+    // Le geste de l'app : toucher le push marque lue la ligne dont il porte l'id. Les ajouts muets
+    // restent non lus — et pourtant l'athlète a rechargé son cycle : la suite doit le prévenir.
+    it("toucher le push réarme le suivant, qui annonce le retrait pour ce qu'il est", async () => {
+      const [published] = await pushesOf(cycle);
+      const publishedTrace = (await tracesOf(cycle)).find((n) => n.type === "PLAN_PUBLISHED");
+      expect(published?.notificationId).toBe(publishedTrace?.id);
+      expect(
+        (await athlete.patch(`/me/notifications/${published?.notificationId}/read`)).status,
+      ).toBe(200);
+
+      const removedId = await addSession(cycle, "Séance retirée");
+      const added = (await pushesOf(cycle)).at(-1);
+      expect(added?.type).toBe("PLAN_SESSION_ADDED");
+      expect(added?.notificationId).toBe((await tracesOf(cycle))[0]?.id);
+      expect((await deleteAtLatest(coach, `/scheduled-sessions/${removedId}`)).status).toBe(204);
+
+      // Le push de l'ajout a rouvert une rafale non lue : le retrait qui suit se tait à son tour.
+      expect(await typesPushed(cycle)).toEqual(["PLAN_PUBLISHED", "PLAN_SESSION_ADDED"]);
+      expect((await tracesOf(cycle)).map((n) => n.type)).toContain("PLAN_SESSION_REMOVED");
+    });
+  });
+
+  // La rafale s'ouvre à l'écriture de la trace, dans la requête, et non au départ du push, qui suit
+  // la réponse : retenu en route, le push de la diffusion tait déjà l'ajustement qui le suit de près.
+  it("un push encore en route tait l'ajustement qui le suit de près", async () => {
+    await registerDevice();
+    let release = () => {};
+    heldPushes = new Promise((resolve) => {
+      release = resolve;
+    });
+    let cycle: Cycle;
+    try {
+      cycle = await publishedCycle("Cycle pressé");
+      await addSession(cycle, "Séance ajoutée aussitôt");
+    } finally {
+      heldPushes = null;
+      release();
+    }
+
+    expect(await typesPushed(cycle)).toEqual(["PLAN_PUBLISHED"]);
+  });
+
+  // Seul un push PARTI garde sa date : diffusé avant que l'athlète ait un appareil, le cycle n'a
+  // prévenu personne, sa trace perd la sienne, et son premier ajustement doit prévenir.
+  it("une diffusion dont le push n'est pas parti ne tait pas l'ajustement suivant", async () => {
+    expect((await athlete.delete(`/me/push-tokens/${DEVICE}`)).status).toBe(204);
+    const cycle = await publishedCycle("Cycle sans appareil");
+    expect(await typesPushed(cycle)).toEqual([]);
+
+    await registerDevice();
+    await addSession(cycle, "Séance du vendredi");
+
+    expect(await typesPushed(cycle)).toEqual(["PLAN_SESSION_ADDED"]);
+  });
+});
+
 describe("Compteur de notifications ventilé par espace (#176)", () => {
   const monday = mondayOfCurrentWeek();
 
@@ -809,9 +975,9 @@ describe("Notifications par e-mail : opt-in, isolation et envoi (#65)", () => {
   });
 
   /**
-   * Le refus vient du SCHÉMA, avant toute écriture. Les trois ajustements de cycle arrivent par
-   * rafales et rien ne les groupe (dette N-6) : les autoriser mettrait trois e-mails dans une
-   * boîte pour trois séances ajoutées au même cycle.
+   * Le refus vient du SCHÉMA, avant toute écriture. Les ajustements de cycle arrivent par rafales,
+   * et #98 n'en a groupé que le push : les autoriser mettrait trois e-mails dans une boîte pour
+   * trois séances ajoutées au même cycle.
    */
   it("refuse un type que le produit n'envoie pas par e-mail", async () => {
     const put = await athlete
