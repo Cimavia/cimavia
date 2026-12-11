@@ -14,16 +14,21 @@ import {
 } from "@/shared/hook/useExercisedCapability";
 import i18n from "@/shared/lib/i18n";
 
-const { registerMock, revokeMock } = vi.hoisted(() => ({
+const { registerMock, revokeMock, markReadMock } = vi.hoisted(() => ({
   registerMock: vi.fn(),
   revokeMock: vi.fn(),
+  markReadMock: vi.fn(),
 }));
 
-vi.mock("@/feature/notification/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/feature/notification/api")>()),
-  registerPushToken: registerMock,
-  revokePushToken: revokeMock,
-}));
+vi.mock("@/feature/notification/api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/feature/notification/api")>();
+  return {
+    ...original,
+    registerPushToken: registerMock,
+    revokePushToken: revokeMock,
+    notificationApi: { ...original.notificationApi, markRead: markReadMock },
+  };
+});
 
 /**
  * `expo-device` est mocké par le harnais avec des VALEURS (`isDevice: true`), qu'aucun test ne peut
@@ -95,6 +100,7 @@ beforeEach(() => {
     installationSecret: null,
   });
   revokeMock.mockResolvedValue(undefined);
+  markReadMock.mockResolvedValue({});
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
 });
 
@@ -309,6 +315,12 @@ describe("toucher une notification", () => {
   }
 
   /**
+   * `mutate` n'appelle l'api qu'après quelques microtâches : sans ce vidage, une assertion « rien
+   * n'est marqué » passerait avant l'appel qu'elle doit exclure.
+   */
+  const flushMutations = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  /**
    * Le cache est PERSISTÉ et frais 5 min : arriver par un push sans invalider afficherait la
    * version d'avant l'événement qu'on vient d'annoncer.
    */
@@ -365,6 +377,65 @@ describe("toucher une notification", () => {
     rerender();
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/planning"));
+  });
+
+  /**
+   * #98 : toucher le push vaut ouvrir sa ligne. Sans ça, le badge restait allumé, et la rafale
+   * d'ajustements d'un cycle se taisait alors que l'athlète venait de le recharger.
+   */
+  it("marque lue la ligne qu'annonce le push touché", async () => {
+    await mountAndSettle();
+
+    touchPush({
+      type: NotificationType.PLAN_SESSION_ADDED,
+      planId: "plan-1",
+      notificationId: "n-1",
+    });
+
+    await waitFor(() =>
+      expect(markReadMock).toHaveBeenCalledExactlyOnceWith("n-1", expect.anything()),
+    );
+    expect(router.push).toHaveBeenCalledWith("/planning");
+  });
+
+  it("ne marque rien quand le push ne porte pas de ligne", async () => {
+    await mountAndSettle();
+
+    touchPush({ type: NotificationType.PLAN_PUBLISHED, planId: "plan-1" });
+    await flushMutations();
+
+    expect(router.push).toHaveBeenCalledWith("/planning");
+    expect(markReadMock).not.toHaveBeenCalled();
+  });
+
+  // Au démarrage à froid, l'appel partirait sans session : il attend, comme la navigation.
+  it("attend la session pour marquer lu un push touché au démarrage", async () => {
+    sessionPending();
+    const { rerender } = renderHook(() => usePushToken(), { wrapper });
+
+    touchPush({ type: NotificationType.PLAN_UPDATED, planId: "plan-1", notificationId: "n-2" });
+    await flushMutations();
+    expect(markReadMock).not.toHaveBeenCalled();
+
+    signedInAs({ isCoach: false, isAthlete: true });
+    rerender();
+
+    await waitFor(() =>
+      expect(markReadMock).toHaveBeenCalledExactlyOnceWith("n-2", expect.anything()),
+    );
+  });
+
+  // Ouvrir sans destination reste avoir vu : la ligne passe lue quand même.
+  it("marque lu même quand la destination n'existe pas", async () => {
+    signedInAs({ isCoach: true, isAthlete: false });
+    await mountAndSettle();
+
+    touchPush({ type: NotificationType.PLAN_PUBLISHED, planId: "plan-1", notificationId: "n-3" });
+
+    await waitFor(() =>
+      expect(markReadMock).toHaveBeenCalledExactlyOnceWith("n-3", expect.anything()),
+    );
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("rafraîchit sans naviguer quand la destination n'existe pas", async () => {

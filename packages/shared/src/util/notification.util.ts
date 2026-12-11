@@ -227,11 +227,33 @@ export function notificationFilterChoices(capabilities: Capabilities): Notificat
 /**
  * La charge utile du push d'une notification persistée (#351) : son type, et l'id de sa cible sous
  * la clé historique de son entité. L'API l'écrit, les apps la relisent par `pushTargetOf`.
+ *
+ * `notificationId` est la ligne du centre qu'il annonce (#98) — `null` quand il n'y en a pas : un
+ * push sans trace, ou une trace qui n'a pas pu s'écrire. Il n'est alors pas transporté du tout.
  */
-export function pushPayloadOf(type: PersistedNotificationType, entityId: string): PushPayload {
+export function pushPayloadOf(
+  type: PersistedNotificationType,
+  entityId: string,
+  notificationId: string | null,
+): PushPayload {
   // Une clé calculée perd le lien entre `type` et sa clé aux yeux du compilateur : ce sont les
   // tables qui le garantissent, et l'aller-retour avec `pushTargetOf` qui le vérifie, type par type.
-  return { type, [PUSH_ID_KEY[NOTIFICATION_ENTITY_TYPE[type]]]: entityId } as PushPayload;
+  return {
+    type,
+    [PUSH_ID_KEY[NOTIFICATION_ENTITY_TYPE[type]]]: entityId,
+    ...(notificationId == null ? {} : { notificationId }),
+  } as PushPayload;
+}
+
+/**
+ * La ligne du centre qu'annonce un push touché (#98), pour la marquer lue. `null` = indisponible :
+ * push sans trace, rappel dû, API antérieure à #98, ou charge qui n'est pas la nôtre. Lue à part de
+ * `pushTargetOf` : la destination ne dépend pas d'elle, et une app qui l'ignore navigue pareil.
+ */
+export function pushNotificationIdOf(data: unknown): string | null {
+  if (typeof data !== "object" || data == null) return null;
+  const { notificationId } = data as Record<string, unknown>;
+  return typeof notificationId === "string" ? notificationId : null;
 }
 
 /**

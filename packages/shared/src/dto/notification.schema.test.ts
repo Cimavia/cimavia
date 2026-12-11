@@ -177,7 +177,7 @@ describe("notifications par e-mail — le sous-ensemble envoyable", () => {
   /**
    * La frontière du sous-ensemble EST la décision de #65, et elle se défait sans bruit : ajouter
    * un type à la liste suffirait à mettre trois e-mails dans une boîte pour trois séances
-   * ajoutées au même cycle (dette N-6, aucun groupement). Ce test la fige, pour qu'un
+   * ajoutées au même cycle (#98 n'a groupé que le push). Ce test la fige, pour qu'un
    * élargissement soit un geste délibéré et non un effet de bord.
    */
   it("exclut les ajustements de cycle, qui arrivent par rafales", () => {

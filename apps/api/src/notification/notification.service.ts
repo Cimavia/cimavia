@@ -23,6 +23,14 @@ import { NotificationMailer } from "../infra/mail/notification.mailer";
 import { PrismaService } from "../infra/prisma/prisma.service";
 import { TENANT_CLS_KEY, type TenantContext } from "../tenancy/tenant-context.type";
 import { PendingTasks } from "../util/pending-tasks.util";
+import {
+  burstWindowStart,
+  continuesBurst,
+  isBurstAdjustment,
+  isPlanChange,
+  PLAN_CHANGE_TYPES,
+  type PlanChangeType,
+} from "./adjustment-burst";
 
 export type PlanPublishedEvent = {
   athleteId: string;
@@ -190,20 +198,8 @@ type NotificationEvent = {
 /** Ce qu'on écrit en base : le libellé n'y est pas — seulement de quoi le rendre (cf. §3). */
 type NotificationRecord = NotificationEvent & { entityType: NotificationEntityTypeType };
 
-/**
- * Un cycle diffusé, ou l'un de ses ajustements : l'athlète en est prévenu, sans nom d'acteur.
- *
- * LISTÉS plutôt que lus dans `NOTIFICATION_ENTITY_TYPE` (#351) : `emitPlanChange` fixe le
- * destinataire et tait l'acteur, et viser un cycle ne suffit pas à le justifier — un futur type
- * « cycle copié par X », destiné au coach, y entrerait sans erreur. L'ajouter ici est une décision.
- */
-type PlanChangeType =
-  | typeof NotificationType.PLAN_PUBLISHED
-  | typeof NotificationType.PLAN_UPDATED
-  | typeof NotificationType.PLAN_SESSION_ADDED
-  | typeof NotificationType.PLAN_SESSION_REMOVED
-  | typeof NotificationType.PLAN_SESSIONS_REORDERED
-  | typeof NotificationType.PLAN_RESCHEDULED;
+/** Une ligne écrite au centre, et l'heure de l'API à son écriture — ce que `pushedAt` reprend (#98). */
+type WrittenLine = { id: string; writtenAt: Date };
 
 /**
  * Point d'émission des notifications métier (CDC §12) : nouvelle planif, ajustement de planif,
@@ -240,6 +236,14 @@ export class NotificationService implements OnModuleDestroy {
   private readonly deliveries = new PendingTasks((error) => {
     this.logger.error({ err: error }, "Échec d'une notification partie après la réponse");
   });
+
+  /**
+   * Le tour de push de chaque cycle, par destinataire (#98) : un push de la famille attend que le
+   * précédent du même cycle soit parti ou ait échoué, puis décide. Mémoire du processus seulement :
+   * deux instances de l'API ne se voient pas, et deux ajustements validés sur chacune poussent
+   * tous les deux — l'erreur va du côté du push de trop.
+   */
+  private readonly cycleTurns = new Map<string, Promise<void>>();
 
   constructor(
     @InjectPinoLogger(NotificationService.name) private readonly logger: PinoLogger,
@@ -332,7 +336,8 @@ export class NotificationService implements OnModuleDestroy {
   /**
    * Ce que la diffusion d'un cycle et ses ajustements ont en commun : l'athlète est le
    * destinataire, le cycle la cible, et l'acteur n'est pas nommé — c'est son coach, qu'il connaît.
-   * Seul le sujet change : le titre du cycle, d'une séance, ou le jour réordonné.
+   * Seul le sujet change : le titre du cycle, d'une séance, ou le jour réordonné. Le groupement
+   * des ajustements en rafale (#98) se décide au départ du push, dans `emit`.
    */
   private async emitPlanChange(
     type: PlanChangeType,
@@ -350,6 +355,48 @@ export class NotificationService implements OnModuleDestroy {
       },
       text,
     );
+  }
+
+  /**
+   * La rafale se lit dans les lignes déjà en base (#98) — ni minuteur, ni annonce en attente : la
+   * règle tient au redémarrage de l'API comme à un conteneur qui dort entre deux requêtes.
+   *
+   * Bornée à la fenêtre, par le départ d'un push ou par une lecture : rien de plus ancien ne peut
+   * ni prolonger une rafale ni la réarmer (`continuesBurst`). L'agrégat passe par l'index du
+   * destinataire, sans index dédié au cycle : il lit toutes les lignes de cet athlète (dette N-14).
+   *
+   * Une lecture en panne pousse : sous-notifier est le pire des deux — l'athlète s'entraînerait sur
+   * une version périmée (CDC §5.7) —, un push de trop n'est qu'une vibration.
+   */
+  private async continuesBurst(event: NotificationEvent): Promise<boolean> {
+    const { recipientId, entityId, type } = event;
+    const now = new Date();
+    const since = burstWindowStart(now);
+    try {
+      const { _max } = await this.prisma.notification.aggregate({
+        where: {
+          recipientId,
+          entityId,
+          type: { in: [...PLAN_CHANGE_TYPES] },
+          OR: [{ pushedAt: { gte: since } }, { readAt: { gte: since } }],
+        },
+        _max: { pushedAt: true, readAt: true },
+      });
+      const silent = continuesBurst({ lastPushedAt: _max.pushedAt, lastReadAt: _max.readAt }, now);
+      if (silent) {
+        this.logger.debug(
+          { recipientId, planId: entityId, type },
+          "Ajustement sans push : la rafale du cycle est déjà annoncée",
+        );
+      }
+      return silent;
+    } catch (error) {
+      this.logger.error(
+        { err: error, recipientId, planId: entityId, type },
+        "Lecture de la rafale impossible : l'ajustement pousse",
+      );
+      return false;
+    }
   }
 
   async notifyFeedbackReceived(event: FeedbackReceivedEvent): Promise<void> {
@@ -610,6 +657,7 @@ export class NotificationService implements OnModuleDestroy {
         body: "note" in label ? label.note : reminder.reason[label.reason],
       }),
       { type: NotificationType.REMINDER_DUE, reminderId: event.reminderId },
+      null,
     );
   }
 
@@ -640,8 +688,7 @@ export class NotificationService implements OnModuleDestroy {
     //
     // Hors contexte tenant (aucun acteur), on émet : c'est le cas d'un déclencheur système, où
     // personne n'a « fait » l'action.
-    const actor = this.cls.get<TenantContext | undefined>(TENANT_CLS_KEY);
-    if (actor?.userId === event.recipientId) {
+    if (this.isActor(event.recipientId)) {
       this.logger.debug(
         { recipientId: event.recipientId, type: event.type },
         "Notification vers soi-même ignorée (auto-coaching)",
@@ -653,13 +700,63 @@ export class NotificationService implements OnModuleDestroy {
       ...event,
       entityType: NOTIFICATION_ENTITY_TYPE[event.type],
     };
-    if (channels.trace) await this.persist(record);
+    const line = channels.trace ? await this.persist(record) : null;
     if (channels.push) {
-      this.deliverLater(
-        this.push(event.recipientId, text, pushPayloadOf(event.type, event.entityId)),
-      );
+      // Le push porte l'id de sa ligne (#98) : le toucher la marque lue, comme un clic au centre.
+      const data = pushPayloadOf(event.type, event.entityId, line?.id ?? null);
+      if (isPlanChange(event.type)) {
+        this.deliverLater(
+          this.inCycleTurn(event, () => this.pushPlanChange(event, text, data, line)),
+        );
+      } else {
+        this.deliverLater(this.push(event.recipientId, text, data, null));
+      }
     }
     if (channels.trace) this.deliverLater(this.email(record));
+  }
+
+  /**
+   * Fait attendre au push d'un cycle que le précédent du même cycle, chez le même destinataire,
+   * soit parti ou ait échoué. Sans ce tour, la boucle d'`announce` — plusieurs émissions dans une
+   * même requête — et deux retouches rapprochées liraient toutes la rafale avant qu'aucun push ne
+   * soit daté, et pousseraient toutes. Avec lui, un push qui traîne chez Expo retarde les suivants
+   * sans les faire taire : ils décident une fois son sort connu.
+   */
+  private inCycleTurn(event: NotificationEvent, task: () => Promise<void>): Promise<void> {
+    const key = `${event.recipientId}:${event.entityId}`;
+    const turn = (this.cycleTurns.get(key) ?? Promise.resolve()).then(task);
+    const done = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.cycleTurns.set(key, done);
+    void done.then(() => {
+      if (this.cycleTurns.get(key) === done) this.cycleTurns.delete(key);
+    });
+    return turn;
+  }
+
+  /**
+   * Un ajustement qui prolonge une rafale déjà annoncée laisse sa trace sans pousser (#98) : le
+   * centre garde une ligne par ajustement, seul le téléphone ne vibre qu'une fois. Lu à son tour,
+   * donc après le push précédent du cycle. La diffusion et le report poussent toujours, et ouvrent
+   * une rafale à leur tour.
+   */
+  private async pushPlanChange(
+    event: NotificationEvent,
+    text: PushTextOf,
+    data: PushPayload,
+    line: WrittenLine | null,
+  ): Promise<void> {
+    if (isBurstAdjustment(event.type) && (await this.continuesBurst(event))) {
+      return;
+    }
+    await this.push(event.recipientId, text, data, line);
+  }
+
+  /** Le destinataire est-il l'acteur de la requête ? Jamais hors contexte tenant (déclencheur système). */
+  private isActor(userId: string): boolean {
+    return this.cls.get<TenantContext | undefined>(TENANT_CLS_KEY)?.userId === userId;
   }
 
   /**
@@ -747,15 +844,47 @@ export class NotificationService implements OnModuleDestroy {
     }
   }
 
-  private async persist(record: NotificationRecord): Promise<void> {
+  /**
+   * La ligne écrite, et l'heure de l'API à laquelle elle l'a été — `null` si l'écriture a échoué,
+   * le push partant alors sans elle.
+   */
+  private async persist(record: NotificationRecord): Promise<WrittenLine | null> {
+    const writtenAt = new Date();
     try {
-      await this.prisma.notification.create({ data: record });
+      const { id } = await this.prisma.notification.create({
+        data: record,
+        select: { id: true },
+      });
+      return { id, writtenAt };
     } catch (error) {
       // Règle 2 : l'action métier a déjà réussi et commité — on journalise, on rend la main.
       this.logger.error(
         { err: error, recipientId: record.recipientId, type: record.type },
         "Échec d'enregistrement de la notification",
       );
+      return null;
+    }
+  }
+
+  /**
+   * Date le départ du push d'une ligne de cycle (#98) : Expo a accepté au moins un envoi. C'est
+   * ce qui ouvre une rafale d'ajustements — une ligne dont le push n'est jamais parti (aucun
+   * appareil, Expo en panne, API arrêtée avant l'envoi) ne fait taire personne.
+   *
+   * La date est celle de l'ÉCRITURE de la ligne, pas de l'acceptation : une lecture au centre
+   * postérieure à la ligne compte comme postérieure au push, même si elle a devancé Expo. Horloge
+   * de l'API, comme `readAt`, à quoi elle se compare. Un échec se journalise et ne remonte pas
+   * (règle 2) : le push est parti, l'ajustement suivant poussera aussi.
+   */
+  private async markPushed(line: WrittenLine): Promise<void> {
+    try {
+      await this.prisma.notification.update({
+        where: { id: line.id },
+        data: { pushedAt: line.writtenAt },
+        select: { id: true },
+      });
+    } catch (error) {
+      this.logger.error({ err: error, notificationId: line.id }, "Départ du push non daté");
     }
   }
 
@@ -785,7 +914,12 @@ export class NotificationService implements OnModuleDestroy {
    * Le texte est composé ICI, dans la langue du destinataire (#937) — lue à l'envoi, et seulement
    * quand un appareil attend : le cas courant d'un compte sans appareil ne coûte pas de lecture.
    */
-  private async push(userId: string, text: PushTextOf, data: PushPayload): Promise<void> {
+  private async push(
+    userId: string,
+    text: PushTextOf,
+    data: PushPayload,
+    burstLine: WrittenLine | null,
+  ): Promise<void> {
     try {
       const tokens = await this.prisma.pushToken.findMany({ where: { userId } });
       // Un token stocké peut avoir été invalidé côté Expo depuis : on filtre avant l'envoi.
@@ -808,6 +942,9 @@ export class NotificationService implements OnModuleDestroy {
       const tickets: ExpoPushTicket[] = [];
       for (const chunk of chunks) {
         tickets.push(...(await this.expo.sendPushNotificationsAsync(chunk)));
+      }
+      if (burstLine != null && tickets.some((ticket) => ticket.status === "ok")) {
+        await this.markPushed(burstLine);
       }
       await this.handleTickets(userId, valid, tickets);
     } catch (error) {
@@ -879,8 +1016,9 @@ export class NotificationService implements OnModuleDestroy {
 /**
  * Le type, s'il fait partie de ceux qu'on envoie par e-mail — `null` sinon.
  *
- * Les trois ajustements de cycle n'y sont pas : ils arrivent par rafales et rien ne les groupe
- * (dette N-6). La liste vit dans `@cmv/shared` parce que l'écran de réglages la rend aussi.
+ * Les ajustements de cycle n'y sont pas : ils arrivent par rafales, et #98 n'en a groupé que le
+ * push — l'e-mail suit la trace, une ligne par ajustement. La liste vit dans `@cmv/shared` parce
+ * que l'écran de réglages la rend aussi.
  */
 function emailableType(type: PersistedNotificationType): EmailableNotificationType | null {
   return EMAILABLE_NOTIFICATION_TYPES.find((emailable) => emailable === type) ?? null;

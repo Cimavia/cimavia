@@ -42,7 +42,7 @@ export type DosageSessionInput = z.infer<typeof dosageSessionSchema>;
 
 /**
  * « Enregistrer » de Dosage : les copies dont une valeur a changé, en une écriture — et une seule
- * annonce à l'athlète si le Plan est diffusé (N-6).
+ * annonce à l'athlète si le Plan est diffusé : une ligne au centre, et non une par séance.
  */
 export const scheduledDosageInputSchema = z
   .object({ sessions: z.array(dosageSessionSchema).min(1).max(COMPOSITION_MAX_SESSIONS) })

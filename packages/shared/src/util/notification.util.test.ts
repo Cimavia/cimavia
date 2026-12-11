@@ -14,6 +14,7 @@ import {
   notificationOpeningCapability,
   notificationSubject,
   notificationTypesOf,
+  pushNotificationIdOf,
   pushPayloadOf,
   pushTargetOf,
 } from "./notification.util";
@@ -291,7 +292,7 @@ describe("pushPayloadOf / pushTargetOf", () => {
   const persisted = Object.keys(NOTIFICATION_ENTITY_TYPE) as PersistedNotificationType[];
 
   it.each(persisted)("%s : la cible écrite est la cible relue", (type) => {
-    expect(pushTargetOf(pushPayloadOf(type, "id-1"))).toEqual({
+    expect(pushTargetOf(pushPayloadOf(type, "id-1", "notif-1"))).toEqual({
       type,
       entityType: NOTIFICATION_ENTITY_TYPE[type],
       entityId: "id-1",
@@ -324,7 +325,7 @@ describe("pushPayloadOf / pushTargetOf", () => {
   };
 
   it.each(persisted)("%s garde sa clé d'id historique", (type) => {
-    expect(pushPayloadOf(type, "id-1")).toEqual({ type, [HISTORICAL_ID_KEY[type]]: "id-1" });
+    expect(pushPayloadOf(type, "id-1", null)).toEqual({ type, [HISTORICAL_ID_KEY[type]]: "id-1" });
   });
 
   it("relit un rappel dû sans sa cible", () => {
@@ -363,5 +364,36 @@ describe("pushPayloadOf / pushTargetOf", () => {
     ["une charge qui n'est pas un objet", "PLAN_PUBLISHED"],
   ])("ne relit rien d'%s", (_, data) => {
     expect(pushTargetOf(data)).toBeNull();
+  });
+});
+
+/**
+ * #98 : le push touché marque lue la ligne qu'il annonce. La clé est écrite EN LITTÉRAL, pour la
+ * même raison que `HISTORICAL_ID_KEY` : une app installée la lit sous ce nom.
+ */
+describe("pushNotificationIdOf", () => {
+  it("relit la ligne annoncée sous sa clé historique", () => {
+    const payload = pushPayloadOf(NotificationType.PLAN_SESSION_ADDED, "plan-1", "notif-1");
+    expect(payload).toEqual({
+      type: NotificationType.PLAN_SESSION_ADDED,
+      planId: "plan-1",
+      notificationId: "notif-1",
+    });
+    expect(pushNotificationIdOf(payload)).toBe("notif-1");
+  });
+
+  it("n'écrit pas la clé d'un push sans trace", () => {
+    const payload = pushPayloadOf(NotificationType.MESSAGE_RECEIVED, "conv-1", null);
+    expect(Object.keys(payload)).not.toContain("notificationId");
+    expect(pushNotificationIdOf(payload)).toBeNull();
+  });
+
+  it.each([
+    ["un rappel dû", { type: NotificationType.REMINDER_DUE, reminderId: "r-1" }],
+    ["une id qui n'est pas une chaîne", { type: "PLAN_UPDATED", notificationId: 42 }],
+    ["une charge absente", null],
+    ["une charge qui n'est pas un objet", "notif-1"],
+  ])("rend null pour %s", (_, data) => {
+    expect(pushNotificationIdOf(data)).toBeNull();
   });
 });

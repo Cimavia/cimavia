@@ -173,6 +173,7 @@ l'[index](../dette-technique.md).
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
 | ~~N-2~~ | ~~**Aucune rétention ni purge** : la table `notification` grossit indéfiniment.~~ | ✅ | résolue en **#76** (avec #107) — les lues partent six mois après leur lecture, au tick ; une non-lue reste |
+| ~~N-6~~ | ~~**Aucun groupement des ajustements de cycle** : ajouter trois séances à un cycle diffusé produit trois notifications.~~ | ✅ | résolue pour le push en [#98](https://github.com/Cimavia/cimavia/issues/98) — une rafale d'ajustements d'un même cycle ne vibre qu'une fois : dix minutes au plus de silence après un push parti, réarmées dès qu'une ligne du cycle est lue (toucher le push suffit) ; la trace garde une ligne par ajustement |
 | ~~N-11~~ | ~~**Le push Android s'affiche sous un canal nommé en anglais** (règle dure n°6) : l'API n'envoie pas de `channelId`, et `expo-notifications` range la notification dans son canal de repli, « Miscellaneous ».~~ | ✅ | résolue en **#891** — l'API envoie `PUSH_CHANNEL_ID` (`@cmv/shared`), l'app pose ce canal sous le nom traduit « Activité » / « Activity », en reprenant les réglages du canal de repli (importance, vibration, visibilité), et ne retire ce dernier qu'une fois qu'aucune notification affichée ne peut y vivre |
 
 ### Post-MVP — Rappels ([#38](https://github.com/Cimavia/cimavia/issues/38))
