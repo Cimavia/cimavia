@@ -44,6 +44,12 @@ const BUSY_MESSAGE = "Ton compte vient d'être utilisé ailleurs : réessaie dan
 type ErasedUser = { name: string; email: string; locale: string };
 
 /**
+ * Ce qui sépare les deux effacements : celui d'un compte dont l'adresse est prouvée — son titulaire,
+ * ou l'opérateur à sa demande —, et la purge d'un compte jamais confirmé (#944), qui n'a rien prouvé.
+ */
+type ErasureMode = { notify: boolean; addressProven: boolean };
+
+/**
  * Efface un compte et tout ce qui s'y rattache (#256). Le seul chemin de suppression d'un `User` :
  * `/delete-user` de Better Auth reste fermé, il retire la session et le mot de passe avant la ligne,
  * sans transaction, et un échec laisserait un compte vivant dont personne ne peut plus se servir.
@@ -83,7 +89,7 @@ export class AccountErasureService {
     }
     // Avant l'effacement : un « réessaie » (409) avec le bon mot de passe n'est pas un essai perdu.
     this.attempts.clear(userId);
-    await this.removeAccount(userId, true);
+    await this.removeAccount(userId, { notify: true, addressProven: true });
     // Sans l'attendre : le compte est parti, un stockage lent n'a pas à retenir la réponse.
     void this.purge.drainSafely();
   }
@@ -94,30 +100,71 @@ export class AccountErasureService {
    * prévenue, et un second message annoncerait un événement qu'elle n'a pas provoqué.
    */
   async erase(userId: string, { notify = true }: { notify?: boolean } = {}): Promise<void> {
-    await this.removeAccount(userId, notify);
+    await this.removeAccount(userId, { notify, addressProven: true });
     // Attendue ici : la commande ferme ensuite la connexion à la base.
     await this.purge.drainSafely();
   }
 
-  private async removeAccount(userId: string, notify: boolean): Promise<void> {
+  /**
+   * Un compte dont l'adresse n'a jamais été confirmée (#944), que la purge du tick efface. Rend
+   * `false` s'il n'y avait plus rien à effacer : parti entre-temps, ou **confirmé** entre-temps.
+   *
+   * Trois différences avec `erase`, qui tiennent toutes à l'adresse jamais prouvée :
+   * - **les invitations adressées à cette adresse restent** (`readErasureFootprint`) : elles
+   *   appartiennent au Coach qui les a envoyées, et à qui possède vraiment l'adresse ;
+   * - **aucun e-mail** : il partirait chez quelqu'un qui n'a peut-être jamais rien demandé ;
+   * - **le compte ne part que s'il n'est toujours pas confirmé**, vérifié par la suppression même
+   *   (`eraseRows`) : un lien ouvert entre la sélection du tick et ici garde le compte, et tout ce
+   *   que la transaction avait déjà retiré revient.
+   *
+   * Ni copie figée ni objet stocké en pratique : sans adresse confirmée, aucune session ne s'ouvre
+   * (#270). La file des objets se vide au tick suivant.
+   */
+  async eraseUnverified(userId: string): Promise<boolean> {
+    try {
+      await this.removeAccount(userId, { notify: false, addressProven: false });
+      return true;
+    } catch (error) {
+      if (error instanceof NotFoundException) return false;
+      throw error;
+    }
+  }
+
+  private async removeAccount(userId: string, mode: ErasureMode): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { name: true, email: true, locale: true },
+      select: { name: true, email: true, locale: true, emailVerified: true },
     });
     if (user == null) throw new NotFoundException("Compte introuvable");
+    // Confirmé : la purge n'a rien à faire ici, et pas même figer les citations des autres Coachs.
+    // `eraseRows` le revérifie, pour une confirmation qui arriverait après cette lecture.
+    if (!mode.addressProven && user.emailVerified) {
+      throw new NotFoundException("Compte confirmé : hors de la purge");
+    }
 
     await this.freezeForeignCitations(userId);
     // Une séance a pu citer un exercice depuis la copie : la clé étrangère refuse et rien n'est
     // parti. Rejouer suffit, la copie étant idempotente.
     await explainForeignKeyViolation(
-      () => this.prisma.$transaction((tx) => this.eraseRows(tx, userId, user), ERASURE_TRANSACTION),
+      () =>
+        this.prisma.$transaction(
+          (tx) => this.eraseRows(tx, userId, user, mode.addressProven),
+          ERASURE_TRANSACTION,
+        ),
       () => Promise.reject(new ConflictException(BUSY_MESSAGE)),
     );
 
+    if (!mode.addressProven) {
+      // Pas `account.erased` : ce journal-là se rejoue à la main après une restauration, par
+      // `erase`, qui emporterait les invitations adressées. Un compte restauré encore non
+      // confirmé, la purge du tick l'efface de nouveau d'elle-même.
+      this.logger.info({ userId }, "account.unverified-erased");
+      return;
+    }
     // Avant tout le reste, et l'id seul : c'est ce journal qui permet de rejouer la suppression
     // après une restauration.
     this.logger.info({ userId }, "account.erased");
-    if (notify) await this.mailer.send({ to: user.email, locale: user.locale });
+    if (mode.notify) await this.mailer.send({ to: user.email, locale: user.locale });
   }
 
   private async passwordMatches(userId: string, password: string): Promise<boolean> {
@@ -163,8 +210,9 @@ export class AccountErasureService {
     tx: Prisma.TransactionClient,
     userId: string,
     user: ErasedUser,
+    addressProven: boolean,
   ): Promise<void> {
-    const footprint = await readErasureFootprint(tx, userId, user.email);
+    const footprint = await readErasureFootprint(tx, userId, addressProven ? user.email : null);
 
     // Sans clé étrangère vers leur entité : aucune cascade ne les emporterait.
     for (const entityType of Object.values(NotificationEntityType)) {
@@ -191,8 +239,12 @@ export class AccountErasureService {
     // AVANT le compte : `SessionExercise.exerciseId` est en `Restrict`, et ses propres séances
     // citent ses propres exercices.
     await tx.session.deleteMany({ where: { coachId: userId } });
-    const { count } = await tx.user.deleteMany({ where: { id: userId } });
-    // Un double envoi : l'autre requête vient de tout effacer, celle-ci n'a plus rien à faire.
+    // Un compte non confirmé ne part que s'il l'est encore : la ligne verrouillée, Postgres relit
+    // `emailVerified` après la confirmation qui l'a devancé, et ne trouve plus rien à supprimer.
+    const unconfirmed = addressProven ? {} : { emailVerified: false };
+    const { count } = await tx.user.deleteMany({ where: { id: userId, ...unconfirmed } });
+    // Un double envoi : l'autre requête vient de tout effacer, celle-ci n'a plus rien à faire. Ou
+    // le compte a été confirmé : la levée annule la transaction, rien n'est parti.
     if (count === 0) throw new NotFoundException("Compte introuvable");
     await this.resetGroupActivity(tx, footprint.groupConversationIds);
 

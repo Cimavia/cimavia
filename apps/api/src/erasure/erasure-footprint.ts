@@ -32,11 +32,16 @@ const FILED = { storagePath: { not: null } } as const;
  *
  * Une requête par capacité, jamais un `OR` entre elles (règle n°1) : un compte qui est à la fois
  * coach et athlète a deux empreintes, qui s'additionnent.
+ *
+ * `provenEmail` est l'adresse du compte, **si elle a été prouvée** : elle relie les invitations
+ * qu'on lui a adressées. `null` pour un compte jamais confirmé (#944) — rien ne dit que l'adresse
+ * est la sienne, et l'invitation qu'un Coach y a envoyée appartient à ce Coach et à la personne
+ * qui la possède vraiment : elle reste.
  */
 export async function readErasureFootprint(
   tx: Tx,
   userId: string,
-  email: string,
+  provenEmail: string | null,
 ): Promise<ErasureFootprint> {
   const plans = [
     ...(await tx.plan.findMany({ where: { coachId: userId }, select: ID_ONLY })),
@@ -49,7 +54,7 @@ export async function readErasureFootprint(
   });
   const invoices = await readInvoices(tx, userId);
   const conversations = await readConversations(tx, userId);
-  const invitationIds = await readInvitationIds(tx, userId, email);
+  const invitationIds = await readInvitationIds(tx, userId, provenEmail);
   // Ses liens, des deux côtés : la notification d'une rupture (#909) porte son nom chez l'autre.
   const links = [
     ...(await tx.coachAthlete.findMany({ where: { coachId: userId }, select: ID_ONLY })),
@@ -104,7 +109,11 @@ async function readConversations(tx: Tx, userId: string) {
   return { direct: ofKind("DIRECT"), group: ofKind("GROUP") };
 }
 
-async function readInvitationIds(tx: Tx, userId: string, email: string): Promise<string[]> {
+async function readInvitationIds(
+  tx: Tx,
+  userId: string,
+  provenEmail: string | null,
+): Promise<string[]> {
   const owned: Prisma.InvitationWhereInput[] = [
     { coachId: userId },
     { organizationId: userId },
@@ -114,13 +123,14 @@ async function readInvitationIds(tx: Tx, userId: string, email: string): Promise
   for (const where of owned) {
     for (const { id } of await tx.invitation.findMany({ where, select: ID_ONLY })) ids.add(id);
   }
+  if (provenEmail == null) return [...ids];
   // Celles adressées à ce compte, reliées par la seule adresse. Recomparées ici : `insensitive`
   // devient un ILIKE, où le `_` d'une adresse est un joker qui viserait l'invitation d'un autre.
   const addressed = await tx.invitation.findMany({
-    where: { email: { equals: email, mode: "insensitive" } },
+    where: { email: { equals: provenEmail, mode: "insensitive" } },
     select: { id: true, email: true },
   });
-  const expected = email.toLowerCase();
+  const expected = provenEmail.toLowerCase();
   for (const row of addressed) if (row.email.toLowerCase() === expected) ids.add(row.id);
   return [...ids];
 }

@@ -13,19 +13,27 @@ import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { AccountErasureService } from "./account-erasure.service";
 import type { ErasureAttemptsService } from "./erasure-attempts.service";
 
-const USER = { name: "Camille", email: "c@cmv.test", locale: "fr" };
+const USER = { name: "Camille", email: "c@cmv.test", locale: "fr", emailVerified: false };
 
-/** Une transaction sur une base vide : `deleted` lignes `User` retirées. */
+/** Une transaction sur une base vide : `deleted` lignes `User` retirées. Chaque table est espionnée. */
 function emptyTx(deleted: number) {
-  const table = {
-    findMany: async () => [],
-    findFirst: async () => null,
-    findUnique: async () => null,
-    updateMany: async () => ({ count: 0 }),
-    createMany: async () => ({ count: 0 }),
-    deleteMany: async () => ({ count: deleted }),
+  const spyTable = () => ({
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
+    findUnique: vi.fn().mockResolvedValue(null),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: deleted }),
+  });
+  const tables = new Map<PropertyKey, ReturnType<typeof spyTable>>();
+  const tableOf = (model: PropertyKey) => {
+    const table = tables.get(model) ?? spyTable();
+    tables.set(model, table);
+    return table;
   };
-  return new Proxy({}, { get: () => table });
+  // Les deux tables que les tests relisent ; toutes les autres répondent pareil.
+  type Spied = Record<"user" | "invitation", ReturnType<typeof spyTable>>;
+  return new Proxy({}, { get: (_target, model) => tableOf(model) }) as Spied;
 }
 
 function serviceWith(options: {
@@ -67,7 +75,7 @@ function serviceWith(options: {
     { instance: { $context: Promise.resolve({ password: { verify } }) } } as unknown as AuthService,
     logger as unknown as PinoLogger,
   );
-  return { service, purge, mailer, attempts, verify, prisma, logger };
+  return { service, purge, mailer, attempts, verify, prisma, logger, tx };
 }
 
 const REJECTED = expect.objectContaining({ status: HttpStatus.FORBIDDEN });
@@ -141,5 +149,54 @@ describe("AccountErasureService.erase", () => {
     });
     await service.erase("u");
     expect(purged).toBe(true);
+  });
+});
+
+describe("AccountErasureService.eraseUnverified (#944)", () => {
+  it("efface sans e-mail ni journal de rejeu, et seulement un compte encore non confirmé", async () => {
+    const { service, mailer, logger, tx } = serviceWith({});
+    await expect(service.eraseUnverified("u")).resolves.toBe(true);
+    expect(tx.user.deleteMany).toHaveBeenCalledWith({
+      where: { id: "u", emailVerified: false },
+    });
+    expect(mailer.send).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith({ userId: "u" }, "account.unverified-erased");
+    expect(logger.info).not.toHaveBeenCalledWith(expect.anything(), "account.erased");
+  });
+
+  it("ne cherche pas les invitations adressées : l'adresse n'est pas la sienne", async () => {
+    const { service, tx } = serviceWith({});
+    await service.eraseUnverified("u");
+    for (const [args] of tx.invitation.findMany.mock.calls) {
+      expect(args.where).not.toHaveProperty("email");
+    }
+  });
+
+  it("rend false, sans lever, pour un compte confirmé ou parti entre-temps", async () => {
+    await expect(serviceWith({ deleted: 0 }).service.eraseUnverified("u")).resolves.toBe(false);
+    await expect(serviceWith({ user: null }).service.eraseUnverified("u")).resolves.toBe(false);
+  });
+
+  it("ne touche à rien pour un compte déjà confirmé, pas même aux citations des autres", async () => {
+    const { service, prisma } = serviceWith({ user: { ...USER, emailVerified: true } });
+    await expect(service.eraseUnverified("u")).resolves.toBe(false);
+    expect(prisma.sessionExercise.findMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("laisse remonter tout autre échec", async () => {
+    const { service } = serviceWith({ transaction: () => Promise.reject(new Error("base")) });
+    await expect(service.eraseUnverified("u")).rejects.toThrow("base");
+  });
+});
+
+describe("AccountErasureService.erase garde le comportement d'un compte prouvé", () => {
+  it("cherche les invitations adressées à l'adresse, et supprime sans condition de confirmation", async () => {
+    const { service, tx } = serviceWith({});
+    await service.erase("u");
+    expect(tx.user.deleteMany).toHaveBeenCalledWith({ where: { id: "u" } });
+    expect(tx.invitation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { email: { equals: USER.email, mode: "insensitive" } } }),
+    );
   });
 });
