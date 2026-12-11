@@ -140,16 +140,18 @@ describe("createAuth — vérification d'adresse (#270)", () => {
     function setup() {
       const notifyExistingAccount = vi.fn<AuthConfig["notifyExistingAccount"]>();
       const deleteMany = vi.fn(() => Promise.resolve({ count: 1 }));
-      const prisma = { account: { deleteMany } } as unknown as PrismaClient;
+      const updateMany = vi.fn(() => Promise.resolve({ count: 1 }));
+      const prisma = { account: { deleteMany }, user: { updateMany } } as unknown as PrismaClient;
       const notify = authWith({ notifyExistingAccount }, prisma).options.emailAndPassword
         ?.onExistingUserSignUp;
-      return { notifyExistingAccount, deleteMany, notify };
+      return { notifyExistingAccount, deleteMany, updateMany, notify };
     }
 
     it("prévient le propriétaire d'un compte confirmé, sans y toucher", async () => {
-      const { notifyExistingAccount, deleteMany, notify } = setup();
+      const { notifyExistingAccount, deleteMany, updateMany, notify } = setup();
       await notify?.({ user: { id: "u1", email: "a@cmv.test", emailVerified: true } as never });
       expect(deleteMany).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
       expect(notifyExistingAccount).toHaveBeenCalledExactlyOnceWith({
         to: "a@cmv.test",
         locale: null,
@@ -173,13 +175,27 @@ describe("createAuth — vérification d'adresse (#270)", () => {
     });
 
     /**
+     * La purge des comptes non confirmés (#944) compte depuis là : le propriétaire a 7 jours pour
+     * suivre l'avis, quel que soit l'âge du compte pris.
+     */
+    it("date le compte jamais confirmé de cette inscription", async () => {
+      const { updateMany, notify } = setup();
+      await notify?.({ user: { id: "u1", email: "a@cmv.test", emailVerified: false } as never });
+      expect(updateMany).toHaveBeenCalledExactlyOnceWith({
+        where: { id: "u1", emailVerified: false },
+        data: { updatedAt: expect.any(Date) },
+      });
+    });
+
+    /**
      * L'avis part sans être attendu (#924), l'effacement non : la réponse ne doit pas arriver avant
      * lui — une connexion relancée aussitôt avec l'ancien mot de passe passerait encore.
      */
     it("ne rend la main qu'une fois le mot de passe effacé", async () => {
       let erase: () => void = () => undefined;
       const deleteMany = vi.fn(() => new Promise<void>((resolve) => (erase = resolve)));
-      const prisma = { account: { deleteMany } } as unknown as PrismaClient;
+      const updateMany = vi.fn(() => Promise.resolve({ count: 1 }));
+      const prisma = { account: { deleteMany }, user: { updateMany } } as unknown as PrismaClient;
       const notify = authWith({}, prisma).options.emailAndPassword?.onExistingUserSignUp;
       let answered = false;
 

@@ -326,11 +326,20 @@ export function createAuth(prisma: PrismaClient, config: AuthConfig) {
        * plus, à l'écriture près (dette AV-2) : l'avis part sans être attendu (#924), comme le lien
        * d'une adresse neuve. L'effacement, lui, reste attendu : il a eu lieu quand la réponse
        * arrive. S'il échoue, Better Auth journalise l'erreur et répond quand même 200, sans avis —
-       * le mot de passe du tiers survit (dette AV-5).
+       * le mot de passe du tiers survit, jusqu'à la purge du compte (#944).
+       *
+       * Le compte est aussi DATÉ de cette inscription (`updatedAt`) : la purge des comptes non
+       * confirmés compte ses 7 jours depuis là. Sans quoi le propriétaire, invité par l'avis à passer
+       * par « mot de passe oublié » au sixième jour d'un compte pris, le verrait effacé avant d'avoir
+       * reçu le lien — et la demande, muette pour une adresse inconnue, ne lui dirait rien.
        */
       onExistingUserSignUp: async ({ user }) => {
         if (!user.emailVerified) {
           await prisma.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
+          await prisma.user.updateMany({
+            where: { id: user.id, emailVerified: false },
+            data: { updatedAt: new Date() },
+          });
         }
         await detach(
           () =>

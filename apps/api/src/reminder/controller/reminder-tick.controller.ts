@@ -2,6 +2,7 @@ import type { ReminderTickResultDto } from "@cmv/shared";
 import { Controller, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
+import { ExpiredDataRetentionService } from "../../erasure/service/expired-data-retention.service";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { NotificationRetentionService } from "../../notification/service/notification-retention.service";
 import { NoRateLimit } from "../../rate-limit/rate-limit.policy";
@@ -37,6 +38,7 @@ export class ReminderTickController {
     private readonly tick: ReminderTickService,
     private readonly purge: ObjectPurgeService,
     private readonly notificationRetention: NotificationRetentionService,
+    private readonly expiredData: ExpiredDataRetentionService,
   ) {}
 
   /**
@@ -55,6 +57,10 @@ export class ReminderTickController {
    * La rétention des notifications lues (#76) passe en dernier : les rappels sont déjà partis
    * quand elle s'exécute. Elle peut échouer, elle — le job rouge le dira au passage suivant, sans
    * qu'aucun rappel n'ait attendu une purge.
+   *
+   * Les données périmées (#944) suivent, pour la même raison : invitations sans suite, sessions
+   * expirées, comptes jamais confirmés. Les objets d'un compte effacé ici rejoignent la file, que le
+   * passage suivant vide.
    */
   @Post("tick")
   @HttpCode(HttpStatus.OK)
@@ -63,6 +69,7 @@ export class ReminderTickController {
     const purgedObjects = await this.purge.drainSafely();
     const reminders = await this.tick.run(now);
     const purgedNotifications = await this.notificationRetention.purgeRead(now);
-    return { ...reminders, purgedObjects, purgedNotifications };
+    const expired = await this.expiredData.purge(now);
+    return { ...reminders, purgedObjects, purgedNotifications, ...expired };
   }
 }
