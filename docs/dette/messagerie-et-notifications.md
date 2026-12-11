@@ -54,6 +54,7 @@ liste des domaines vivent dans l'index.
 | N-10 | **Le filtre par catégorie n'a pas d'index dédié** (#694) : `type IN (…)` trié par date parcourt l'index `(recipientId, createdAt)` jusqu'à trouver 50 lignes du type demandé. Pour une catégorie rare chez un destinataire qui a beaucoup reçu, c'est toutes ses lignes — quelques milliers au plus aujourd'hui, et la purge des lues à six mois ([#76](https://github.com/Cimavia/cimavia/issues/76)) borne désormais ce qu'il garde. | 🟢 | — *(déclencheur : une lecture filtrée lente en observabilité ; la sortie est un index `(recipientId, type, createdAt)`)* |
 | N-12 | **La purge des notifications lues parcourt toute la table** (#76) : `readAt < seuil`, chez tous les destinataires, ne s'appuie sur aucun index — `(recipientId, readAt)` commence par le destinataire. Un parcours séquentiel par tick horaire, sans conséquence au volume de la bêta. | 🟢 | — *(déclencheur : un tick qui ralentit, ou une table `notification` volumineuse ; la sortie est un index partiel sur `readAt` des seules lues)* |
 | N-13 | **Le push n'a pas de délai maximum** : `expo-server-sdk` appelle le `fetch` d'undici sans délai réglé, jusqu'à ~300 s avant les en-têtes. Depuis #350, aucune requête d'utilisateur ne l'attend plus ; restent le tick des rappels, qui attend chaque push — le `curl` du cron abandonne à 60 s et le job sort en échec —, et l'arrêt de l'API, que seul l'arrêt forcé du conteneur borne alors. | 🟢 | — *(déclencheur : un tick ou un arrêt bloqué sur Expo en observabilité ; la sortie est un `httpAgent` undici à délais courts passé au client Expo)* |
+| N-14 | **La rafale d'ajustements n'a pas d'index dédié** (#98) : sa lecture passe par l'index du destinataire et parcourt toutes ses lignes. La purge (#76) n'enlève que les lues, et chaque ajustement muet ajoute une non-lue : un athlète qui n'ouvre jamais son centre ne cesse d'en accumuler. | 🟢 | — *(déclencheur : une lecture de rafale lente en observabilité ; la sortie est un index `(recipientId, entityId)`, créé `CONCURRENTLY` hors transaction)* |
 
 *Résolues, à l'[archive](archive.md) : N-2, N-6, N-11.*
 
@@ -136,11 +137,16 @@ liste des domaines vivent dans l'index.
 >   retirée est la seule trace qui en reste ; et une ligne de plus au centre ne coûte rien, une
 >   vibration de plus si. Le push ne ment donc jamais sur la nature de l'ajustement — il annonce le
 >   premier pour ce qu'il est, et l'athlète qui l'ouvre voit l'état COURANT.
-> - **C'est un push, pas une trace, qui ouvre la rafale.** Une ligne poussée naît datée
->   (`pushedAt`), dans la requête : l'ajustement qui la suit de près doit voir la rafale avant que
->   le push parte, après la réponse — et `announce` émet plusieurs fois dans une même requête.
->   Un push qui ne part finalement pas (aucun appareil, Expo refuse) retire sa date : un cycle
->   diffusé avant que l'athlète installe l'app ne fait taire personne.
+> - **C'est un push PARTI qui ouvre la rafale, et la décision se prend à son tour.** La ligne
+>   n'est datée (`pushedAt`) qu'une fois qu'Expo a accepté son push : un cycle diffusé avant que
+>   l'athlète installe l'app, un push refusé ou perdu dans un arrêt de l'API ne font taire
+>   personne. Le push d'un cycle attend donc que le précédent du même cycle soit parti ou ait
+>   échoué, puis lit la rafale — sans ce tour, la boucle d'`announce` (plusieurs émissions dans une
+>   même requête) et deux retouches rapprochées liraient toutes une rafale encore vide. Une
+>   première version datait la ligne dès son écriture, et retirait la date si rien ne partait :
+>   écartée, un push qui traînait ou un arrêt de l'API taisait la rafale entière.
+> - **La date est celle de l'écriture de la ligne**, posée à l'acceptation : une lecture au centre
+>   postérieure à la ligne compte, même si elle a devancé Expo.
 > - **La fenêtre est fixe, comptée depuis ce push.** Les ajustements muets ne la prolongent pas :
 >   au plus dix minutes sans vibration, même pour un coach qui remanie une heure durant. Une
 >   fenêtre glissante l'aurait fait taire tout ce temps.
@@ -154,13 +160,15 @@ liste des domaines vivent dans l'index.
 >   vibration.
 >
 > **Ce qui reste assumé** : un athlète qui ouvre l'app sans toucher la notification n'a rien lu
-> pour le serveur, et peut manquer jusqu'à dix minutes d'ajustements — le centre les porte. Un
-> push accepté par Expo puis perdu en route compte comme parti (**N-7**). Un push qu'Expo refuse
-> tait les ajustements qui le suivent avant le retrait de sa date — une poignée de secondes. Deux
-> ajustements validés au même instant lisent chacun une rafale vide et poussent tous les deux. Le
-> collage dans un cycle diffusé reste refusé (« Tranché en #4 », [planifications](planifications.md)),
-> et l'e-mail des ajustements reste fermé : #98 ne les rouvre pas, la trace fait toujours une
-> ligne par séance.
+> pour le serveur, et peut manquer jusqu'à dix minutes d'ajustements — le centre les porte. Toucher
+> un push dont la ligne était DÉJÀ lue ne la redate pas, et ne réarme donc rien. Un push accepté
+> par Expo puis perdu en route compte comme parti (**N-7**). Le tour de cycle vit dans la mémoire
+> du processus : deux instances de l'API ne se voient pas, et deux retouches traitées chacune sur
+> l'une poussent toutes les deux ; un push qui traîne chez Expo retarde d'autant les suivants du
+> cycle (**N-13**), sans les faire taire. La lecture n'a pas d'index dédié (**N-14**). Le collage
+> dans un cycle diffusé reste refusé (« Tranché en #4 », [planifications](planifications.md)), et
+> l'e-mail des ajustements reste fermé : #98 ne les rouvre pas, la trace fait toujours une ligne
+> par séance.
 
 > **Tranché en #66** (les réglages sont une SECTION, pas un écran) : l'issue annonçait, côté
 > mobile, de « donner enfin une destination à la ligne Notifications » de la maquette
