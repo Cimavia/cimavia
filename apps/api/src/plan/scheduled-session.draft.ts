@@ -71,7 +71,6 @@ export async function buildSessionDraft(
       exercise: {
         sourceExerciseId: exercise.id,
         title: exercise.title,
-        description: exercise.description,
         // La consigne vient de la BIBLIOTHÈQUE : elle n'est pas surchargeable au niveau séance,
         // donc la séance n'en garde aucune copie. Elle se fige ici, dans le snapshot de l'athlète.
         instructions: parseInstructions(exercise.instructions),

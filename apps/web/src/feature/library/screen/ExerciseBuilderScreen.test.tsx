@@ -66,7 +66,6 @@ const saved = (over: Partial<ExerciseDto> = {}) =>
     id: "ex-1",
     coachId: "coach-1",
     title: "Tractions",
-    description: null,
     instructions: null,
     blocks: [],
     suggestedMetrics: [],

@@ -264,6 +264,12 @@ l'[index](../dette-technique.md).
 | ~~P2-5~~ | ~~**Suppression d'un document : pas de rollback**~~. L'objet S3 partait **avant** la ligne — ordre choisi volontairement : une base qui refusait ensuite la ligne laissait un document pointer vers un objet disparu. | ✅ | résolue en [#75](https://github.com/Cimavia/cimavia/issues/75) — la ligne d'abord, l'objet par `ObjectPurgeService` et sa file, pour les quatre gestes qui retirent un document (« Tranché en #75 ») |
 | ~~P2-1~~ | ~~**Objets orphelins en object storage**~~ : upload réussi mais `POST /documents` échoué → fichier dans le bucket sans ligne en base. | ✅ | résolue en [#72](https://github.com/Cimavia/cimavia/issues/72) — `sweep-orphans.cli`, un balayage lancé à la main sous l'identité root du stockage, en simulation par défaut. L'automatiser reste ouvert : BO-1 |
 
+### Post-MVP — Refonte du modèle d'exercice ([#157](https://github.com/Cimavia/cimavia/issues/157))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~EX-1~~ | ~~**`description` survit à côté d'`instructions`**~~ : phase *expand* d'un expand/migrate/contract. Deux sources pour la même consigne, dans l'exercice et dans sa copie diffusée : modifier la consigne laissait l'ancienne description, que l'API servait encore. La moitié `category` → `tags` était close depuis #163. *Nommée **R-1** avant [#624](https://github.com/Cimavia/cimavia/issues/624), comme une dette des rappels — la migration `20260824070000_reprise_descriptions_en_consigne` la cite encore sous ce nom.* | ✅ | résolue en [#954](https://github.com/Cimavia/cimavia/issues/954) — champ retiré des DTO, colonne retirée des deux tables |
+
 ### Post-MVP — Quitter une saisie non enregistrée ([#327](https://github.com/Cimavia/cimavia/issues/327))
 
 | # | Dette | Statut | Suivi |

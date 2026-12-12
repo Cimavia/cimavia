@@ -40,7 +40,6 @@ export function content(id: string, title: string): ScheduledSessionExerciseDto 
     id,
     sourceExerciseId: null,
     title,
-    description: null,
     instructions: null,
     tags: [],
     note: null,

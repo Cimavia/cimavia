@@ -14,7 +14,6 @@ import { suggestedMetricsSchema } from "./suggested-metric.schema";
 import { uploadFileNameSchema } from "./upload.schema";
 
 export const EXERCISE_TITLE_MAX_LENGTH = 200;
-export const EXERCISE_DESCRIPTION_MAX_LENGTH = 5000;
 
 export const EXERCISE_TAG_MAX_LENGTH = 30;
 export const EXERCISE_MAX_TAGS = 10;
@@ -122,9 +121,6 @@ export const documentUsageSchema = z.enum(DocumentUsage);
 export const createExerciseSchema = z
   .object({
     title: z.string().min(1).max(EXERCISE_TITLE_MAX_LENGTH),
-    description: z.string().max(EXERCISE_DESCRIPTION_MAX_LENGTH).nullable().optional(),
-    // Consigne structurée, remplaçante de `description`. Les deux cohabitent le temps que le
-    // constructeur web bascule (#163) — voir dette EX-1.
     instructions: richDocumentSchema.nullable().optional(),
     // Absent = aucune : l'exercice se pose alors dans un bloc avec une grille vide (#718).
     suggestedMetrics: suggestedMetricsSchema.optional(),
@@ -136,7 +132,6 @@ export type CreateExerciseInput = z.infer<typeof createExerciseSchema>;
 export const updateExerciseSchema = z
   .object({
     title: z.string().min(1).max(EXERCISE_TITLE_MAX_LENGTH).optional(),
-    description: z.string().max(EXERCISE_DESCRIPTION_MAX_LENGTH).nullable().optional(),
     // `undefined` ne touche à rien, `null` efface la consigne — deux intentions distinctes que le
     // service doit pouvoir séparer.
     instructions: richDocumentSchema.nullable().optional(),
@@ -270,7 +265,6 @@ export const exerciseDtoSchema = z.object({
   /** Ceux des Coachs (#608), pour le même panneau ; `null` pour tout autre lecteur. */
   coachGrants: z.array(coachGrantDtoSchema).nullable(),
   title: z.string(),
-  description: z.string().nullable(),
   instructions: richDocumentSchema.nullable(),
   /** Les colonnes que l'exercice préremplit dans un bloc, dans l'ordre et sans valeur (#718). */
   suggestedMetrics: suggestedMetricsSchema,

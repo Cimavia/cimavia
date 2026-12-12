@@ -60,7 +60,7 @@ Champ **texte libre** décrivant l'athlète, **éditable par le coach uniquement
 ## Entraînement
 
 ### Exercise
-Brique de la bibliothèque du coach : `title`, `description` (nullable), `instructions` (consigne structurée, nullable), `suggestedMetrics` (les métriques qu'il **suggère**, sans valeur — elles préremplissent les colonnes quand on le pose dans un bloc) et des **tags** libres. L'exercice ne porte **aucun dosage** depuis #723 : la grille du bloc qui l'emploie le fait — l'enum `ExerciseCategory` a été retirée en #163, trois cases fermées ne décrivant pas un catalogue réel. Peut porter des **documents** joints. Appartient à un coach (`coachId`), qui peut l'ouvrir par un **droit d'accès** (#605). Réutilisable dans plusieurs `Session` — y compris celles d'un autre Coach à qui il est ouvert, qui le **référencent en direct** et en gardent une **copie figée** si leur lecture disparaît ou si l'exercice est supprimé (#609) : un exercice à leur nom, complet, qui dit d'après qui (`frozenFromCoachId`, `frozenAt`).
+Brique de la bibliothèque du coach : `title`, `instructions` (consigne structurée, nullable), `suggestedMetrics` (les métriques qu'il **suggère**, sans valeur — elles préremplissent les colonnes quand on le pose dans un bloc) et des **tags** libres. L'exercice ne porte **aucun dosage** depuis #723 : la grille du bloc qui l'emploie le fait — l'enum `ExerciseCategory` a été retirée en #163, trois cases fermées ne décrivant pas un catalogue réel. Peut porter des **documents** joints. Appartient à un coach (`coachId`), qui peut l'ouvrir par un **droit d'accès** (#605). Réutilisable dans plusieurs `Session` — y compris celles d'un autre Coach à qui il est ouvert, qui le **référencent en direct** et en gardent une **copie figée** si leur lecture disparaît ou si l'exercice est supprimé (#609) : un exercice à leur nom, complet, qui dit d'après qui (`frozenFromCoachId`, `frozenAt`).
 
 ### Document
 Pièce jointe d'un `Exercise`. Deux types (`DocumentType`) :
@@ -119,7 +119,7 @@ les valeurs se règlent dans **Dosage**, semaine par semaine (#721).
 sa bibliothèque.
 
 ### ScheduledSessionExercise — la copie, pas la référence
-**Décision structurante (P3).** L'instance est un **instantané autonome** : `title`, `description`, `instructions`, `note`, les **tags** et les métriques maison que cite sa grille (`customMetrics`) sont **copiés** — le dosage vient de la **grille du bloc**, pas de la bibliothèque, et ses documents sont **dupliqués en lignes** (`ScheduledSessionExerciseDocument`) partageant la **même clé objet S3** (aucun binaire dupliqué).
+**Décision structurante (P3).** L'instance est un **instantané autonome** : `title`, `instructions`, `note`, les **tags** et les métriques maison que cite sa grille (`customMetrics`) sont **copiés** — le dosage vient de la **grille du bloc**, pas de la bibliothèque, et ses documents sont **dupliqués en lignes** (`ScheduledSessionExerciseDocument`) partageant la **même clé objet S3** (aucun binaire dupliqué).
 
 Les liens `sourceExerciseId` / `sourceSessionId` sont **nullables (`onDelete: SetNull`)** et ne servent qu'à la traçabilité : **l'affichage n'en dépend jamais**. Conséquences voulues :
 - le coach peut supprimer un exercice de sa bibliothèque **sans jamais bloquer** (pas de `Restrict`, pas de 409 à vie) ni dégrader une planif déjà diffusée ;

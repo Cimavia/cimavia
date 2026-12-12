@@ -85,7 +85,6 @@ export async function copyScheduledSessions(
           exercise: {
             sourceExerciseId: exercise.sourceExerciseId,
             title: exercise.title,
-            description: exercise.description,
             instructions: parseInstructions(exercise.instructions),
             customMetrics: parseCustomMetrics(exercise.customMetrics),
             tags: exercise.tags.map((tag) => tag.name),
