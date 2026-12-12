@@ -114,7 +114,6 @@ export async function toExerciseDto(
     coachId: exercise.coachId,
     ...toAccessView(exercise, context),
     title: exercise.title,
-    description: exercise.description,
     instructions: parseInstructions(exercise.instructions),
     suggestedMetrics,
     customMetrics: citedCustomMetrics(metricCitationsOf(suggestedMetrics), catalog),

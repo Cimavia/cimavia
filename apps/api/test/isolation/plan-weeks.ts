@@ -325,9 +325,11 @@ describe("Copie d'une semaine de planification (#4)", () => {
     const b1Id = await link(coachB, athleteB1);
 
     // Bibliothèque de A : un exercice documenté, composé dans une séance modèle.
-    const exercise = await coachA
-      .post("/exercises")
-      .send({ title: "Suspensions", description: "Réglette 20 mm", tags: ["grimpe"] });
+    const exercise = await coachA.post("/exercises").send({
+      title: "Suspensions",
+      instructions: [{ type: "PARAGRAPH", content: [{ text: "Réglette 20 mm" }] }],
+      tags: ["grimpe"],
+    });
     exerciseId = exercise.body.id;
     await coachA
       .post(`/exercises/${exerciseId}/documents`)
@@ -441,6 +443,7 @@ describe("Copie d'une semaine de planification (#4)", () => {
     expect(detail.body.exercises[0]).toMatchObject({
       sourceExerciseId: exerciseId,
       title: "Suspensions",
+      instructions: [{ type: "PARAGRAPH", content: [{ text: "Réglette 20 mm" }] }],
       note: "6×10 s",
       position: 0,
     });

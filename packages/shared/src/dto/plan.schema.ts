@@ -230,7 +230,6 @@ export const scheduledSessionExerciseDtoSchema = z.object({
   id: z.string(),
   sourceExerciseId: z.string().nullable(),
   title: z.string(),
-  description: z.string().nullable(),
   // Copie FIGÉE elle aussi : l'athlète lit la consigne telle qu'elle était à la diffusion, même
   // si le coach a retravaillé l'exercice de sa bibliothèque depuis.
   instructions: richDocumentSchema.nullable(),

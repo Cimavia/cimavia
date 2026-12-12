@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { TypesValuesOf } from "../type/generics.type";
 
-// Document de consigne d'un exercice — remplace `Exercise.description: String` (refonte #162).
+// Document de consigne d'un exercice (refonte #162).
 //
 // Deux invariants portent tout le reste :
 //   1. Le document est du JSON de blocs TYPÉS, jamais du HTML. Il est rendu nativement côté web
@@ -13,9 +13,8 @@ import type { TypesValuesOf } from "../type/generics.type";
 // délibéré — ça garde le rendu trivial sur les deux plateformes et l'éditeur prévisible.
 
 export const RICH_DOCUMENT_MAX_BLOCKS = 200;
-// Plafond du texte cumulé, marques et légendes exclues. Reprend l'ancien
-// EXERCISE_DESCRIPTION_MAX_LENGTH : le passage au structuré ne doit pas permettre au coach
-// d'écrire dix fois plus qu'avant.
+// Plafond du texte cumulé, marques et légendes exclues. Celui de l'ancienne description en texte
+// libre : le passage au structuré ne devait pas permettre au coach d'écrire dix fois plus.
 export const RICH_DOCUMENT_MAX_TEXT_LENGTH = 5000;
 export const RICH_IMAGE_CAPTION_MAX_LENGTH = 300;
 export const RICH_LIST_MAX_ITEMS = 50;
@@ -184,30 +183,4 @@ export function remapImageMediaIds(
 /** Les identifiants de média cités par un document — ce qu'il faudra remapper. */
 export function imageMediaIds(blocks: readonly RichBlock[]): string[] {
   return blocks.flatMap((block) => (block.type === RichBlockType.IMAGE ? [block.mediaId] : []));
-}
-
-/**
- * Rendu en texte brut — sert au `down` de la migration et aux aperçus d'une ligne.
- * Une image ne rend que sa légende : sans elle, elle ne laisse aucune trace.
- */
-export function richDocumentToPlainText(blocks: readonly RichBlock[]): string {
-  const lines = blocks.flatMap((block) => {
-    if (block.type === RichBlockType.IMAGE) return block.caption ? [block.caption] : [];
-    if (block.type === RichBlockType.LIST) {
-      return block.items.map((item) => item.map((node) => node.text).join(""));
-    }
-    return [block.content.map((node) => node.text).join("")];
-  });
-  return lines.filter((line) => line.length > 0).join("\n");
-}
-
-/**
- * Document minimal engendré depuis un texte libre — utilisé par la migration de
- * `Exercise.description`. Un texte vide ou blanc ne produit AUCUN bloc : le document reste
- * `null`, jamais un paragraphe vide (règle dure n°5).
- */
-export function richDocumentFromPlainText(text: string | null | undefined): RichDocument | null {
-  const trimmed = text?.trim();
-  if (!trimmed) return null;
-  return [{ type: RichBlockType.PARAGRAPH, content: [{ text: trimmed }] }];
 }

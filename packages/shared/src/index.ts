@@ -242,7 +242,6 @@ export {
   documentTypeSchema,
   documentUsageSchema,
   duplicateExerciseSchema,
-  EXERCISE_DESCRIPTION_MAX_LENGTH,
   EXERCISE_MAX_TAGS,
   EXERCISE_TAG_FILTER_MAX,
   EXERCISE_TAG_MAX_LENGTH,
@@ -669,10 +668,8 @@ export {
   remapImageMediaIds,
   richBlockSchema,
   richBlockTypeSchema,
-  richDocumentFromPlainText,
   richDocumentSchema,
   richDocumentTextLength,
-  richDocumentToPlainText,
 } from "./dto/rich-document.schema";
 export type {
   CompositionEdit,

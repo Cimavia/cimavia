@@ -37,7 +37,7 @@ describe("Isolation bibliothèque d'exercices (P2)", () => {
 
     const created = await coachA.post("/exercises").send({
       title: "Gainage dynamique",
-      description: "4×45 s",
+      instructions: [{ type: "PARAGRAPH", content: [{ text: "4×45 s" }] }],
       tags: ["Gainage", "renfo"],
     });
     expect(created.status).toBe(201);
@@ -204,17 +204,20 @@ describe("Isolation bibliothèque d'exercices (P2)", () => {
 
     const retagged = await coachA.patch(`/exercises/${id}`).send({
       expectedUpdatedAt: await versionOf(coachA, `/exercises/${id}`),
-      description: "Réglette 15 mm",
+      instructions: [{ type: "PARAGRAPH", content: [{ text: "Réglette 15 mm" }] }],
       tags: ["Poutre"],
     });
     expect(retagged.status).toBe(200);
-    expect(retagged.body).toMatchObject({ description: "Réglette 15 mm", tags: ["poutre"] });
+    expect(retagged.body).toMatchObject({
+      instructions: [{ type: "PARAGRAPH", content: [{ text: "Réglette 15 mm" }] }],
+      tags: ["poutre"],
+    });
 
     // Sans `tags`, la liste reste celle d'avant — un renommage ne doit pas détagguer l'exercice.
     const renamed = await coachA
       .patch(`/exercises/${id}`)
-      .send({ expectedUpdatedAt: await versionOf(coachA, `/exercises/${id}`), description: null });
-    expect(renamed.body).toMatchObject({ description: null, tags: ["poutre"] });
+      .send({ expectedUpdatedAt: await versionOf(coachA, `/exercises/${id}`), instructions: null });
+    expect(renamed.body).toMatchObject({ instructions: null, tags: ["poutre"] });
 
     const cleared = await coachA
       .patch(`/exercises/${id}`)
@@ -548,7 +551,6 @@ describe("Images de consigne : possédées, et recopiées en variante (#315)", (
 
     const source = await coachA.post("/exercises").send({
       title: "Tractions",
-      description: "Lestées",
       tags: ["force"],
     });
     expect(source.status).toBe(201);
@@ -571,7 +573,6 @@ describe("Images de consigne : possédées, et recopiées en variante (#315)", (
       .send({ title: "Tractions (variante)" });
     expect(variant.status).toBe(201);
     expect(variant.body.title).toBe("Tractions (variante)");
-    expect(variant.body.description).toBe("Lestées");
     expect(variant.body.tags).toEqual(["force"]);
 
     const [copy] = variant.body.documents;

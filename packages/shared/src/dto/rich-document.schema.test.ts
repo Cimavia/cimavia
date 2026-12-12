@@ -9,10 +9,8 @@ import {
   type RichBlock,
   RichBlockType,
   remapImageMediaIds,
-  richDocumentFromPlainText,
   richDocumentSchema,
   richDocumentTextLength,
-  richDocumentToPlainText,
 } from "./rich-document.schema";
 
 const paragraph = (text: string) => ({
@@ -161,41 +159,6 @@ describe("isRichDocumentTooLong (#319)", () => {
         paragraph(text(RICH_DOCUMENT_MAX_TEXT_LENGTH)),
       ]),
     ).toBe(false);
-  });
-});
-
-describe("richDocumentToPlainText", () => {
-  it("concatène les blocs ligne à ligne et ne garde d'une image que sa légende", () => {
-    const text = richDocumentToPlainText([
-      { type: RichBlockType.HEADING, content: [{ text: "Exécution" }] },
-      {
-        type: RichBlockType.PARAGRAPH,
-        content: [{ text: "Amplitude " }, { text: "complète", marks: [InlineMark.BOLD] }],
-      },
-      { type: RichBlockType.LIST, ordered: false, items: [[{ text: "Gainage actif" }]] },
-      { type: RichBlockType.IMAGE, mediaId: "med_1", caption: "Position basse" },
-      { type: RichBlockType.IMAGE, mediaId: "med_2" },
-    ]);
-    expect(text).toBe("Exécution\nAmplitude complète\nGainage actif\nPosition basse");
-  });
-});
-
-describe("richDocumentFromPlainText", () => {
-  it("engendre un unique paragraphe — la migration ne tente aucun parsing", () => {
-    expect(richDocumentFromPlainText("Faire 4 séries de 6")).toEqual([
-      { type: RichBlockType.PARAGRAPH, content: [{ text: "Faire 4 séries de 6" }] },
-    ]);
-  });
-
-  it("rend null sur un texte absent ou blanc — jamais un paragraphe vide", () => {
-    expect(richDocumentFromPlainText(null)).toBeNull();
-    expect(richDocumentFromPlainText("   ")).toBeNull();
-  });
-
-  it("produit un document que le schéma accepte, et qui revient au texte d'origine", () => {
-    const document = richDocumentFromPlainText("Descente contrôlée");
-    expect(richDocumentSchema.safeParse(document).success).toBe(true);
-    expect(richDocumentToPlainText(document ?? [])).toBe("Descente contrôlée");
   });
 });
 

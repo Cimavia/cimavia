@@ -120,7 +120,7 @@ Légende : **MVP** = première version livrable · **v1.0** = première version 
 - **Auto-coaching (livré, épique #7) :** un compte portant les deux capacités crée ses propres exercices, séances et cycles, se les diffuse et les débriefe. Ni facturation ni notification vers soi-même ; la messagerie reste fermée (un fil suppose deux personnes). La liaison à un coach reste possible et **réversible** (voir §3).
 
 ### 5.2 Bibliothèque d'exercices (coach)
-- Exercice : titre, description, tags libres (ex. *force*, *endurance*, *technique*) — ils remplacent la catégorie fixe depuis #162.
+- Exercice : titre, consigne, tags libres (ex. *force*, *endurance*, *technique*) — ils remplacent la catégorie fixe depuis #162.
 - Documents joints (PDF, image, lien vidéo).
 - Réutilisable dans plusieurs séances.
 
@@ -287,7 +287,7 @@ Deux niveaux à ne pas confondre :
 - `athlete_id` → profiles, `coach_id` → profiles, `content` text
 
 **exercises** (bibliothèque coach)
-- `coach_id`, `title`, `description` text, `category` text
+- `coach_id`, `title`, `instructions` json (consigne structurée, nullable) ; tags libres à part
 
 **exercise_documents**
 - `exercise_id`, `storage_path`, `file_name`, `mime_type`

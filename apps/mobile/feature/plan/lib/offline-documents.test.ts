@@ -77,7 +77,6 @@ function session(
         id: "ex-1",
         sourceExerciseId: null,
         title: "Tractions",
-        description: null,
         instructions: null,
         tags: [],
         note: null,

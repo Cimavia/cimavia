@@ -47,9 +47,11 @@ describe("Duplication d'une planification", () => {
     athleteA1 = await signUp("plan-dup-athlete-a1@cmv.test", Role.ATHLETE);
     const a1Id = await link(coachA, athleteA1);
 
-    const exercise = await coachA
-      .post("/exercises")
-      .send({ title: "Suspensions", description: "Réglette 20 mm", tags: ["grimpe"] });
+    const exercise = await coachA.post("/exercises").send({
+      title: "Suspensions",
+      instructions: [{ type: "PARAGRAPH", content: [{ text: "Réglette 20 mm" }] }],
+      tags: ["grimpe"],
+    });
     exerciseId = exercise.body.id;
     await coachA
       .post(`/exercises/${exerciseId}/documents`)
@@ -138,6 +140,7 @@ describe("Duplication d'une planification", () => {
     expect(detail.body.exercises[0]).toMatchObject({
       sourceExerciseId: exerciseId,
       title: "Suspensions",
+      instructions: [{ type: "PARAGRAPH", content: [{ text: "Réglette 20 mm" }] }],
       note: "6×10 s",
       tags: ["grimpe"],
     });

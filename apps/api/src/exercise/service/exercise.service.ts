@@ -228,7 +228,6 @@ export class ExerciseService {
       data: {
         title: input.title,
         titleSearch: comparableText(input.title),
-        description: input.description ?? null,
         // `?? null` / `?? []` : à la création, « champ absent » et « champ vide » se confondent.
         // C'est à la mise à jour qu'ils divergent — là, `undefined` veut dire « ne touche pas ».
         instructions: toInstructionsInput(input.instructions ?? null),
@@ -366,7 +365,6 @@ export class ExerciseService {
       data.title = input.title;
       data.titleSearch = comparableText(input.title);
     }
-    if (input.description !== undefined) data.description = input.description;
     if (input.instructions !== undefined)
       data.instructions = toInstructionsInput(input.instructions);
     if (input.suggestedMetrics !== undefined)

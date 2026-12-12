@@ -64,8 +64,18 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| EX-1 | **`description` survit à côté d'`instructions`** : phase *expand* d'un expand/migrate/contract. Deux sources pour la même consigne tant que le constructeur n'écrit pas la version structurée — l'API alimente les deux, et rien n'empêche qu'elles divergent. La moitié `category` → `tags` est **close** (#163, migration `20260824120000_retrait_categorie_exercice`). *Nommée **R-1** avant [#624](https://github.com/Cimavia/cimavia/issues/624), comme une dette des rappels — la migration `20260824070000_reprise_descriptions_en_consigne` la cite encore sous ce nom.* | 🟡 | [#163](https://github.com/Cimavia/cimavia/issues/163) *(le contract est sa dernière étape)* |
 | EX-2 | **`customMetricId` n'est pas une clé étrangère** : les grilles des blocs et les métriques suggérées d'un exercice vivent en JSON, la référence y est un simple identifiant. Supprimer une métrique maison laisse une colonne orpheline dans les grilles de séance-type qui l'employaient, et une métrique suggérée orpheline dans les exercices ([#718](https://github.com/Cimavia/cimavia/issues/718)). L'une et l'autre se lisent « — ». Une séance planifiée n'est pas touchée : elle lit les définitions qu'elle a copiées (`customMetrics`). Depuis [#723](https://github.com/Cimavia/cimavia/issues/723), l'exercice ne porte plus de grille : la dette ne vit plus que dans les blocs et les suggestions. *Nommée **R-2** avant [#624](https://github.com/Cimavia/cimavia/issues/624).* | 🟢 | — *(le constructeur d'exercice signale une métrique suggérée orpheline au coach ; le nettoyage en masse attend un besoin réel)* |
+
+*Résolues, à l'[archive](archive.md) : EX-1.*
+
+> **Tranché en [#954](https://github.com/Cimavia/cimavia/issues/954)** (retrait de `description`, phase *contract* d'EX-1) :
+> - **Le champ et la colonne partent dans la même version.** Plus aucun client ne lit ni n'écrit
+>   `description` : le mobile depuis la v1.0.0, le web depuis la v1.16.0 (il la renvoyait encore en
+>   enregistrant une séance planifiée). Et preview ne revient jamais à une version plus ancienne
+>   (*Tranché en #266*), qui chercherait la colonne.
+> - **Pas de garde dans la migration**, au contraire de #723 : une description sans consigne est
+>   aussi la trace d'un Coach qui a effacé la sienne, et un `RAISE` aurait empêché l'API de démarrer
+>   pour un geste voulu. Compté à la main sur preview le 2026-12-12, avant le retrait : aucune ligne.
 
 > **Tranché — les blocs en JSON, pas en tables.** Quatre tables (bloc / métrique / ligne / valeur)
 > donnaient l'intégrité référentielle sur `customMetricId` et des cellules interrogeables en SQL.
@@ -96,8 +106,7 @@ liste des domaines vivent dans l'index.
 > exercices existants. La base en contient 7, dont 4 avec description, d'une longueur moyenne de
 > **10 caractères** (« a », « z »), plus 2 prescriptions (« 1kg », « 2kg ») : ce sont des données
 > de test. Chaque `description` non nulle devient **un unique bloc paragraphe**, sans parsing ni
-> rapport de reprise. Le `down` restitue le texte brut par concaténation
-> (`richDocumentToPlainText`). À reconsidérer **uniquement** si la refonte est livrée après une
+> rapport de reprise. À reconsidérer **uniquement** si la refonte est livrée après une
 > mise en production réelle.
 >
 > **Écarts assumés avec la maquette du constructeur** (tranchés en recette, #163) :
@@ -1197,7 +1206,7 @@ liste des domaines vivent dans l'index.
 >   historique, et la garde par la migration elle-même.
 > - **Restent** `ScheduledSessionExercise.customMetrics`, parce que la grille en cite les
 >   définitions et que la séance planifiée ne lit pas la bibliothèque, et `Exercise.description`
->   (EX-1, un *contract* à part). Le placement dans un bloc devient `NOT NULL`. Les CHECK de
+>   (EX-1, un *contract* à part, fait en #954). Le placement dans un bloc devient `NOT NULL`. Les CHECK de
 >   placement font place à une seule règle, `scheduled_session_exercise_replaces_key` : un
 >   remplaçant, et lui seul, cite la clé qu'il remplace.
 > - **Une séance planifiée naît d'une séance-type**, sans exercice ni surcharge de titre ou de

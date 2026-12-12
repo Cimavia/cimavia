@@ -49,7 +49,6 @@ describe("Planifications : diffusion & isolation (P3)", () => {
     // Bibliothèque du coach A : un exercice documenté, composé dans une séance modèle.
     const exercise = await coachA.post("/exercises").send({
       title: "Tractions lestées",
-      description: "Prise large",
       instructions: LIBRARY_INSTRUCTIONS,
     });
     exerciseAId = exercise.body.id;

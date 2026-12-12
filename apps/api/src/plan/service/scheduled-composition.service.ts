@@ -293,7 +293,6 @@ export class ScheduledCompositionService {
             exercise: {
               sourceExerciseId: exercise.id,
               title: exercise.title,
-              description: exercise.description,
               instructions: parseInstructions(exercise.instructions),
               customMetrics: definitionsOf(
                 row,

@@ -33,7 +33,6 @@ vi.mock("@/feature/library/api", async (importOriginal) => ({
 const source = {
   id: "ex-1",
   title: "Tractions",
-  description: "Prise pronation",
   instructions: [{ type: "paragraph", content: [] }],
   tags: ["force"],
 } as unknown as ExerciseDto;
