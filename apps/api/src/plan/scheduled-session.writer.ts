@@ -58,7 +58,6 @@ export type ScheduledSessionDocumentDraft = Pick<
 export type ScheduledExerciseSnapshot = {
   sourceExerciseId: string | null;
   title: string;
-  description: string | null;
   instructions: RichDocument | null;
   /** Les métriques maison que cite sa grille, définitions comprises (décision P3). */
   customMetrics: readonly CustomMetric[];
@@ -347,7 +346,6 @@ function exerciseRowsOf(
       scheduledSessionId,
       sourceExerciseId: exercise.sourceExerciseId,
       title: exercise.title,
-      description: exercise.description,
       // Le snapshot porte la consigne, sinon une planif diffusée se dégrade : l'athlète garderait
       // le titre et perdrait ce qu'il doit faire.
       instructions: toInstructionsInput(instructions),

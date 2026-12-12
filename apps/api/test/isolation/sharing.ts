@@ -890,7 +890,7 @@ describe("Bibliothèque partagée : M compose avec ce que C ouvre à F", () => {
 
     it("l'exercice d'un tiers ne passe pas par la séance qui le cite : ses droits bornent sa diffusion", async () => {
       // D ouvre Toit à G ; C, qui le lit par G, le cite dans « Mixte », qu'il ouvre à F.
-      const toit = await d.post("/exercises").send({ title: "Toit", description: "Secret de D" });
+      const toit = await d.post("/exercises").send({ title: "Toit" });
       const toitId = toit.body.id;
       await changeAccess(d, "exercises", {
         ids: [toitId],

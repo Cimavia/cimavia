@@ -42,7 +42,6 @@ async function toExerciseDto(
     id: exercise.id,
     sourceExerciseId: exercise.sourceExerciseId,
     title: exercise.title,
-    description: exercise.description,
     instructions: parseInstructions(exercise.instructions),
     tags: tagNamesOf(exercise.tags),
     note: exercise.note,

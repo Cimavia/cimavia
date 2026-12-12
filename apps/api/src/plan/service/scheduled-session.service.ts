@@ -43,7 +43,7 @@ const SESSION_NOT_FOUND = "Séance planifiée introuvable";
 /**
  * Séances planifiées = COPIES ÉDITABLES d'un modèle de séance (CDC §5.4). Modifier une instance
  * ne touche jamais la bibliothèque, et modifier la bibliothèque ne touche jamais une planif
- * diffusée : titre, description, catégorie, prescription et documents sont dupliqués ici.
+ * diffusée : titre, consigne, tags, grille et documents sont dupliqués ici.
  */
 @Injectable()
 export class ScheduledSessionService {

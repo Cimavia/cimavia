@@ -34,15 +34,7 @@ import { type ExerciseWithDocuments, metricCitationsOf } from "../exercise.mappe
  */
 export type CopySource = Pick<
   ExerciseWithDocuments,
-  | "id"
-  | "coachId"
-  | "coach"
-  | "title"
-  | "description"
-  | "instructions"
-  | "suggestedMetrics"
-  | "documents"
-  | "tags"
+  "id" | "coachId" | "coach" | "title" | "instructions" | "suggestedMetrics" | "documents" | "tags"
 > & { catalog: CustomMetricCatalog };
 
 /** Ce que la copie change de sa source. */
@@ -95,7 +87,6 @@ export class ExerciseCopyService {
       data: {
         title: options.title,
         titleSearch: comparableText(options.title),
-        description: source.description,
         suggestedMetrics: toSuggestedMetricsInput(
           remapSuggestedMetrics(options.suggested, metricIds),
         ),
