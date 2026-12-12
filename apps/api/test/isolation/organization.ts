@@ -366,6 +366,18 @@ async function joinAsCoach(company: Agent, email: string, capabilities = COACH) 
   return { agent: coach, id: await idOf(coach) };
 }
 
+/**
+ * Fixe la date d'arrivée d'un Coach dans `company`. Deux arrivées datées par l'horloge du serveur
+ * changent d'ordre quand elle recule entre les deux, ce que WSL2 fait (#953).
+ */
+async function setArrival(company: Agent, coachId: string, createdAt: Date): Promise<void> {
+  const organizationId = await idOf(company);
+  await app.get(PrismaService).organizationCoach.update({
+    where: { organizationId_coachId: { organizationId, coachId } },
+    data: { createdAt },
+  });
+}
+
 const coachIdsOf = (relations: { coachId: string }[]) =>
   relations.map((relation) => relation.coachId).sort();
 
@@ -382,6 +394,10 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
     company = await signUpWith("org-ath-f@cmv.test", COMPANY);
     c = await joinAsCoach(company, "org-ath-c@cmv.test");
     m = await joinAsCoach(company, "org-ath-m@cmv.test");
+    // M avant C, à l'inverse de leur création : seul le tri par date d'arrivée rend cet ordre. C
+    // s'écrit en premier : Postgres rend sans tri l'ordre des écritures, qui doit rester C puis M.
+    await setArrival(company, c.id, new Date("2026-01-02T00:00:00Z"));
+    await setArrival(company, m.id, new Date("2026-01-01T00:00:00Z"));
   });
 
   it("commence sans athlète, et range ses invitations par rôle", async () => {
@@ -408,9 +424,9 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
       issuer: {
         kind: "organization",
         name: "org-ath-f@cmv.test",
-        coaches: [{ name: "org-ath-c@cmv.test" }, { name: "org-ath-m@cmv.test" }],
+        coaches: [{ name: "org-ath-m@cmv.test" }, { name: "org-ath-c@cmv.test" }],
         // Les noms seuls, pour les clients d'avant #119 (PP-1).
-        coachNames: ["org-ath-c@cmv.test", "org-ath-m@cmv.test"],
+        coachNames: ["org-ath-m@cmv.test", "org-ath-c@cmv.test"],
       },
     });
     const listed = (await company.get(ATHLETE_INVITATIONS)).body;
@@ -483,8 +499,8 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
       email: "org-ath-ti@cmv.test",
       joinedAt: expect.any(String),
       coaches: [
-        { coachId: c.id, name: "org-ath-c@cmv.test", avatar: NO_PHOTO },
         { coachId: m.id, name: "org-ath-m@cmv.test", avatar: NO_PHOTO },
+        { coachId: c.id, name: "org-ath-c@cmv.test", avatar: NO_PHOTO },
       ],
     });
     const row = (await company.get(ATHLETE_INVITATIONS)).body.find(
@@ -538,8 +554,8 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
 
     const card = required((await both.agent.get("/invitations/for-me")).body[0], "invitation");
     expect(card.issuer.coaches.map((coach: { name: string }) => coach.name)).toEqual([
-      "org-ath-c@cmv.test",
       "org-ath-m@cmv.test",
+      "org-ath-c@cmv.test",
     ]);
     const accepted = await both.agent.post(`/invitations/${id}/accept`);
 
@@ -548,7 +564,7 @@ describe("L'entreprise invite des athlètes, suivis par tous ses Coachs (#602)",
     const member = (await company.get("/organization/athletes")).body.find(
       (row: { athleteId: string }) => row.athleteId === both.id,
     );
-    expect(member.coaches.map((coach: { coachId: string }) => coach.coachId)).toEqual([c.id, m.id]);
+    expect(member.coaches.map((coach: { coachId: string }) => coach.coachId)).toEqual([m.id, c.id]);
   });
 
   it("laisse le refus visible à l'entreprise, sans prévenir personne", async () => {
