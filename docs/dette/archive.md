@@ -268,7 +268,7 @@ l'[index](../dette-technique.md).
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| ~~EX-1~~ | ~~**`description` survit à côté d'`instructions`**~~ : phase *expand* d'un expand/migrate/contract. Deux sources pour la même consigne, dans l'exercice et dans sa copie diffusée : modifier la consigne laissait l'ancienne description, que l'API servait encore. La moitié `category` → `tags` était close depuis #163. *Nommée **R-1** avant [#624](https://github.com/Cimavia/cimavia/issues/624), comme une dette des rappels — la migration `20260824070000_reprise_descriptions_en_consigne` la cite encore sous ce nom.* | ✅ | résolue en [#954](https://github.com/Cimavia/cimavia/issues/954) — champ retiré des DTO, colonne retirée des deux tables |
+| ~~EX-1~~ | ~~**`description` survit à côté d'`instructions`**~~ : phase *expand* d'un expand/migrate/contract. Deux sources pour la même consigne, dans l'exercice et dans sa copie diffusée : modifier la consigne laissait l'ancienne description, que l'API servait encore. La moitié `category` → `tags` était close depuis #163. *Nommée **R-1** avant [#624](https://github.com/Cimavia/cimavia/issues/624), comme une dette des rappels — la migration `20260824070000_reprise_descriptions_en_consigne` la cite encore sous ce nom, et renvoie à `richDocumentFromPlainText` (`@cmv/shared`), retirée avec la description.* | ✅ | résolue en [#954](https://github.com/Cimavia/cimavia/issues/954) — champ retiré des DTO, colonne retirée des deux tables |
 
 ### Post-MVP — Quitter une saisie non enregistrée ([#327](https://github.com/Cimavia/cimavia/issues/327))
 
