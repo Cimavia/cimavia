@@ -82,7 +82,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | #150 | Cadrage : outil de facturation externe | ⚪ | |
 | #94 | Durée de séance | ⚪ | |
 | #98 | Grouper les ajustements d'un même cycle | ⚪ | ✅ |
-| #155 | Miniature vidéo dans la messagerie | ⚪ | |
+| #155 | Miniature vidéo dans la messagerie | ⚪ | ✅ |
 
 ## Qualité et outillage
 
@@ -91,7 +91,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | #815 | 91 % des mutants de la tenancy rejouent toute la suite | 🟠 | ✅ |
 | #851 | Passer à TypeScript 7 | ⚪ | |
 | #852 | Passer à Tailwind 4, web et mobile | ⚪ | |
-| #952 | `check:bundle` ne surveille que le mobile | ⚪ | |
+| #952 | `check:bundle` ne surveille que le mobile | ⚪ | ✅ |
 | #953 | L'e2e « L'entreprise invite des athlètes » dépend de l'ordre des créations | ⚪ | |
 | #954 | `description` survit à côté d'`instructions` (contract d'EX-1) | ⚪ | |
 

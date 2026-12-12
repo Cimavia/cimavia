@@ -572,9 +572,9 @@ jobs:
             # `docker-versions.mjs` : seuls les deux Dockerfiles le lisent (#479), le mobile n'en dépend pas.
             flag api '^(apps/api/|packages/(shared|tsconfig)/|scripts/docker-versions\.mjs$)'
             # `e2e` : le `tsc` du build web vérifie `e2e/`, qui importe @cmv/e2e (#630).
-            flag web '^(apps/web/|packages/(shared|tokens|tsconfig|e2e)/|scripts/docker-versions\.mjs$)'
-            # La garde des doublons (#760) et son banc : une PR qui ne toucherait qu'elle ne la ferait
-            # sinon jamais tourner.
+            # La garde des doublons (#760, #952) et son banc, pour le web comme pour le mobile : une PR
+            # qui ne toucherait qu'elle ne la ferait sinon jamais tourner.
+            flag web '^(apps/web/|packages/(shared|tokens|tsconfig|e2e)/|scripts/(docker-versions\.mjs$|check-bundle-duplicates\.mjs|fixture-bench\.mjs|bundle-duplicates/))'
             flag mobile '^(apps/mobile/|packages/(shared|tokens|tsconfig)/|scripts/(check-bundle-duplicates\.mjs|fixture-bench\.mjs|bundle-duplicates/))'
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -611,17 +611,27 @@ jobs:
           outputs: type=cacheonly
           cache-from: type=gha,scope=web
 
+      # Les gardes des doublons tournent même si une image a échoué (`!cancelled()`) : une seconde
+      # copie de React dépasse le budget de taille (#629), et l'image échoue alors sur « trop gros ».
+      # Sautée, la garde ne dirait jamais quel paquet est en double.
       - name: Setup
-        if: steps.changes.outputs.mobile == 'true'
+        id: setup
+        if: ${{ !cancelled() && (steps.changes.outputs.web == 'true' || steps.changes.outputs.mobile == 'true') }}
         uses: $/.github/actions/setup
+
+      # Un second build, hors de l'image (#952) : elle efface ses sourcemaps et n'exporte rien, et y
+      # jouer la garde la ferait tourner aussi sur `main`, où elle bloquerait une release déjà mergée.
+      - name: Doublons du bundle web
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.changes.outputs.web == 'true' }}
+        run: pnpm check:bundle web
 
       # `check:bundle` exporte depuis `apps/mobile` (la config Expo y est), avec les sourcemaps, puis
       # refuse un paquet chargé en deux copies (#760) : en 1.16.0, deux `react-native-css-interop`
       # ont effacé tout le style avec un export vert. Sans `APP_VARIANT`, `app.config.ts` retombe sur
       # `development` et n'exige aucune URL : le bundle Hermes se construit sans secret.
       - name: Export Expo (android) et doublons du bundle
-        if: steps.changes.outputs.mobile == 'true'
-        run: pnpm check:bundle
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.changes.outputs.mobile == 'true' }}
+        run: pnpm check:bundle mobile
 
   # Rapatrié depuis `sonar.yml` en #57 : SonarCloud veut TOUS les lcov dans UN scan, or ils naissent
   # dans plusieurs jobs ci-dessus — l'unitaire dans les trois jobs de tests, celui de l'API dans

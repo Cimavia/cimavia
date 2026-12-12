@@ -117,8 +117,9 @@ pnpm --filter @cmv/mobile test:e2e:mobile   # parcours Athlete, Maestro sur ému
                                #    depuis WSL : CMV_ADB_SERVER=<passerelle>:5037 ; CMV_E2E_SKIP_BUILD=1 garde l'APK
 
 pnpm --filter @cmv/web exec vite build
-pnpm check:bundle              # export Expo android (sourcemaps comprises), puis refuse un paquet
-                               #    chargé en deux copies dans le bundle (#760). L'export seul,
+pnpm check:bundle              # construit les bundles web et android (sourcemaps comprises), puis
+                               #    refuse un paquet chargé en deux copies (#760, #952) ; une seule
+                               #    app : `pnpm check:bundle web` ou `mobile`. L'export mobile seul,
                                #    c'est `expo export` lancé DEPUIS apps/mobile : à la racine, il
                                #    échoue sans raison lisible
 ```

@@ -69,7 +69,7 @@ pnpm check:i18n --strict                 # + les clés mortes — exigé en loca
 pnpm check:tokens                        # une classe *-cmv-* que Tailwind ne génère pas (#178)
 pnpm check:dette                         # journal de dette : identifiants, suivi, archive
 pnpm check:migrations                    # squawk sur les migrations de la branche (CONTRIBUTING.md)
-pnpm check:bundle                        # export Expo android + aucun paquet en deux copies dans le bundle (#760)
+pnpm check:bundle                        # bundles web et android : aucun paquet en deux copies (une seule app : `web` ou `mobile`)
 pnpm --filter @cmv/api exec prisma migrate dev
 # Tests e2e d'isolation multi-tenant (DB dédiée sur 5434 + SILO sur son bucket e2e).
 # Un worktree a son port et sa base, dérivés de git (#630) : les e2e de deux worktrees tournent

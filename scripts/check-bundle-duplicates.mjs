@@ -1,33 +1,37 @@
 #!/usr/bin/env node
 /**
- * Refuse un paquet chargé en deux copies dans le bundle mobile (#760).
+ * Refuse un paquet chargé en deux copies dans le bundle mobile (#760) ou web (#952).
  *
  * POURQUOI ce script existe : en 1.16.0, deux copies de `react-native-css-interop` ont effacé tout
  * le style NativeWind, sur Android comme sur iOS — CI verte, build EAS réussi, aucune erreur à
  * l'exécution. Les styles s'enregistraient dans le store d'une copie, les composants lisaient
- * celui de l'autre. Vitest ne passe pas par Metro : seul le bundle porte le graphe réel des modules.
+ * celui de l'autre. Sur le web, deux copies de `react` ou de `@tanstack/react-query` casseraient les
+ * contextes de la même façon. Vitest ne passe ni par Metro ni par le build de Vite : seul le bundle
+ * porte le graphe réel des modules.
  *
  * CE QU'IL FAIT, dans l'ordre :
  *   1. il passe le banc `scripts/bundle-duplicates/fixtures/` : un changement de format des chemins
- *      dans Metro rendrait sinon la garde muette. Chaque fixture est une sourcemap, augmentée de
+ *      dans Metro ou dans Vite rendrait sinon la garde muette. Chaque fixture est une sourcemap, augmentée de
  *      champs `x_cmv_*` : `x_cmv_exceptions` les doublons admis (aucun si absent),
  *      `x_cmv_doublons` les paquets qui doivent être refusés, `x_cmv_perimees` les exceptions qui
  *      doivent être signalées périmées (aucune si absent). Rien d'autre ne doit l'être ;
- *   2. il exporte le bundle Android avec ses sourcemaps (ou lit l'export de `--dir`) ;
+ *   2. il construit le bundle de chaque app avec ses sourcemaps (ou lit celui de `--dir`) ;
  *   3. il échoue si un même paquet y vient de deux dossiers `.pnpm`. La clé est le dossier ENTIER,
  *      pas la version : il porte aussi le jeu de pairs, et deux copies de même version ont chacune
  *      leur état.
  *
- * Zéro doublon, exceptions déclarées dans `EXCEPTIONS` avec leur raison (tranché en #760) : une
- * liste de singletons ne protégerait que ce qu'on a pensé à y mettre. Une exception qui ne
- * correspond plus à rien échoue aussi, pour que la liste ne garde que des raisons vraies.
+ * Zéro doublon, exceptions déclarées dans `APPS` avec leur raison (tranché en #760) : une liste de
+ * singletons ne protégerait que ce qu'on a pensé à y mettre. Une exception qui ne correspond plus à
+ * rien échoue aussi, pour que la liste ne garde que des raisons vraies — d'où une liste PAR APP
+ * (#952) : commune, un doublon admis sur l'une serait déclaré périmé sur l'autre.
  *
  * Android seul : le graphe JS est le même sur iOS, au code `*.ios.*` près, qui ne change pas
  * quelles copies sont résolues.
  *
- * Usage : `pnpm check:bundle [--dir <dossier d'export>]` — sans `--dir`, il exporte dans un dossier
- * temporaire ; `--dir` se lit depuis le dossier où la commande est tapée. Sous GitHub Actions,
- * chaque signalement devient une annotation.
+ * Usage : `pnpm check:bundle [mobile|web] [--dir <dossier du bundle>]` — sans app, les deux ; sans
+ * `--dir`, il construit dans un dossier temporaire. `--dir` exige de nommer l'app, et se lit depuis
+ * le dossier où la commande est tapée. Sous GitHub Actions, chaque signalement devient une
+ * annotation.
  */
 
 import { spawnSync } from "node:child_process";
@@ -35,11 +39,11 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { benchHolds } from "./fixture-bench.mjs";
 import { escapeData, escapeProperty } from "./github-annotation.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const MOBILE = join(ROOT, "apps/mobile");
 const FIXTURES = join(ROOT, "scripts/bundle-duplicates/fixtures");
 // `node_modules/.pnpm/<dossier>/node_modules/<paquet, @scope compris>/…`, en tête de chemin ou
 // après un `/` (Metro écrit `/node_modules/…`, Vite `../../node_modules/…`) : le dossier porte la
@@ -47,12 +51,35 @@ const FIXTURES = join(ROOT, "scripts/bundle-duplicates/fixtures");
 const PNPM_SOURCE = /(?:^|\/)node_modules\/\.pnpm\/([^/]+)\/node_modules\/((?:@[^/]+\/)?[^/]+)\//;
 
 /**
- * Les doublons admis, et pourquoi. Une raison dit pourquoi deux copies ne cassent rien. Vide depuis
- * #945 : la seconde copie de `nanoid`, seule exception jusque-là, venait de `@react-navigation/core`.
+ * Les apps surveillées : leur dossier, la commande qui y construit le bundle AVEC ses sourcemaps
+ * dans un dossier donné, et les doublons admis. Une raison dit pourquoi deux copies ne cassent rien.
  *
- * @type {Map<string, string>}
+ * Le web se construit par `vite build` seul : le `tsc` du script `build` est l'affaire de l'image.
+ * Les exceptions du mobile sont vides depuis #945 : la seconde copie de `nanoid`, la seule admise
+ * jusque-là, venait de `@react-navigation/core`.
+ *
+ * @type {Record<string, { cwd: string, build: (outDir: string) => string[], exceptions: Map<string, string> }>}
  */
-const EXCEPTIONS = new Map();
+const APPS = {
+  mobile: {
+    cwd: join(ROOT, "apps/mobile"),
+    build: (outDir) => [
+      "expo",
+      "export",
+      "--platform",
+      "android",
+      "--source-maps",
+      "--output-dir",
+      outDir,
+    ],
+    exceptions: new Map(),
+  },
+  web: {
+    cwd: join(ROOT, "apps/web"),
+    build: (outDir) => ["vite", "build", "--outDir", outDir, "--emptyOutDir"],
+    exceptions: new Map(),
+  },
+};
 
 /**
  * Les dossiers `.pnpm` d'où vient chaque paquet des `sources`.
@@ -124,28 +151,36 @@ function fixturesHold() {
   });
 }
 
-/** Exporte le bundle Android avec ses sourcemaps dans `outDir`. */
-function exportBundle(outDir) {
-  console.log(`Export du bundle Android dans ${outDir}…`);
-  const run = spawnSync(
-    "pnpm",
-    ["exec", "expo", "export", "--platform", "android", "--source-maps", "--output-dir", outDir],
-    { cwd: MOBILE, stdio: "inherit" },
-  );
-  if (run.error != null) throw new Error(`l'export Expo n'a pas démarré : ${run.error.message}`);
-  if (run.signal != null) throw new Error(`l'export Expo a été interrompu (${run.signal}).`);
-  if (run.status !== 0) throw new Error(`l'export Expo a échoué (code ${run.status}).`);
+/**
+ * Construit le bundle d'une app, sourcemaps comprises, dans `outDir`. Deux réglages, lus par
+ * `apps/web/vite.config.ts` : sans `SENTRY_AUTH_TOKEN`, sinon un poste qui l'a posé téléverserait ses
+ * sourcemaps à Sentry ; et sans le budget de taille, qu'un doublon dépasse souvent, ce qui ferait
+ * échouer le build avant que la garde ait nommé le paquet. Le budget reste l'affaire de l'image.
+ */
+function buildBundle(app, outDir) {
+  console.log(`Build du bundle ${app} dans ${outDir}…`);
+  const { SENTRY_AUTH_TOKEN: _, ...inherited } = process.env;
+  const env = { ...inherited, SKIP_BUNDLE_BUDGET: "1" };
+  const { cwd, build } = APPS[app];
+  const run = spawnSync("pnpm", ["exec", ...build(outDir)], { cwd, env, stdio: "inherit" });
+  if (run.error != null) {
+    throw new Error(`le build du bundle ${app} n'a pas démarré : ${run.error.message}`);
+  }
+  if (run.signal != null) {
+    throw new Error(`le build du bundle ${app} a été interrompu (${run.signal}).`);
+  }
+  if (run.status !== 0) {
+    throw new Error(`le build du bundle ${app} a échoué (code ${run.status}).`);
+  }
 }
 
-/** Les `sources` de toutes les sourcemaps de l'export : un doublon peut traverser deux morceaux. */
-function exportedSources(outDir) {
+/** Les `sources` de toutes les sourcemaps du bundle : un doublon peut traverser deux morceaux. */
+function bundledSources(outDir) {
   const maps = readdirSync(outDir, { recursive: true })
     .filter((file) => file.endsWith(".map"))
     .map((file) => join(outDir, file));
   if (maps.length === 0) {
-    throw new Error(
-      `aucune sourcemap dans ${outDir} : l'export a-t-il tourné avec --source-maps ?`,
-    );
+    throw new Error(`aucune sourcemap dans ${outDir} : le bundle a-t-il été construit avec ?`);
   }
   return maps.flatMap((file) => JSON.parse(readFileSync(file, "utf8")).sources);
 }
@@ -156,62 +191,77 @@ function annotate(title, text) {
 }
 
 /** Rapporte les doublons non admis et les exceptions périmées ; `true` si rien n'est à signaler. */
-function verdict(copies) {
-  const { refused, stale } = judge(copies, EXCEPTIONS.keys());
+function verdict(app, copies) {
+  const { refused, stale } = judge(copies, APPS[app].exceptions.keys());
 
   for (const [name, folders] of refused) {
-    const text = `${name} est chargé en ${folders.size} copies : ${[...folders].sort().join(", ")}`;
+    const text = `${app} : ${name} est chargé en ${folders.size} copies : ${[...folders].sort().join(", ")}`;
     console.error(`✗ ${text}`);
-    annotate(`doublon ${name}`, text);
+    annotate(`doublon ${name} (${app})`, text);
   }
   if (refused.length > 0) {
     console.error(
-      "    aligner les déclarations (ou le lockfile) pour qu'une seule copie reste, ou déclarer l'exception dans EXCEPTIONS (scripts/check-bundle-duplicates.mjs) avec sa raison.",
+      `    aligner les déclarations (ou le lockfile) pour qu'une seule copie reste, ou déclarer l'exception de l'app ${app} dans APPS (scripts/check-bundle-duplicates.mjs) avec sa raison.`,
     );
   }
   for (const name of stale) {
-    console.error(`✗ exception périmée : ${name} n'est plus en double, la retirer d'EXCEPTIONS.`);
-    annotate(`exception ${name}`, `${name} n'est plus en double : retirer son exception.`);
+    const text = `${app} : ${name} n'est plus en double, retirer son exception.`;
+    console.error(`✗ exception périmée, ${text}`);
+    annotate(`exception ${name} (${app})`, text);
   }
   return refused.length === 0 && stale.length === 0;
 }
 
-function argument(name) {
-  const index = process.argv.indexOf(name);
-  if (index === -1) return null;
-  const value = process.argv[index + 1];
-  if (value == null || value === "" || value.startsWith("--")) {
-    throw new Error(`${name} attend un dossier : \`pnpm check:bundle ${name} <dossier>\``);
+/** Juge le bundle d'une app, construit pour l'occasion si `given` est `null` ; `true` s'il tient. */
+function bundleHolds(app, given) {
+  const outDir = given ?? mkdtempSync(join(tmpdir(), `cmv-bundle-${app}-`));
+  try {
+    if (given == null) buildBundle(app, outDir);
+    const copies = copiesByPackage(bundledSources(outDir));
+    // Aucun chemin `.pnpm` : le bundler a changé de forme, et la garde ne verrait plus rien.
+    if (copies.size === 0) {
+      throw new Error(`aucun paquet sous node_modules/.pnpm dans les sourcemaps de ${outDir}.`);
+    }
+    if (!verdict(app, copies)) return false;
+    const admitted = [...APPS[app].exceptions.keys()];
+    const except = admitted.length === 0 ? "" : ` hors ${admitted.join(", ")}`;
+    console.log(`Bundle ${app} : ${copies.size} paquets, aucun en double${except}.`);
+    return true;
+  } finally {
+    if (given == null) rmSync(outDir, { recursive: true, force: true });
   }
-  return value;
+}
+
+/** L'app demandée (`null` : toutes) et le dossier de `--dir` (`null` : à construire). */
+function parseArguments(args) {
+  const usage = `usage : \`pnpm check:bundle [${Object.keys(APPS).join("|")}] [--dir <dossier>]\``;
+  const { values, positionals } = parseArgs({
+    args,
+    options: { dir: { type: "string" } },
+    allowPositionals: true,
+  });
+  const [app = null, ...extra] = positionals;
+  if (extra.length > 0 || (app != null && !Object.hasOwn(APPS, app))) {
+    throw new Error(`argument inconnu : ${positionals.join(" ")} — ${usage}`);
+  }
+  if (values.dir == null) return { app, dir: null };
+  if (values.dir === "") throw new Error(`--dir attend un dossier — ${usage}`);
+  // Un dossier ne contient qu'un bundle, et chaque app a ses exceptions.
+  if (app == null) throw new Error(`--dir exige de nommer l'app — ${usage}`);
+  // pnpm lance le script depuis la racine : `INIT_CWD` est le dossier où la commande est tapée.
+  return { app, dir: resolve(process.env.INIT_CWD ?? process.cwd(), values.dir) };
 }
 
 try {
-  if (!fixturesHold()) {
-    process.exitCode = 1;
+  const { app, dir } = parseArguments(process.argv.slice(2));
+  if (fixturesHold()) {
+    // Toutes les apps sont jugées avant de conclure : un doublon mobile ne cache pas celui du web.
+    const verdicts = (app == null ? Object.keys(APPS) : [app]).map((name) =>
+      bundleHolds(name, dir),
+    );
+    if (verdicts.includes(false)) process.exitCode = 1;
   } else {
-    const given = argument("--dir");
-    // pnpm lance le script depuis la racine : `INIT_CWD` est le dossier où la commande est tapée.
-    const outDir =
-      given == null
-        ? mkdtempSync(join(tmpdir(), "cmv-bundle-"))
-        : resolve(process.env.INIT_CWD ?? process.cwd(), given);
-    try {
-      if (given == null) exportBundle(outDir);
-      const copies = copiesByPackage(exportedSources(outDir));
-      // Aucun chemin `.pnpm` : Metro a changé de forme, et la garde ne verrait plus rien.
-      if (copies.size === 0) {
-        throw new Error(`aucun paquet sous node_modules/.pnpm dans les sourcemaps de ${outDir}.`);
-      }
-      if (verdict(copies)) {
-        const admitted = EXCEPTIONS.size === 0 ? "" : ` hors ${[...EXCEPTIONS.keys()].join(", ")}`;
-        console.log(`Bundle mobile : ${copies.size} paquets, aucun en double${admitted}.`);
-      } else {
-        process.exitCode = 1;
-      }
-    } finally {
-      if (given == null) rmSync(outDir, { recursive: true, force: true });
-    }
+    process.exitCode = 1;
   }
 } catch (error) {
   console.error(error.message);
