@@ -979,6 +979,18 @@ liste des domaines vivent dans l'index.
 >   s'il en est. Liste vide = l'entreprise n'a pas encore de Coach, et la carte le dit.
 > - **Routage d'un compte à double capacité** : voir **MC-2**.
 
+> **Tranché en [#953](https://github.com/Cimavia/cimavia/issues/953)** (l'ordre des Coachs d'une
+> entreprise reste trié sur la seule `createdAt`) : l'e2e de #602 a échoué une fois, deux noms
+> inversés. L'horloge de WSL2 avait reculé entre deux arrivées, comme en #867.
+>
+> - **Pas de départage par `id`** : il ne joue qu'à date égale. Après un recul, les dates diffèrent
+>   et sont à l'envers, l'`id` n'y change rien. La règle du curseur `(createdAt, id)` (#77) évite de
+>   perdre une ligne entre deux pages ; ces listes ne sont pas paginées.
+> - **Le service ne date pas les arrivées comme les messages** (#867) : aucun écran n'annonce cet
+>   ordre, et le pire cas est deux noms intervertis.
+> - **C'est le test qui fixe les dates** (`setArrival`), à l'inverse de l'ordre de création : il ne
+>   dépend plus de l'horloge, et il échoue si le tri disparaît.
+
 > **Tranché en [#603](https://github.com/Cimavia/cimavia/issues/603)** (la couche d'isolation
 > filtre par opération et recopie le propriétaire du parent) : le registre `TENANT_SCOPES` quitte
 > l'extension pour `tenancy/tenant-scope.ts`, et chaque capacité y déclare un **constructeur** de
