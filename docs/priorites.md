@@ -92,7 +92,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | #851 | Passer à TypeScript 7 | ⚪ | |
 | #852 | Passer à Tailwind 4, web et mobile | ⚪ | |
 | #952 | `check:bundle` ne surveille que le mobile | ⚪ | ✅ |
-| #953 | L'e2e « L'entreprise invite des athlètes » dépend de l'ordre des créations | ⚪ | |
+| #953 | L'e2e « L'entreprise invite des athlètes » dépend de l'ordre des créations | ⚪ | ✅ |
 | #954 | `description` survit à côté d'`instructions` (contract d'EX-1) | ⚪ | |
 
 ## Accessibilité et lisibilité
