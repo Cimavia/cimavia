@@ -25,7 +25,7 @@
 # Base épinglée par DIGEST (#379) : un tag se reconstruit en silence, et l'image changerait de
 # base sans qu'aucune PR ne le dise — ce que #186 refuse pour l'artefact promu. Dependabot
 # réécrit le digest, commentaire de version compris, dans une PR que la CI construit.
-FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS os
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS os
 WORKDIR /app
 
 # Les versions de pnpm et de turbo, LUES dans `package.json` (#479) : les recopier ici les laissait
