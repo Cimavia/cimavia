@@ -77,6 +77,9 @@ export function PlanDayCell({
           {...drag.cardProps(slot(index))}
           className={cn(
             "flex flex-wrap items-center gap-cmv-xs rounded-cmv-sm border border-cmv-border transition-colors",
+            // La poubelle touchait le bord droit : le pendant de la marge de la poignée à gauche.
+            // En Lecture, sans poubelle, le titre a déjà la sienne (#979).
+            !readOnly && "pr-cmv-xs",
             drag.isDragging(slot(index)) && "opacity-40",
             drag.isOver(slot(index))
               ? "bg-cmv-accent-soft"
@@ -105,12 +108,13 @@ export function PlanDayCell({
             </span>
           </button>
           {/* Frère du titre, jamais dedans. Armée, la confirmation passe sous le titre, sur toute
-              la carte : à côté, ses deux boutons et son avertissement l'écraseraient. */}
+              la carte : à côté, ses deux boutons et son avertissement l'écraseraient. À droite,
+              `pr-cmv-xs` complète celle de la carte : 8 px de chaque côté, comme le titre. */}
           {readOnly ? null : (
             <SessionDeleteButton
               label={t("plan.session.deleteNamed", { title: session.title })}
               icon={<IoTrashOutline aria-hidden />}
-              armedClassName="basis-full px-cmv-sm pb-cmv-xs"
+              armedClassName="basis-full pl-cmv-sm pr-cmv-xs pb-cmv-xs"
               isDebriefed={isDebriefed(session)}
               isPublished={isPublished}
               disabled={isBusy}
