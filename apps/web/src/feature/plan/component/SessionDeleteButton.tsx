@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
+import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { CmvConfirmButton } from "@/shared/component";
 
 type SessionDeleteButtonProps = {
   label: string;
   /** Sur la carte de la grille (#690), une poubelle : `label` reste son intitulé accessible. */
-  icon?: ReactNode;
+  icon?: ReactElement;
   /** Où se pose la confirmation armée — sous le titre, sur la carte de la grille. */
   armedClassName?: string;
   /**

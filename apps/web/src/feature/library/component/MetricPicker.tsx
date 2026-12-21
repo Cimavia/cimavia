@@ -180,12 +180,11 @@ export function MetricPicker<M extends PickedMetric>({
                       variant="ghost"
                       title={t("library.builder.custom.edit")}
                       onClick={() => setEditing(custom)}
-                    >
-                      <IoPencil />
-                    </CmvButton>
+                      icon={<IoPencil aria-hidden />}
+                    />
                     <CmvConfirmButton
                       label={t("library.builder.custom.remove")}
-                      icon={<IoTrashOutline />}
+                      icon={<IoTrashOutline aria-hidden />}
                       confirmLabel={t("common.confirmDelete")}
                       cancelLabel={t("common.cancel")}
                       disabled={removeMetric.isPending}
@@ -304,9 +303,8 @@ function ChosenColumns({
             title={t("library.builder.metrics.removeColumn")}
             disabled={metrics.length <= minMetrics}
             onClick={() => onRemove(index)}
-          >
-            <IoTrashOutline />
-          </CmvButton>
+            icon={<IoTrashOutline aria-hidden />}
+          />
         </div>
       ))}
     </section>

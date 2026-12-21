@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactElement, ReactNode } from "react";
 import { cn } from "@/shared/util/cn.util";
 
 type CmvButtonVariant = "primary" | "secondary" | "change" | "ghost" | "danger";
@@ -20,30 +20,42 @@ const VARIANT_CLASSES: Record<CmvButtonVariant, string> = {
   danger: "border-cmv-border text-cmv-error-on hover:border-cmv-border-hi hover:bg-cmv-surface-hi",
 };
 
+/**
+ * Un libellé, OU une icône seule. L'icône exige un `title` : c'est le seul nom du bouton pour un
+ * lecteur d'écran. Elle n'a pas de pleine largeur, qui n'aurait pas de sens pour un carré. Un
+ * élément et pas un `ReactNode` : un `cond && <Icon />` à `false` dessinerait un carré vide.
+ */
+type CmvButtonContent =
+  | { children: ReactNode; icon?: never; fullWidth?: boolean }
+  | { icon: ReactElement; title: string; children?: never; fullWidth?: never };
+
 type CmvButtonProps = Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "type" | "disabled" | "onClick" | "title"
-> & {
-  children: ReactNode;
-  variant?: CmvButtonVariant;
-  fullWidth?: boolean;
-};
+> &
+  CmvButtonContent & { variant?: CmvButtonVariant };
 
 /**
  * `max-w-full break-words` : un libellé qui cite un texte du Coach — « Ajouter un exercice à
  * <libellé> », un nom de fichier — ne dépasse jamais son conteneur (#584). `break-words` et non
  * `wrap-anywhere` : un libellé ordinaire garde ses mots entiers quand sa rangée se resserre, seul
  * un mot plus large que le conteneur se coupe.
+ *
+ * L'icône seule tient dans un carré de 24 px, bordure comprise : le minimum d'une cible au
+ * pointeur (WCAG 2.2 AA, 2.5.8), centrée, à marge égale sur les quatre côtés. La marge d'un
+ * libellé (`px-cmv-lg`) la logeait dans 47 px de large, ce qui écrasait le titre d'une carte de
+ * la grille de semaine (#979). `p-cmv-xs` seul n'y suffit pas : 23 px, un de moins que le minimum.
  */
 export function CmvButton({
   children,
+  icon,
   type = "button",
   disabled,
   onClick,
   title,
   variant = "primary",
   fullWidth = false,
-}: CmvButtonProps) {
+}: Readonly<CmvButtonProps>) {
   return (
     <button
       type={type}
@@ -51,12 +63,15 @@ export function CmvButton({
       onClick={onClick}
       title={title}
       className={cn(
-        "max-w-full break-words rounded-cmv-md border px-cmv-lg py-cmv-sm text-cmv-caption transition-colors disabled:opacity-50",
+        "rounded-cmv-md border text-cmv-caption transition-colors disabled:opacity-50",
+        icon == null
+          ? "max-w-full break-words px-cmv-lg py-cmv-sm"
+          : "inline-flex size-6 shrink-0 items-center justify-center",
         VARIANT_CLASSES[variant],
         fullWidth && "w-full",
       )}
     >
-      {children}
+      {icon ?? children}
     </button>
   );
 }

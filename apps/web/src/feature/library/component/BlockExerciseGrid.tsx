@@ -243,9 +243,8 @@ function GridRowView({ slot, metrics, customMetrics, rows }: Readonly<GridRowVie
             variant="ghost"
             title={t("library.builder.grid.removeRow")}
             onClick={() => rows.removeRow(row.id)}
-          >
-            <IoTrashOutline />
-          </CmvButton>
+            icon={<IoTrashOutline aria-hidden />}
+          />
         )}
       </td>
     </tr>

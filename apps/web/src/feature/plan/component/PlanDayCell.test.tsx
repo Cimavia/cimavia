@@ -262,5 +262,18 @@ describe("PlanDayCell", () => {
 
       expect(queryByRole("button", { name: TRASH })).not.toBeInTheDocument();
     });
+
+    // #979 : la poubelle touchait le bord droit de la carte. En Lecture, rien à en écarter.
+    it("écarte la poubelle du bord droit de la carte", () => {
+      const card = render().getAllByRole("button", { name: TRASH })[0]?.parentElement;
+
+      expect(card).toHaveClass("pr-cmv-xs");
+    });
+
+    it("n'ajoute rien au bord droit d'une carte en Lecture", () => {
+      const title = render({ readOnly: true }).getByText("Force").closest("button");
+
+      expect(title?.parentElement).not.toHaveClass("pr-cmv-xs");
+    });
   });
 });

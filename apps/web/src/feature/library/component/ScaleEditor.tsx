@@ -71,9 +71,8 @@ export function ScaleEditor({ scale, onChange }: Readonly<ScaleEditorProps>) {
             variant="ghost"
             title={t("library.builder.scale.removeStep")}
             onClick={() => onChange(scale.filter((current) => current !== step))}
-          >
-            <IoTrashOutline />
-          </CmvButton>
+            icon={<IoTrashOutline aria-hidden />}
+          />
         </div>
       ))}
 

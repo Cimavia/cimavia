@@ -93,4 +93,15 @@ describe("CmvConfirmButton", () => {
     expect(button).toBeDisabled();
     expect(queryByText("Supprimer")).toBeNull();
   });
+
+  // #979 : la poubelle d'une carte de la grille prenait la largeur d'un bouton à texte.
+  it.each([
+    ["au repos", {}],
+    ["fermée", { disabledReason: "Séance débriefée" }],
+  ])("donne à l'icône la forme carrée, %s", (_state, over) => {
+    const button = setup({ icon: <span />, ...over }).getByRole("button", { name: "Supprimer" });
+
+    expect(button).toHaveClass("size-6");
+    expect(button).not.toHaveClass("px-cmv-lg");
+  });
 });
