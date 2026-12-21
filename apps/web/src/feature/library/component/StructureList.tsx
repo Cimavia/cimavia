@@ -247,9 +247,8 @@ function MineTable({ rows, onEdit, onDuplicate }: Readonly<MineTableProps>) {
                     variant="ghost"
                     title={t("library.structure.duplicateNamed", { name: structure.name })}
                     onClick={() => onDuplicate({ structureId: structure.id })}
-                  >
-                    <IoCopyOutline aria-hidden />
-                  </CmvButton>
+                    icon={<IoCopyOutline aria-hidden />}
+                  />
                   <CmvConfirmButton
                     label={t("library.structure.deleteNamed", { name: structure.name })}
                     icon={<IoTrashOutline aria-hidden />}
