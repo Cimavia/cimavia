@@ -1377,7 +1377,7 @@
     "sheet": {
       "description": "Free-form field, visible to you only: goals, strengths, coaching notes.",
       "label": "Notes",
-      "placeholder": "E.g. Goal: 8a indoors by June. Sensitive right shoulder — watch pull-up volume.",
+      "placeholder": "E.g. Goal: 8a indoors by June. Work on on-sight route reading.",
       "stale": "This profile was changed while you were editing it. Your input is still shown; reload to start from its latest version.",
       "followEnded": "{{ended}}: this profile can be read, no longer edited.",
       "submit": "Save profile",

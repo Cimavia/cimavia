@@ -1377,7 +1377,7 @@
     "sheet": {
       "description": "Champ libre, visible de toi seul : objectifs, points forts, notes de suivi.",
       "label": "Notes",
-      "placeholder": "Ex. Objectif 8a en salle d'ici juin. Épaule droite sensible — surveiller le volume de tractions.",
+      "placeholder": "Ex. Objectif 8a en salle d'ici juin. Travailler la lecture de voie à vue.",
       "stale": "Cette fiche a été modifiée pendant que tu l'éditais. Ta saisie reste affichée ; recharge pour repartir de sa dernière version.",
       "followEnded": "{{ended}} : cette fiche se relit, elle ne se modifie plus.",
       "submit": "Enregistrer la fiche",
