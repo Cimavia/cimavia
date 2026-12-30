@@ -148,7 +148,7 @@ export const fr = {
       subject: actorName != null ? `Message de ${actorName}` : "Nouveau message",
       heading: "Tu as reçu un message",
       // Le CONTENU du message n'est jamais repris : il transiterait en clair dans une boîte mail
-      // qu'on ne maîtrise pas, alors que la conversation est une donnée de santé au sens du CDC.
+      // qu'on ne maîtrise pas, alors qu'une conversation peut parler d'une douleur ou d'une blessure.
       body: `${actorName ?? "Quelqu'un"} t'a écrit. Ouvre l'application pour lire la conversation.`,
     }),
     [NotificationType.INVOICE_ISSUED]: () => ({

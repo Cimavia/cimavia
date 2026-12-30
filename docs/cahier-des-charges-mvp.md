@@ -176,7 +176,7 @@ Légende : **MVP** = première version livrable · **v1.0** = première version 
 | Domaine | Exigence |
 |--------|----------|
 | **Sécurité** | Auth robuste (Better Auth), HTTPS, médias en buckets privés (URLs signées), **isolation des données scopée à l'acteur courant** (tenancy guard + Prisma Client Extension) — par propriété, droit d'accès (#605) ou participation (#611). Refus d'une version périmée (409) sur un exercice, une séance ou un cycle partagé (#604). |
-| **RGPD / hébergement** | Données perso + médias : consentement, droit à l'effacement (suppression du compte depuis l'app, #256). **Hébergement en France** (résidence MVP, souveraineté visée — voir §7.5). Caveat : si les données sont qualifiées de **santé**, hébergeur **HDS** requis. |
+| **RGPD / hébergement** | Données perso + médias : consentement, droit à l'effacement (suppression du compte depuis l'app, #256). **Hébergement en France** (résidence MVP, souveraineté visée — voir §7.5). **Pas de HDS** : Cimavia ne demande aucune donnée de santé et exclut l'usage dans un cadre de soins (#259, voir §7.5). |
 | **i18n** | Toutes les chaînes externalisées dès le MVP (FR), EN activable en v1.0. |
 | **Médias** | Compression côté client avant upload. Plafonds : vidéo **180 s** / 720p / **1 Go**, **10 vidéos** + **20 photos** (100 Mo, ≤1600 px) + **20 notes vocales** par débrief. Vidéo = principal poste de coût. |
 | **Offline** | Lecture des séances de la semaine sans réseau (cache local). |
@@ -257,11 +257,11 @@ L'affichage est conditionné par les **capacités** (`isCoach` / `isAthlete`, é
 Deux niveaux à ne pas confondre :
 
 - **Preview (aujourd'hui) :** tout tourne sur un **NAS auto-hébergé** en France — PostgreSQL, SILO pour les médias, exposé par Cloudflare Tunnel. Coût nul, données chez soi. *Limite :* une seule machine, sans sauvegarde hors-site automatique (dette P7-7), et le trafic est déchiffré chez Cloudflare.
-- **Production (à trancher) :** deux cibles étudiées — **Scaleway** (Serverless Containers + Object Storage FR, résidence FR) et **Clever Cloud** (app + PostgreSQL + Redis + Cellar, **HDS** intégré). Le choix dépend du cadrage HDS ([#259](https://github.com/Cimavia/cimavia/issues/259)) : si les données d'entraînement sont qualifiées de santé, seul un hébergeur certifié convient.
+- **Production (à trancher) :** deux cibles étudiées — **Scaleway** (Serverless Containers + Object Storage FR, résidence FR) et **Clever Cloud** (app + PostgreSQL + Redis + Cellar). Une zone standard suffit : le cadrage HDS ([#259](https://github.com/Cimavia/cimavia/issues/259)) a écarté la certification, et le choix se fait sur le coût et la résidence en France.
 
 **Décision :** **concevoir portable** — aucune dépendance à une fonctionnalité propriétaire, la bascule se fait par **variables d'environnement** (`DATABASE_URL`, endpoint S3…). C'est ce qui permet de trancher l'hébergement de production plus tard sans réécriture, et c'est déjà éprouvé : le stockage a changé deux fois (MinIO → SILO, root → clé dédiée) sans toucher au code.
 
-**Caveat HDS :** si les données d'entraînement sont qualifiées de données de santé, l'hébergement devra être **HDS** (Clever Cloud, OVHcloud et Scaleway proposent des offres certifiées).
+**HDS — tranché en #259 :** pas d'hébergeur certifié. L'obligation (art. L.1111-8 du code de la santé publique) vise les données recueillies lors d'activités de prévention, de diagnostic ou de soins : un Coach sportif n'en mène pas, et les conditions d'utilisation excluent le professionnel de santé qui suivrait ses patients. Décision sans qualification juridique, avec les déclencheurs qui la font tomber : `docs/dette/comptes-et-tenancy.md`, « Tranché en #259 ». Si elle tombe, Clever Cloud, OVHcloud et Scaleway proposent des offres certifiées.
 
 ---
 
@@ -394,10 +394,10 @@ Gratuit au lancement. À structurer ensuite :
 ---
 
 ## 15. Questions ouvertes restantes
-- ~~Région d'hébergement~~ → **tranché : France** (preview auto-hébergé sur NAS ; cible de production à choisir entre Scaleway et Clever Cloud selon le cadrage HDS #259, voir §7.5).
+- ~~Région d'hébergement~~ → **tranché : France** (preview auto-hébergé sur NAS ; cible de production à choisir entre Scaleway et Clever Cloud, sans exigence HDS depuis #259, voir §7.5).
 - ~~Limites vidéo MVP~~ → **tranché** : 60 s / 720p. Tout a été relevé depuis sauf le 720p : la durée (180 s, envoi découpé), les tailles (1 Go vidéo, 100 Mo photo/audio) et les comptes (#156 : 10 vidéos + 20 photos).
 - ~~Débrief par exercice~~ → **tranché** : débrief séance suffit en MVP, par exercice à évaluer plus tard.
-- Les données d'entraînement sont-elles qualifiables de **données de santé** (→ obligation HDS) ? À clarifier juridiquement.
+- ~~Les données d'entraînement sont-elles qualifiables de **données de santé** (→ obligation HDS) ?~~ → **tranché en #259** : non, tant que Cimavia n'en demande aucune et exclut l'usage dans un cadre de soins — sans qualification juridique (voir §7.5).
 - Modèle économique : abonnement vs commission — à trancher avant v1.0.
 - ~~Athlète autonome : `owner_id` générique ou refactor à l'arrivée de l'auto-coaching ?~~ → **tranché** (épique #7) : ni l'un ni l'autre, `coach_id = athlete_id` pour un compte qui se coache (voir §8).
 

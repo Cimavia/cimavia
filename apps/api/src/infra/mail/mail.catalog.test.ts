@@ -324,8 +324,8 @@ describe("mailCatalog — gabarits de notification", () => {
     expect(mail.text).toContain(strings.common.signature);
   });
 
-  // La conversation est une donnée de santé au sens du CDC : son contenu ne doit jamais transiter
-  // par une boîte mail qu'on ne maîtrise pas. Le gabarit n'a d'ailleurs pas de quoi le faire —
+  // Une conversation peut parler d'une douleur ou d'une blessure : son contenu ne doit jamais
+  // transiter par une boîte mail qu'on ne maîtrise pas. Le gabarit n'a d'ailleurs pas de quoi le faire —
   // `Notification` ne persiste pas le texte du message. Ce test fige l'invariant.
   it("ne peut pas divulguer le contenu d'un message", () => {
     const mail = mailCatalog(Locale.FR).notification(NotificationType.MESSAGE_RECEIVED, {
