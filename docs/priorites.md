@@ -21,7 +21,7 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | Issue | Nom | Prio | Fermée |
 |---|---|---|---|
 | #942 | Les pages légales publient « prenom nom » et « adresse postale » à la place de l'éditeur | 🔴 | |
-| #259 | Cadrage : les données imposent-elles un hébergeur HDS ? | 🔴 | |
+| #259 | Cadrage : les données imposent-elles un hébergeur HDS ? | 🔴 | ✅ |
 | #943 | L'e-mail d'invitation ne renvoie pas à la politique de confidentialité | 🟠 | ✅ |
 | #783 | Cadrage : quelles données personnelles partent chez Sentry, Axiom, Scaleway, Expo et Cloudflare ? | 🟡 | |
 | #944 | Invitations expirées, comptes jamais confirmés et sessions expirées restent en base | 🟡 | ✅ |
@@ -111,6 +111,6 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 - **#80** est monté après l'enquête de #809 : les vidéos brutes de la caméra font 62 à 69 Mbit/s,
   ce qu'une 5G réelle ne tient pas.
 - **#255 et #418** sont descendus : depuis #287, un build `production` sans URL échoue au lieu
-  de produire un binaire cassé, et #418 reste bloquée par #259.
+  de produire un binaire cassé, et #418 attendait #259, tranchée sans HDS.
 - **#81** attend #962 : une inspection serveur n'a de sens qu'avec le pipeline de transcodage, que
   #80 n'a pas posé — la compression s'y fait sur le mobile.
