@@ -1406,13 +1406,13 @@ liste des domaines vivent dans l'index.
 
 ---
 
-## Informations légales et RGPD ([#778](https://github.com/Cimavia/cimavia/issues/778))
+## Informations légales et RGPD ([#778](https://github.com/Cimavia/cimavia/issues/778) · [#259](https://github.com/Cimavia/cimavia/issues/259))
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
 | RG-1 | **Textes rédigés sans juriste** : politique de confidentialité, mentions légales et conditions d'utilisation (`apps/web/legal/fr/`) partent d'un brouillon relu par l'éditeur seul. Les rôles RGPD y sont simplifiés : l'éditeur est posé seul responsable, alors que le Coach décide lui-même d'une partie de ce qu'il fait des données de ses athlètes. | 🔴 | — *(déclencheur : la mise en production — une relecture juridique, pas une issue de code)* |
-| RG-2 | **Prestataires nommés sans inventaire complet** : la politique cite Sentry, Axiom, Scaleway, Expo, Cloudflare et le NAS tels que le code les montre. Vérifié le 2026-11-11 dans les consoles et sur la liste DPF : DPA Sentry 5.1.0 signé ; Sentry et Expo certifiés Data Privacy Framework (Expo en recertification) ; Axiom absent de la liste, couvert par les clauses contractuelles types de son DPA, accepté par l'usage ; rétention de 30 jours chez les deux (offre Developer de Sentry, dataset Axiom `cimavia-logs`), que la politique annonce telle quelle — à amender si l'une des offres change, l'offre Team de Sentry gardant les erreurs 90 jours. Restent la région de Sentry et d'Axiom, le DPA d'Expo (aucun en libre-service), Scaleway et Cloudflare, et le registre des traitements. À amender à la clôture de #783 et de #259. | 🔴 | [#783](https://github.com/Cimavia/cimavia/issues/783) *(et [#259](https://github.com/Cimavia/cimavia/issues/259))* |
-| RG-3 | **Mention, et non case, à l'inscription** : juste tant que la base du traitement est le contrat. Si #259 qualifie les débriefs de données de santé (RGPD art. 9), il faut un consentement explicite : une case, et la date et la version acceptées en base. | 🔴 | [#259](https://github.com/Cimavia/cimavia/issues/259) |
+| RG-2 | **Prestataires nommés sans inventaire complet** : la politique cite Sentry, Axiom, Scaleway, Expo, Cloudflare et le NAS tels que le code les montre. Vérifié le 2026-11-11 dans les consoles et sur la liste DPF : DPA Sentry 5.1.0 signé ; Sentry et Expo certifiés Data Privacy Framework (Expo en recertification) ; Axiom absent de la liste, couvert par les clauses contractuelles types de son DPA, accepté par l'usage ; rétention de 30 jours chez les deux (offre Developer de Sentry, dataset Axiom `cimavia-logs`), que la politique annonce telle quelle — à amender si l'une des offres change, l'offre Team de Sentry gardant les erreurs 90 jours. Restent la région de Sentry et d'Axiom, le DPA d'Expo (aucun en libre-service), Scaleway et Cloudflare, et le registre des traitements. À amender à la clôture de #783. | 🔴 | [#783](https://github.com/Cimavia/cimavia/issues/783) |
+| RG-3 | **Mention, et non case, à l'inscription** : juste tant que la base du traitement est le contrat, et que Cimavia ne demande aucune donnée de santé (« Tranché en #259 »). Si l'une le devient (RGPD art. 9), il faut un consentement explicite et spécifique — une case distincte des conditions d'utilisation, et la date et la version acceptées en base. | 🟡 | — *(déclencheur : l'un de ceux de « Tranché en #259 »)* |
 | RG-6 | **Identité de l'éditeur non renseignée** : « prenom nom », « adresse postale » et « telephone » sont publiés tels quels par `legal-notice`, `privacy` et `terms`. `0b63cc7e` a retiré les `&lt;…&gt;`, et le test « n'a plus de champ à remplir » ne voit plus rien. Tant que le NAS héberge, l'éditeur est aussi l'hébergeur : LCEN art. 1-1 exige nom, adresse et téléphone, sans anonymat possible. | 🔴 | — *(déclencheur : l'ouverture publique de `/legal`, avant l'URL en Play Console)* |
 | RG-7 | **URL de suppression de compte non déclarée au Play Store** : Google l'exige dans « Sécurité des données » pour toute app qui crée des comptes, mais aucun compte Play Console n'existe encore : Android n'est distribué qu'en interne. La page `/legal/<langue>/account-deletion` est prête. À la déclaration : l'URL de production, pas `app-preview`, et une page qui nomme l'app et le développeur comme la fiche du Store. | 🟡 | — *(déclencheur : la première publication sur le Play Store, avec NV-2)* |
 
@@ -1491,6 +1491,36 @@ liste des domaines vivent dans l'index.
 > - **Pas de purge des `Verification`** (liens de réinitialisation) : Better Auth 1.7 supprime
 >   toutes les lignes expirées à chaque lecture d'un jeton, tant que `verification.disableCleanup`
 >   n'est pas posé. Le poser un jour demanderait de l'ajouter ici.
+>
+> **Tranché en #259** (ni hébergeur certifié HDS, ni consentement de l'art. 9) : décision de Kylian
+> du 2026-12-30, **sans qualification juridique** — une appréciation motivée, que rien d'officiel
+> ne confirme. Le manquement au HDS est pénal : ce qui suit dit sur quoi elle tient, et ce qui la
+> fait tomber.
+>
+> - **Le HDS vise un contexte, pas un champ** : l'art. L.1111-8 du code de la santé publique
+>   s'applique aux données de santé « recueillies à l'occasion d'activités de prévention, de
+>   diagnostic, de soins ou de suivi social et médico-social ». Un Coach sportif qui suit un
+>   Athlete n'en mène aucune. Le seul cas qui y entrait — un kiné ou un médecin du sport qui suit
+>   un patient — est **exclu par les conditions d'utilisation** (§ 4).
+> - **Le RGPD art. 9 regarde aussi la destination** : une blessure notée est une donnée de santé
+>   pour la CNIL, même dans un texte libre. Cimavia n'en demande donc **nulle part** : aucun champ
+>   dédié, et aucun libellé qui y invite — le placeholder de la fiche athlète citait une épaule
+>   douloureuse (web) et des blessures (mobile), réécrit en #259. Ce que l'utilisateur y écrit de
+>   lui-même reste accessoire, et la politique de confidentialité le prévient déjà.
+> - **La fréquence cardiaque du catalogue est une consigne**, pas une mesure : le Coach prescrit
+>   une intensité (bpm, % FC max), l'Athlete ne saisit aucune valeur — il coche ce qu'il a fait
+>   (#715).
+> - **Le maillon faible : la métrique maison.** Un Coach peut créer « Poids » ou « FC de repos »
+>   (`CustomMetric`) ; Cimavia ne la lit pas et ne peut pas la refuser sans juger un libellé.
+> - **Le choix de l'hébergeur de production ne dépend plus d'une certification** : une zone
+>   standard suffit, l'arbitrage se fait sur le coût et la résidence en France.
+>
+> **Ce qui fait tomber la décision** — alors une qualification (juriste, ou question écrite à
+> l'ANS et à la CNIL), la case de RG-3, et un hébergeur HDS si le HDS s'y applique :
+> - un champ, une métrique du catalogue ou un libellé qui demande une donnée de santé ;
+> - un usage sport-santé sur prescription (activité physique adaptée), ou un professionnel de
+>   santé qui suit ses patients malgré les conditions d'utilisation ;
+> - une métrique maison de santé rencontrée en pratique, ou une plainte.
 
 ---
 
@@ -1743,7 +1773,7 @@ liste des domaines vivent dans l'index.
 >   Derrière Cloudflare, c'est `cf-connecting-ip`, qu'il écrit lui-même et écrase s'il arrive du
 >   client.
 > - **Une variable, et non une constante** : l'en-tête tient au proxy devant l'API, et la production
->   n'est pas choisie (#259). **Obligatoire sur un tier déployé** (`envSchema`) : un oubli empêche
+>   n'est pas choisie. **Obligatoire sur un tier déployé** (`envSchema`) : un oubli empêche
 >   le démarrage au lieu de remettre le compteur commun. Le compose du NAS la pose **en dur**, à
 >   côté de `cloudflared` — elle décrit le trajet de ce fichier, pas un réglage de l'exploitant.
 > - **L'en-tête n'est fiable que si l'API n'est joignable QUE par le proxy** : aucun port publié

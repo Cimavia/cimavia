@@ -754,7 +754,7 @@
       "since": "Suivi depuis le {{date}}",
       "sinceUnknown": "Date de rattachement —",
       "label": "Note de suivi",
-      "placeholder": "Objectifs, points de vigilance, blessures…",
+      "placeholder": "Objectifs, points forts, axes de travail…",
       "empty": "Aucune note pour l'instant.",
       "add": "Ajouter une note",
       "edit": "Modifier",

@@ -144,7 +144,7 @@ vers les 100%, la duplication vers 0% et le nombre d'issue vers 0.
 
 - **Dev local** : PostgreSQL + **SILO** (object storage S3-compatible, fork maintenu de MinIO, tiré du miroir `ghcr.io/cimavia`) via `apps/api/docker-compose.yml`. Bucket privé créé au 1er démarrage. Aucun compte cloud requis — bascule prod = variables `S3_*` (`S3_FORCE_PATH_STYLE=true` pour SILO, `false` pour Scaleway).
 - **Preview** : le **NAS** (Synology DS720+), exposé par Cloudflare Tunnel — `deploy/preview/`. Il porte les vraies données du Coach bêta depuis #260, tire la version **promue** (#266) et n'accepte que les inscriptions invitées (#263). Clever Cloud a été écarté pour ce tier le 2026-09-14, pour son coût.
-- **Production** : **pas encore tranchée**. Les cibles étudiées restent Scaleway (Serverless Containers + Object Storage FR) et Clever Cloud (souverain, HDS) ; le choix dépend du cadrage HDS ([#259](https://github.com/Cimavia/cimavia/issues/259)). Ce qui est acquis : la portabilité tient aux variables d'environnement, rien de propriétaire.
+- **Production** : **pas encore tranchée**. Les cibles étudiées restent Scaleway (Serverless Containers + Object Storage FR) et Clever Cloud (souverain) ; **pas de HDS** depuis [#259](https://github.com/Cimavia/cimavia/issues/259) — aucune donnée de santé demandée, usage en cadre de soins exclu par les CGU (« Tranché en #259 »). Ce qui est acquis : la portabilité tient aux variables d'environnement, rien de propriétaire.
 
 ## Hors périmètre (ne pas implémenter sans validation)
 

@@ -207,8 +207,8 @@ liste des domaines vivent dans l'index.
 > - **La préférence est lue AVANT le destinataire.** En opt-in, le cas courant est « personne n'a
 >   rien activé » : lire l'adresse d'abord coûterait deux requêtes à chaque notification du parc.
 > - **Ni contenu de message, ni montant de facture** dans l'e-mail, et des tests le figent. Une
->   conversation est une donnée de santé au sens du CDC, et une somme apparaîtrait dans l'aperçu
->   d'un téléphone posé sur une table. Le gabarit n'a d'ailleurs pas de quoi le faire :
+>   conversation peut parler d'une douleur ou d'une blessure (« Tranché en #259 »), et une somme
+>   apparaîtrait dans l'aperçu d'un téléphone posé sur une table. Le gabarit n'a d'ailleurs pas de quoi le faire :
 >   `Notification` ne persiste que `actorName` et `subjectLabel` (#48).
 >
 > **Écart assumé (N-9)** : aucun lien vers l'entité. L'API devrait pour cela porter la table de

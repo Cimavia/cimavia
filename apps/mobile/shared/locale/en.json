@@ -754,7 +754,7 @@
       "since": "Coached since {{date}}",
       "sinceUnknown": "Link date —",
       "label": "Coaching note",
-      "placeholder": "Goals, things to watch, injuries…",
+      "placeholder": "Goals, strengths, areas to work on…",
       "empty": "No note yet.",
       "add": "Add a note",
       "edit": "Edit",
