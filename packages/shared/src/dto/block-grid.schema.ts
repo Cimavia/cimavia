@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import { required } from "../util/invariant.util";
 import { clientKeySchema } from "./client-key.schema";
 import {
@@ -34,12 +35,12 @@ const distinctIds = (items: readonly { id: string }[]) =>
 /** Deux colonnes ne partagent pas un identifiant : les valeurs d'une ligne s'y rangent. */
 const distinctColumnIds: GridRefinement<{ metrics: readonly { id: string }[] }> = [
   (grid) => distinctIds(grid.metrics),
-  { message: "Deux colonnes ne peuvent pas partager le même identifiant.", path: ["metrics"] },
+  { message: schemaMessage("grid.duplicateColumn"), path: ["metrics"] },
 ];
 
 const distinctRowIds: GridRefinement<{ rows: readonly { id: string }[] }> = [
   (grid) => distinctIds(grid.rows),
-  { message: "Deux lignes ne peuvent pas partager le même identifiant.", path: ["rows"] },
+  { message: schemaMessage("grid.duplicateRow"), path: ["rows"] },
 ];
 
 // ── La grille ───────────────────────────────────────────────────────────────────────────────
@@ -88,7 +89,7 @@ function gridSchemasOf(id: z.ZodString, value: z.ZodType<MetricValue>) {
           context.addIssue({
             code: "custom",
             path: ["rows", index, "values", metricId],
-            message: "Une ligne porte une valeur pour une colonne inexistante.",
+            message: schemaMessage("grid.valueWithoutColumn"),
           });
         }
       });
@@ -192,7 +193,7 @@ function unknownColumn(metric: ValuedColumn): GridValueIssue {
   return {
     rowId: COLUMN_WIDE,
     metricId: metric.id,
-    message: "Cette colonne référence une métrique introuvable.",
+    message: schemaMessage("grid.unknownMetric"),
   };
 }
 

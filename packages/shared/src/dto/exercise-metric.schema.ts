@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { TRAINING_DURATION_MAX_SECONDS } from "../util/training-duration.util";
 
@@ -303,7 +304,7 @@ export const orderedScaleSchema = z
   .min(2)
   .max(SCALE_MAX_STEPS)
   .refine((steps) => new Set(steps).size === steps.length, {
-    message: "Les paliers d'une échelle doivent être distincts.",
+    message: schemaMessage("metric.distinctSteps"),
   });
 export type OrderedScale = z.infer<typeof orderedScaleSchema>;
 
@@ -325,7 +326,7 @@ const customMetricShape = {
 };
 
 const SCALE_INVARIANT = {
-  message: "Une métrique d'échelle exige des paliers, et elle seule.",
+  message: schemaMessage("metric.scaleNeedsSteps"),
   path: ["scale"],
 };
 
@@ -392,7 +393,7 @@ export function metricValueSchemaFor(
         .number()
         .int()
         .min(0)
-        .max(TRAINING_DURATION_MAX_SECONDS, "Une durée ne peut pas dépasser 24 h.")
+        .max(TRAINING_DURATION_MAX_SECONDS, schemaMessage("metric.durationMax"))
         .nullable();
     case MetricValueType.TEXT:
       return z.string().max(METRIC_TEXT_VALUE_MAX_LENGTH).nullable();
@@ -404,7 +405,7 @@ export function metricValueSchemaFor(
             .string()
             .nullable()
             .refine((value) => value === null || scale.includes(value), {
-              message: "Ce palier n'appartient pas à l'échelle de la colonne.",
+              message: schemaMessage("metric.unknownStep"),
             })
         : z.string().max(SCALE_STEP_MAX_LENGTH).nullable();
   }

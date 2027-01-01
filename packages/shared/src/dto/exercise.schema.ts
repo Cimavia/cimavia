@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import {
   accessGrantDtoSchema,
@@ -42,7 +43,7 @@ export const exerciseTagsSchema = z
   .array(exerciseTagSchema)
   .max(EXERCISE_MAX_TAGS)
   .refine((tags) => new Set(tags).size === tags.length, {
-    message: "Un exercice ne peut pas porter deux fois le même tag.",
+    message: schemaMessage("exercise.duplicateTag"),
   });
 
 /**
@@ -217,7 +218,7 @@ export const attachDocumentSchema = z.discriminatedUnion("type", [
       (input) =>
         input.usage !== DocumentUsage.INSTRUCTION || isInstructionImageMime(input.mimeType),
       {
-        message: "Une image de consigne doit être au format PNG, JPEG ou WebP.",
+        message: schemaMessage("exercise.imageFormat"),
         path: ["mimeType"],
       },
     ),

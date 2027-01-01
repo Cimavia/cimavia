@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { myAccessSchema } from "./access.schema";
 import { avatarDtoSchema } from "./avatar.schema";
@@ -45,7 +46,7 @@ export const issuedInvoiceStatusSchema = z.enum([InvoiceStatus.PENDING, InvoiceS
 export const INVOICE_PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const invoicePeriodSchema = z
   .string()
-  .regex(INVOICE_PERIOD_PATTERN, "Période attendue au format YYYY-MM");
+  .regex(INVOICE_PERIOD_PATTERN, schemaMessage("invoice.period"));
 
 // ── Entrée coach ─────────────────────────────────────────────────────────────
 

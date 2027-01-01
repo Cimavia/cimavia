@@ -1,5 +1,6 @@
 import type { StructureSettings } from "../dto/structure.schema";
 import { StructureAdvance, StructureOrder, StructureRepeat } from "../dto/structure-answer.schema";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import type { Phrase } from "./phrase.util";
 import { sameJson } from "./same-json.util";
@@ -125,12 +126,12 @@ export function settingsIssues(settings: StructureSettings): SettingsIssue[] {
     .filter((option) => chosen[option] && disabled[option] != null)
     .map((option) => ({
       path: OPTION_PATH[option],
-      message: "Ce réglage est grisé par les autres réponses : il ne peut pas être choisi.",
+      message: schemaMessage("structure.lockedSetting"),
     }));
   if (settings.order === StructureOrder.ONE && !imposedPace(settings.advance)) {
     issues.push({
       path: "order",
-      message: "« Un seul par… » demande un bip, ou un effort et un repos imposés.",
+      message: schemaMessage("structure.onePerNeedsPace"),
     });
   }
   return issues;

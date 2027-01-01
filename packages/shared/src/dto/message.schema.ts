@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TrainingCapability } from "../capability";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { avatarDtoSchema } from "./avatar.schema";
 import { cursorPageQuerySchema, cursorPageSchema } from "./cursor-page.schema";
@@ -295,7 +296,7 @@ export const createConversationSchema = z
         (participants) =>
           new Set(participants.map((participant) => participant.userId)).size ===
           participants.length,
-        { message: "Un participant ne se nomme qu'une fois" },
+        { message: schemaMessage("message.participantOnce") },
       ),
   })
   .strict();

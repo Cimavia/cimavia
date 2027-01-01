@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { boxPageQueryShape, cursorPageSchema } from "./cursor-page.schema";
 
@@ -141,7 +142,7 @@ export const updateReminderSchema = z
   })
   .strict()
   .refine((input) => input.dueAt !== undefined || input.note !== undefined, {
-    message: "Renseigner au moins l'échéance ou la note",
+    message: schemaMessage("reminder.dueOrNote"),
   });
 export type UpdateReminderInput = z.infer<typeof updateReminderSchema>;
 

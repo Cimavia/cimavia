@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import {
   type CustomMetric,
@@ -42,7 +43,7 @@ export const metricUnitRefinement: [
   { message: string; path: string[] },
 ] = [
   (metric) => metricAcceptsUnit(metric.key, metric.unit),
-  { message: "Cette unité n'est pas admise par la métrique.", path: ["unit"] },
+  { message: schemaMessage("metric.unit"), path: ["unit"] },
 ];
 
 /** Ce qui désigne la métrique d'une colonne ou d'une suggestion, sans son unité. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 
 /**
@@ -134,7 +135,7 @@ export const changeAccessSchema = z
       .min(1)
       .max(ACCESS_MAX_TARGETS)
       .refine((ids) => new Set(ids).size === ids.length, {
-        message: "Un élément ne peut pas être cité deux fois.",
+        message: schemaMessage("access.citedTwice"),
       }),
     changes: changeList(
       organizationChangeSchema,
@@ -149,7 +150,7 @@ export const changeAccessSchema = z
   })
   .strict()
   .refine((input) => input.changes.length + input.coachChanges.length > 0, {
-    message: "Aucun changement à appliquer.",
+    message: schemaMessage("access.noChange"),
   });
 export type ChangeAccessInput = z.infer<typeof changeAccessSchema>;
 export type OrganizationChange = z.infer<typeof organizationChangeSchema>;

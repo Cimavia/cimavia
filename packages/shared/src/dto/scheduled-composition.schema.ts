@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { clientKeySchema } from "./client-key.schema";
 import { customMetricSchema } from "./exercise-metric.schema";
@@ -66,7 +67,7 @@ export const compositionEditSchema = z.discriminatedUnion("kind", [
     .strict()
     .refine((edit) => edit.key !== edit.replacesKey, {
       path: ["key"],
-      message: "Un remplaçant prend une clé neuve.",
+      message: schemaMessage("composition.newKey"),
     }),
   z
     .object({
@@ -104,19 +105,19 @@ export const scheduledCompositionInputSchema = z
   })
   .strict()
   .refine((input) => input.apply.length + input.revert.length > 0, {
-    message: "Le changement ne vise aucune séance.",
+    message: schemaMessage("composition.noTarget"),
   })
   .refine(
     (input) =>
       input.apply.length === 0 || !("exerciseId" in input.edit) || input.edit.exerciseId !== null,
-    { path: ["edit", "exerciseId"], message: "Un exercice sans source ne s'applique nulle part." },
+    { path: ["edit", "exerciseId"], message: schemaMessage("composition.noSource") },
   )
   .refine(
     (input) => {
       const ids = [...input.apply, ...input.revert].map((session) => session.id);
       return new Set(ids).size === ids.length;
     },
-    { message: "Une séance est citée deux fois." },
+    { message: schemaMessage("session.citedTwice") },
   );
 export type ScheduledCompositionInput = z.infer<typeof scheduledCompositionInputSchema>;
 

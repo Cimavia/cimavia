@@ -1,3 +1,4 @@
+import { schemaMessage } from "../schema-message";
 // Les bornes d'une séance, à part du schéma de séance : le bloc de séance (#715) les lit, et la
 // séance lit ses blocs (#716). Réunies dans `session.schema`, les deux modules s'importaient l'un
 // l'autre.
@@ -14,4 +15,6 @@ export const SESSION_NOTE_MAX_LENGTH = 2000;
  * donc le suivi qu'un débrief peut remonter.
  */
 export const SESSION_MAX_EXERCISES = 50;
-export const SESSION_TOO_MANY_EXERCISES_MESSAGE = `Une séance ne peut pas dépasser ${SESSION_MAX_EXERCISES} exercices.`;
+export const SESSION_TOO_MANY_EXERCISES_MESSAGE = schemaMessage("session.tooManyExercises", {
+  max: SESSION_MAX_EXERCISES,
+});

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 
 /**
  * Modification des capacités d'un compte après l'inscription (#13) — un athlète qui se met à
@@ -20,7 +21,7 @@ export const updateCapabilitiesSchema = z
   })
   .strict()
   .refine((input) => input.isCoach || input.isAthlete, {
-    message: "au moins une capacité requise",
+    message: schemaMessage("capability.atLeastOne"),
     path: ["isCoach"],
   });
 

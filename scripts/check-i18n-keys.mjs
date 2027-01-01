@@ -352,6 +352,8 @@ function checkApiRegistre() {
     "apps/api/src",
     (name) => name.endsWith(".ts") && !name.endsWith(".spec.ts"),
   );
+  // Les messages des schémas partagés s'affichent comme un refus de l'API (#936).
+  files.push(join(ROOT, "packages/shared/src/schema-message.ts"));
   for (const file of files) {
     const src = readFileSync(file, "utf8");
     for (const pattern of LITTERAUX) {
