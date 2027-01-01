@@ -145,8 +145,8 @@ export class OrganizationService {
     // branche « pas de compte », il la rendait plus lente que « compte sans la capacité », et la
     // durée distinguait les deux. L'entreprise est l'acteur courant : son nom introuvable serait
     // une incohérence, pas un e-mail anonyme.
-    const organizationName = required(
-      (await this.users.namesByIds([organizationId])).get(organizationId),
+    const organization = required(
+      await this.users.inviterById(organizationId),
       `[organization] entreprise introuvable pour l'invitation ${invitation.id}`,
     );
     const account = await this.users.accountByEmail(invitation.email);
@@ -155,7 +155,8 @@ export class OrganizationService {
       this.mailer.sendOrganizationInvitation({
         to: invitation.email,
         role: invitation.role,
-        organizationName,
+        organizationName: organization.name,
+        locale: organization.locale,
         expiresInDays: INVITATION_TTL_DAYS,
       });
       return;

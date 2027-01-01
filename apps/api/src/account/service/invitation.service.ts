@@ -98,8 +98,8 @@ export class InvitationService {
     const coachId = issuingCoach(invitation);
     // Résolu une fois pour les deux canaux : c'est la même question — qui invite ? Le coach est
     // l'acteur courant : son nom introuvable serait une donnée incohérente, pas un e-mail anonyme.
-    const coachName = required(
-      (await this.users.namesByIds([coachId])).get(coachId),
+    const coach = required(
+      await this.users.inviterById(coachId),
       `[account] coach introuvable pour l'invitation ${invitation.id}`,
     );
 
@@ -115,7 +115,8 @@ export class InvitationService {
 
     this.mailer.send({
       to: invitation.email,
-      coachName,
+      coachName: coach.name,
+      locale: coach.locale,
       // L'e-mail part à la création : la durée annoncée est exactement celle qui reste.
       expiresInDays: INVITATION_TTL_DAYS,
     });

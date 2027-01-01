@@ -16,7 +16,7 @@ function mailerWith(webUrl?: string) {
   };
 }
 
-const PARAMS = { to: "invite@example.com", coachName: "Marc Keller" };
+const PARAMS = { to: "invite@example.com", coachName: "Marc Keller", locale: Locale.FR };
 const PRIVACY_URL = "https://app.cimavia.fr/legal/fr/privacy";
 
 describe("InvitationMailer", () => {
@@ -82,6 +82,7 @@ describe("InvitationMailer", () => {
       to: "julie@example.com",
       role: InvitationRole.ATHLETE,
       organizationName: "Fontainebleau Escalade",
+      locale: Locale.FR,
       expiresInDays: 7,
     });
 
@@ -98,5 +99,39 @@ describe("InvitationMailer", () => {
     const message = send.mock.calls[0]?.[0];
     expect(message?.text).toContain(`Politique de confidentialité : ${PRIVACY_URL}`);
     expect(message?.html).toContain(`<a href="${PRIVACY_URL}">${PRIVACY_URL}</a>`);
+  });
+
+  // La langue de l'inviteur (#951) vaut pour tout l'e-mail, politique liée comprise.
+  it("écrit en anglais pour un inviteur anglophone, Coach ou entreprise", () => {
+    const { mailer, send } = mailerWith("https://app.cimavia.fr");
+    const links = {
+      expiresInDays: 7,
+      registerUrl: "https://app.cimavia.fr/register",
+      privacyUrl: "https://app.cimavia.fr/legal/en/privacy",
+    };
+
+    mailer.send({ ...PARAMS, locale: Locale.EN, expiresInDays: 7 });
+    mailer.sendOrganizationInvitation({
+      to: "julie@example.com",
+      role: InvitationRole.COACH,
+      organizationName: "Peak Climbing",
+      locale: Locale.EN,
+      expiresInDays: 7,
+    });
+
+    expect(send.mock.calls.map(([message]) => message)).toEqual([
+      {
+        to: "invite@example.com",
+        ...mailCatalog(Locale.EN).invitation({ coachName: "Marc Keller", ...links }),
+      },
+      {
+        to: "julie@example.com",
+        ...mailCatalog(Locale.EN).organizationInvitation({
+          role: InvitationRole.COACH,
+          organizationName: "Peak Climbing",
+          ...links,
+        }),
+      },
+    ]);
   });
 });

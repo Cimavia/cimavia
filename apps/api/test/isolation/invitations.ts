@@ -1,5 +1,6 @@
-import { Role } from "@cmv/shared";
+import { Locale, Role } from "@cmv/shared";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { en } from "../../src/infra/mail/locale/en";
 import { fr } from "../../src/infra/mail/locale/fr";
 import { PrismaService } from "../../src/infra/prisma/prisma.service";
 import {
@@ -383,6 +384,19 @@ describe("E-mail d'invitation vers une adresse sans compte (#146)", () => {
     expect(mail.text).toContain(fr.invitation.addressLine);
     // `signUp` pose `name = email` : c'est l'adresse du coach qu'on lit comme nom.
     expect(mail.subject).toContain("mi-coach@cmv.test");
+  });
+
+  // La langue de l'invité n'existe pas encore : l'e-mail prend celle du Coach (#951).
+  it("écrit dans la langue du Coach qui invite", async () => {
+    const english = await signUpWith("mi-english@cmv.test", { isCoach: true, isAthlete: false });
+    await english.post("/api/auth/update-user").send({ locale: Locale.EN });
+    sentMails.length = 0;
+
+    await english.post("/invitations").send({ email: "mi-english-guest@cmv.test" });
+
+    const mail = required(sentMails[0], "e-mail d'invitation");
+    expect(mail.text).toContain(en.invitation.addressLine);
+    expect(mail.text).not.toContain(fr.invitation.addressLine);
   });
 
   /**

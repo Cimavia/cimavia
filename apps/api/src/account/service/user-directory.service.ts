@@ -136,6 +136,15 @@ export class UserDirectoryService {
     return new Map(users.map((user) => [user.id, user.name]));
   }
 
+  /**
+   * Le nom et la langue du compte qui invite (#951), ou `null` s'il n'existe pas : l'e-mail
+   * d'invitation s'écrit dans la langue de l'inviteur, celle de l'invité n'existant pas encore.
+   * L'id est celui de l'acteur courant, jamais une entrée client.
+   */
+  inviterById(id: string): Promise<{ name: string; locale: string } | null> {
+    return this.prisma.user.findUnique({ where: { id }, select: { name: true, locale: true } });
+  }
+
   /** Chaque compte rangé sous son id, sa pastille dessinée (photo signée ou initiales). */
   private async withAvatars<User extends AvatarSource, Entry>(
     users: User[],
