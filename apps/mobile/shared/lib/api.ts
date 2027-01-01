@@ -9,12 +9,18 @@ import { authClient } from "@/shared/lib/auth";
  * Point ESSENTIEL : il n'y a pas de cookie jar. Le plugin `@better-auth/expo` garde le cookie de
  * session dans SecureStore et ne l'injecte que dans SES propres appels — un fetch nu partirait
  * donc en 401. On lit le cookie à CHAQUE requête (il change au fil de la vie de l'app).
+ *
+ * La langue est celle que l'app AFFICHE, dans laquelle l'API rend ses refus (#936) : iOS enverrait
+ * sinon celle du système.
  */
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
 
 export const api = createApiClient({
   baseUrl: BASE_URL,
-  headers: async () => ({ Cookie: await authClient.getCookie() }),
+  headers: async () => ({
+    Cookie: await authClient.getCookie(),
+    "Accept-Language": i18n.language,
+  }),
 });
 
 export type { ApiFieldError } from "@cmv/shared";
