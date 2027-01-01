@@ -1,6 +1,7 @@
 import { CoachAthleteStatus } from "@cmv/shared";
 import { ConflictException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { refusal } from "../../problem/refusal";
 import { hasCoachCycle } from "../coach-graph";
 
 /**
@@ -26,7 +27,7 @@ export class CoachGraphService {
    *
    * A coache B, B coache C, C invite A : A est au-dessus de C, et le lien refermerait la boucle.
    *
-   * `message` dit le refus à celui qui accepte : par défaut l'athlète, que ses propres athlètes
+   * `cycle` dit le refus à celui qui accepte : par défaut l'athlète, que ses propres athlètes
    * coachent déjà ; le Coach qui rejoint une entreprise (#602) a le sien.
    *
    * Une boucle DÉJÀ présente en base — un chemin de création qui oublierait cette garde, une
@@ -38,13 +39,13 @@ export class CoachGraphService {
   async assertNoCycle(
     coachIds: readonly string[],
     athleteIds: readonly string[],
-    message = "Ce lien créerait une boucle avec tes propres athlètes",
+    cycle = refusal("relation.cycle"),
   ): Promise<void> {
     if (coachIds.length === 0 || athleteIds.length === 0) return;
 
     const coaches = await this.coachesAbove(coachIds);
     if (athleteIds.some((athleteId) => coaches.has(athleteId))) {
-      throw new ConflictException(message);
+      throw new ConflictException(cycle);
     }
     if (hasCoachCycle(coaches)) {
       throw new Error(

@@ -8,6 +8,7 @@ import { assertActionable, pendingFor } from "../../account/invitation.lifecycle
 import { OrganizationLinkService } from "../../account/service/organization-link.service";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { refusal } from "../../problem/refusal";
 import { issuingOrganization, toPendingOrganizationInvitationDto } from "../organization.mapper";
 
 /**
@@ -52,7 +53,7 @@ export class OrganizationInvitationService {
       {
         email: coach.email,
         role: InvitationRole.COACH,
-        revokedMessage: "Invitation retirée par l'entreprise",
+        revoked: refusal("invitation.revokedByCompany"),
       },
     );
     return { ...invitation, organizationId: issuingOrganization(invitation) };

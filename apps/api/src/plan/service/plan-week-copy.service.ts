@@ -1,6 +1,7 @@
 import type { CopyPlanWeekInput, PlanDto } from "@cmv/shared";
 import { PlanStatus, planWeekCopyShiftDays, required } from "@cmv/shared";
 import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { toIsoDate } from "../../util/date.util";
@@ -48,13 +49,13 @@ export class PlanWeekCopyService {
      * harcelant ; l'ouvrir est un arbitrage produit, que #98 a laissé fermé.
      */
     if (targetPlan.status === PlanStatus.PUBLISHED) {
-      throw new ConflictException("Un cycle diffusé ne peut pas recevoir de copie");
+      throw new ConflictException(refusal("plan.publishedNoCopy"));
     }
 
     // Détruire puis recréer à l'identique n'est pas un geste neutre : les nouvelles séances ont de
     // nouveaux id, et les messages qui pointaient sur les anciennes passeraient à null (SetNull).
     if (input.sourcePlanWeekId === targetWeekId) {
-      throw new BadRequestException("Une semaine ne peut pas être copiée sur elle-même");
+      throw new BadRequestException(refusal("plan.copyOnItself"));
     }
 
     /**
@@ -66,7 +67,7 @@ export class PlanWeekCopyService {
      */
     const source = await this.db.planWeek.findFirst({ where: { id: input.sourcePlanWeekId } });
     if (source == null) {
-      throw new BadRequestException("Semaine source inconnue");
+      throw new BadRequestException(refusal("plan.unknownSourceWeek"));
     }
     const sourcePlan = await this.plans.getReadableOrThrow(source.planId);
 

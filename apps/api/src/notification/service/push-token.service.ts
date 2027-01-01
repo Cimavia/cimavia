@@ -8,6 +8,7 @@ import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PushToken } from "@prisma/client";
 import { InjectPinoLogger, type PinoLogger } from "nestjs-pino";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { constantTimeEquals, hashSecret } from "../../util/crypto.util";
@@ -139,7 +140,7 @@ export class PushTokenService {
       { event: "push.token.takeover_refused", tokenId: held.id },
       "Réaffectation d'un appareil push refusée faute de secret d'installation",
     );
-    throw new ForbiddenException("Cet appareil est enregistré par un autre compte");
+    throw new ForbiddenException(refusal("notification.foreignDevice"));
   }
 
   /**

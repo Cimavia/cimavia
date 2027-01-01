@@ -7,6 +7,7 @@ import { PrismaService } from "../../infra/prisma/prisma.service";
 import { StorageService } from "../../infra/storage/storage.service";
 import { NotificationService } from "../../notification/notification.service";
 import { AthletePlanService } from "../../plan/service/athlete-plan.service";
+import { refusal } from "../../problem/refusal";
 import { type CoachReadModel, coachesWhoRead } from "../../tenancy/coach-reads";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
@@ -238,11 +239,11 @@ export class MessageService {
         ? await this.athletePlans.getPublishedSessionOrThrow(id)
         : await this.db.scheduledSession.findFirst({ where: { id } });
     if (session == null) {
-      throw new BadRequestException("Séance inconnue");
+      throw new BadRequestException(refusal("message.unknownSession"));
     }
     const inThread = await this.everyoneReads(conversation, actor, session, "ScheduledSession");
     if (!inThread) {
-      throw new BadRequestException("Séance hors de ce fil");
+      throw new BadRequestException(refusal("message.foreignSession"));
     }
     return id;
   }
@@ -257,7 +258,7 @@ export class MessageService {
     // suffit, pas de contrôle de statut à part.
     const feedback = await this.db.sessionFeedback.findFirst({ where: { id } });
     if (feedback == null) {
-      throw new BadRequestException("Débrief inconnu");
+      throw new BadRequestException(refusal("message.unknownFeedback"));
     }
     // Un message rattaché à un débrief est une RÉPONSE à son athlète : il compte au « répondu » de
     // la boîte (#610) et s'affiche dans le débrief. Deux Coachs qui en parlent entre eux ne lui
@@ -266,11 +267,11 @@ export class MessageService {
       (p) => p.capability === "ATHLETE" && p.userId === feedback.athleteId,
     );
     if (!withItsAthlete) {
-      throw new BadRequestException("Débrief hors de ce fil");
+      throw new BadRequestException(refusal("message.foreignFeedback"));
     }
     const inThread = await this.everyoneReads(conversation, actor, feedback, "SessionFeedback");
     if (!inThread) {
-      throw new BadRequestException("Débrief hors de ce fil");
+      throw new BadRequestException(refusal("message.foreignFeedback"));
     }
     return id;
   }

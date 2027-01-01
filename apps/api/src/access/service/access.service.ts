@@ -3,6 +3,7 @@ import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { ClsService } from "nestjs-cls";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { type Refusal, refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { currentActor } from "../../tenancy/tenant-context.type";
@@ -21,11 +22,11 @@ import {
  */
 export type AccessGesture = "write" | "delete" | "share" | "reassign";
 
-const DENIED: Record<AccessGesture, string> = {
-  write: "Accès en lecture seule : tu ne peux pas modifier cet élément",
-  delete: "Seul le propriétaire peut supprimer cet élément",
-  share: "Seul le propriétaire peut gérer les accès de cet élément",
-  reassign: "Seul le propriétaire peut confier cette planification à un autre athlète",
+const DENIED: Record<AccessGesture, Refusal> = {
+  write: refusal("access.readOnly"),
+  delete: refusal("access.ownerDeletes"),
+  share: refusal("access.ownerShares"),
+  reassign: refusal("access.ownerReassigns"),
 };
 
 /**

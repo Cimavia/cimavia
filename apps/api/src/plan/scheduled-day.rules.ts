@@ -1,5 +1,6 @@
 import { isDateInPlanWeek } from "@cmv/shared";
 import { BadRequestException } from "@nestjs/common";
+import { refusal } from "../problem/refusal";
 import { toIsoDate } from "../util/date.util";
 import type { PositionedSession } from "./scheduled-session.position";
 
@@ -13,9 +14,7 @@ export function assertDateInWeek(
   date: string,
 ): void {
   if (!isDateInPlanWeek(toIsoDate(plan.startDate), week.weekNumber, date)) {
-    throw new BadRequestException(
-      `La date ${date} ne tombe pas dans la semaine ${week.weekNumber} du cycle`,
-    );
+    throw new BadRequestException(refusal("plan.dateOutOfWeek", { date, week: week.weekNumber }));
   }
 }
 
@@ -42,22 +41,20 @@ export function assertDayContent<T extends PositionedSession>(
   const wanted = new Set(sessionIds);
 
   if (wanted.size !== sessionIds.length) {
-    throw new BadRequestException("Une séance est citée deux fois dans l'ordre demandé");
+    throw new BadRequestException(refusal("plan.sessionListedTwice"));
   }
 
   const missing = cycleSessions.filter(
     (session) => session.scheduledDate.getTime() === date.getTime() && !wanted.has(session.id),
   );
   if (missing.length > 0) {
-    throw new BadRequestException(
-      "L'ordre doit citer TOUTES les séances déjà posées ce jour-là, sans en omettre",
-    );
+    throw new BadRequestException(refusal("plan.orderIncomplete"));
   }
 
   return sessionIds.map((id) => {
     const session = byId.get(id);
     if (session == null) {
-      throw new BadRequestException(`La séance ${id} n'appartient pas à ce cycle`);
+      throw new BadRequestException(refusal("plan.foreignSession", { id }));
     }
     return session;
   });

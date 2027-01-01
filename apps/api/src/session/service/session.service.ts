@@ -23,7 +23,7 @@ import { gridCatalogOf, toCustomMetricDto } from "../../custom-metric/custom-met
 import { CustomMetricService } from "../../custom-metric/service/custom-metric.service";
 import { ExerciseService } from "../../exercise/service/exercise.service";
 import { ProblemException } from "../../problem/problem.exception";
-import { schemaMessageIn } from "../../problem/refusal";
+import { refusal, schemaMessageIn } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { parseGrid } from "../../util/block-json.util";
@@ -36,7 +36,7 @@ import {
 } from "../session.mapper";
 import { insertSessionBlocks } from "../session-block.writer";
 
-const SESSION_NOT_FOUND = "Séance introuvable";
+const SESSION_NOT_FOUND = refusal("session.notFound");
 
 @Injectable()
 export class SessionService {

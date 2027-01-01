@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
+import { refusal } from "../problem/refusal";
 import { toDbDate } from "../util/date.util";
 import { assertDateInWeek, assertDayContent } from "./scheduled-day.rules";
 
@@ -15,7 +16,7 @@ describe("assertDateInWeek", () => {
 
   it("refuse en 400 un jour de la semaine voisine, en nommant la semaine visée", () => {
     expect(() => assertDateInWeek(plan, { weekNumber: 1 }, "2026-11-23")).toThrow(
-      new BadRequestException("La date 2026-11-23 ne tombe pas dans la semaine 1 du cycle"),
+      new BadRequestException(refusal("plan.dateOutOfWeek", { date: "2026-11-23", week: 1 })),
     );
     expect(() => assertDateInWeek(plan, { weekNumber: 2 }, "2026-11-22")).toThrow(
       BadRequestException,
@@ -47,15 +48,13 @@ describe("assertDayContent", () => {
 
   it("refuse une séance citée deux fois", () => {
     expect(() => assertDayContent(cycle, ["a", "b", "a"], monday)).toThrow(
-      new BadRequestException("Une séance est citée deux fois dans l'ordre demandé"),
+      new BadRequestException(refusal("plan.sessionListedTwice")),
     );
   });
 
   it("refuse d'omettre une séance déjà posée ce jour-là", () => {
     expect(() => assertDayContent(cycle, ["a"], monday)).toThrow(
-      new BadRequestException(
-        "L'ordre doit citer TOUTES les séances déjà posées ce jour-là, sans en omettre",
-      ),
+      new BadRequestException(refusal("plan.orderIncomplete")),
     );
   });
 
@@ -66,7 +65,7 @@ describe("assertDayContent", () => {
 
   it("refuse une séance que la lecture du cycle n'a pas rendue", () => {
     expect(() => assertDayContent(cycle, ["a", "b", "z"], monday)).toThrow(
-      new BadRequestException("La séance z n'appartient pas à ce cycle"),
+      new BadRequestException(refusal("plan.foreignSession", { id: "z" })),
     );
   });
 

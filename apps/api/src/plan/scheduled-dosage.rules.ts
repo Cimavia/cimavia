@@ -11,6 +11,7 @@ import {
   scheduledSessionBlocksSchema,
 } from "@cmv/shared";
 import { BadRequestException } from "@nestjs/common";
+import { refusal } from "../problem/refusal";
 import { assertLocked } from "./scheduled-composition.rules";
 
 /** Les définitions figées d'une ligne de la séance, par son identifiant. */
@@ -33,13 +34,13 @@ export function dosedBlocks(
   frozenOf: FrozenMetricsOf,
 ): ScheduledSessionBlockDto[] {
   if (!sameComposition(stored, sent)) {
-    throw new BadRequestException("Dosage ne change pas la composition de la séance");
+    throw new BadRequestException(refusal("dosage.composition"));
   }
   const redosed = stored.some(
     (block, blockIndex) =>
       isRemovedBlock(block) && !sameJson(block.settings, sent[blockIndex]?.settings),
   );
-  if (redosed) throw new BadRequestException("Un bloc retiré ne se dose pas");
+  if (redosed) throw new BadRequestException(refusal("dosage.removedBlock"));
   const blocks = stored.map((block, blockIndex) => {
     // Même composition juste au-dessus : chaque bloc et chaque exercice a son envoi au même rang.
     const values = required(sent[blockIndex], "[dosage] bloc non envoyé");
@@ -83,7 +84,7 @@ function assertGridValues(
     (metric) => metric.source === MetricSource.CUSTOM && !known.has(metric.customMetricId),
   );
   if (lost.some((metric) => !keepsLostValues(grid, before, metric.id))) {
-    throw new BadRequestException("Une métrique maison sans définition ne se dose pas");
+    throw new BadRequestException(refusal("dosage.lostMetric"));
   }
   const metrics = grid.metrics.filter((metric) => !lost.includes(metric));
   const [issue] = gridValueIssues({ ...grid, metrics }, frozen);

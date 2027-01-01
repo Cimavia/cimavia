@@ -19,6 +19,7 @@ import { FeedbackAnnouncerService } from "../../message/service/feedback-announc
 import { MessageAttachmentResolver } from "../../message/service/message-attachment.resolver";
 import { NotificationService } from "../../notification/notification.service";
 import { AthletePlanService, type PublishedSession } from "../../plan/service/athlete-plan.service";
+import { refusal } from "../../problem/refusal";
 import { KEPT_BLOCK_WHERE } from "../../session/session-block.mapper";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
@@ -124,9 +125,7 @@ export class FeedbackService {
     const byId = new Map(known.map((block) => [block.id, block]));
     const unknown = cited.filter((id) => !byId.has(id));
     if (unknown.length > 0) {
-      throw new BadRequestException(
-        `Le suivi cite un bloc absent de cette séance : ${unknown.join(", ")}`,
-      );
+      throw new BadRequestException(refusal("feedback.unknownBlocks", { ids: unknown }));
     }
     const misfit = known.filter((block) => {
       const state = tracking[block.id];
@@ -139,7 +138,7 @@ export class FeedbackService {
     });
     if (misfit.length > 0) {
       throw new BadRequestException(
-        `Le suivi coche une case que le bloc n'a pas : ${misfit.map((block) => block.id).join(", ")}`,
+        refusal("feedback.misfitBlocks", { ids: misfit.map((block) => block.id) }),
       );
     }
   }

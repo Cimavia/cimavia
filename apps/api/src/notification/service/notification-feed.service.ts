@@ -14,6 +14,7 @@ import {
 } from "@cmv/shared";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { ClsService } from "nestjs-cls";
+import { refusal } from "../../problem/refusal";
 import { toReminderFeedEntry } from "../../reminder/reminder.mapper";
 import { ReminderService } from "../../reminder/service/reminder.service";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
@@ -173,7 +174,7 @@ export class NotificationFeedService {
 
     const notification = await this.db.notification.findFirst({ where: { id } });
     if (notification == null) {
-      throw new NotFoundException("Notification introuvable");
+      throw new NotFoundException(refusal("notification.notFound"));
     }
     if (notification.readAt != null) return toNotificationDto(notification);
 
@@ -213,11 +214,11 @@ export class NotificationFeedService {
    */
   private async markReminderRead(reminderId: string): Promise<NotificationDto> {
     if (!this.isCoach()) {
-      throw new NotFoundException("Notification introuvable");
+      throw new NotFoundException(refusal("notification.notFound"));
     }
     const reminder = await this.asCoach(() => this.reminders.markDueRead(reminderId));
     if (reminder == null) {
-      throw new NotFoundException("Notification introuvable");
+      throw new NotFoundException(refusal("notification.notFound"));
     }
     return toReminderFeedEntry(reminder);
   }

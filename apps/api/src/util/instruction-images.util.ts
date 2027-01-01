@@ -8,6 +8,7 @@ import {
 } from "@cmv/shared";
 import { BadRequestException } from "@nestjs/common";
 import type { DocumentRow } from "../infra/storage/document.mapper";
+import { refusal } from "../problem/refusal";
 
 /** Ce qu'il faut savoir d'un document pour dire s'il peut être une image de consigne. */
 export type InstructionDocument = Pick<DocumentRow, "id" | "type" | "usage">;
@@ -75,7 +76,7 @@ export function assertInstructionImagesOwned(
   if (instructions == null) return;
   const owned = instructionImageIds(documents);
   if (imageMediaIds(instructions).some((mediaId) => !owned.has(mediaId))) {
-    throw new BadRequestException("La consigne cite une image qui n'appartient pas à cet exercice");
+    throw new BadRequestException(refusal("exercise.foreignImage"));
   }
 }
 

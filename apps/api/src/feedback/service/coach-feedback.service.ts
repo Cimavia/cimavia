@@ -15,6 +15,7 @@ import type { Prisma, ScheduledSession, SessionFeedback } from "@prisma/client";
 import { ClsService } from "nestjs-cls";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { currentActor } from "../../tenancy/tenant-context.type";
@@ -320,7 +321,7 @@ export class CoachFeedbackService {
       include: WITH_MEDIA_COUNT,
     });
     if (feedback == null) {
-      throw new NotFoundException("Débrief introuvable");
+      throw new NotFoundException(refusal("feedback.notFound"));
     }
     return feedback;
   }

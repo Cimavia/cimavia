@@ -1,25 +1,28 @@
 import { ProblemType } from "@cmv/shared";
 import { describe, expect, it, vi } from "vitest";
+import { refusal } from "../problem/refusal";
 import { assertReadAtVersion, assertWrittenAtVersion, writeAtVersion } from "./stale-write.util";
+
+const NOT_FOUND = refusal("exercise.notFound");
 
 describe("assertWrittenAtVersion", () => {
   it("laisse passer une écriture qui a eu lieu, sans relire", async () => {
     const exists = vi.fn(() => Promise.resolve(true));
 
-    await expect(assertWrittenAtVersion(1, exists, "Introuvable")).resolves.toBeUndefined();
+    await expect(assertWrittenAtVersion(1, exists, NOT_FOUND)).resolves.toBeUndefined();
     expect(exists).not.toHaveBeenCalled();
   });
 
   it("répond 409 quand l'élément existe encore : il a changé depuis la lecture", async () => {
     await expect(
-      assertWrittenAtVersion(0, () => Promise.resolve(true), "Introuvable"),
+      assertWrittenAtVersion(0, () => Promise.resolve(true), NOT_FOUND),
     ).rejects.toMatchObject({ status: 409, problemType: ProblemType.STALE_WRITE });
   });
 
   // « Recharger » ne trouverait rien : l'élément supprimé se dit comme tel.
   it("répond 404 quand l'élément a disparu", async () => {
     await expect(
-      assertWrittenAtVersion(0, () => Promise.resolve(false), "Exercice introuvable"),
+      assertWrittenAtVersion(0, () => Promise.resolve(false), NOT_FOUND),
     ).rejects.toMatchObject({ status: 404, message: "Exercice introuvable" });
   });
 });
@@ -49,7 +52,7 @@ describe("writeAtVersion", () => {
   it("écrit sous la version lue, et la fait avancer", async () => {
     const db = delegate(1, 1);
 
-    await writeAtVersion(db, "el-1", expected, { title: "Force" }, "Introuvable");
+    await writeAtVersion(db, "el-1", expected, { title: "Force" }, NOT_FOUND);
 
     const [args] = db.updateMany.mock.calls[0] as unknown as [
       { where: unknown; data: { title: string; updatedAt: Date } },
@@ -62,13 +65,13 @@ describe("writeAtVersion", () => {
 
   it("répond 404 quand rien n'est écrit et que l'élément a disparu", async () => {
     await expect(
-      writeAtVersion(delegate(0, 0), "el-1", expected, {}, "Séance introuvable"),
-    ).rejects.toMatchObject({ status: 404, message: "Séance introuvable" });
+      writeAtVersion(delegate(0, 0), "el-1", expected, {}, NOT_FOUND),
+    ).rejects.toMatchObject({ status: 404, message: "Exercice introuvable" });
   });
 
   it("répond 409 quand rien n'est écrit et que l'élément existe encore", async () => {
     await expect(
-      writeAtVersion(delegate(0, 1), "el-1", expected, {}, "Introuvable"),
+      writeAtVersion(delegate(0, 1), "el-1", expected, {}, NOT_FOUND),
     ).rejects.toMatchObject({ status: 409, problemType: ProblemType.STALE_WRITE });
   });
 });

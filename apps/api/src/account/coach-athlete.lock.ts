@@ -1,6 +1,7 @@
 import { CoachAthleteStatus } from "@cmv/shared";
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
+import { refusal } from "../problem/refusal";
 import { FollowEndedException } from "../util/follow-ended.util";
 
 /** Ce qu'il faut d'une transaction pour verrouiller une ligne — client de base ou tenant. */
@@ -33,6 +34,6 @@ export async function holdActiveLink(
     FOR SHARE`;
   // Vérifié actif juste avant la transaction : un lien qui disparaît entre-temps est parti avec
   // un compte supprimé — le même refus que s'il n'avait jamais existé.
-  if (link == null) throw new BadRequestException("Athlète inconnu");
+  if (link == null) throw new BadRequestException(refusal("athlete.unknown"));
   if (link.status !== CoachAthleteStatus.ACTIVE) throw new FollowEndedException();
 }

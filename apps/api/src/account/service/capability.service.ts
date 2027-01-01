@@ -10,6 +10,7 @@ import { ClsService } from "nestjs-cls";
 import { personaOf } from "../../auth/persona";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { ProblemException } from "../../problem/problem.exception";
+import { refusal } from "../../problem/refusal";
 import { currentActor } from "../../tenancy/tenant-context.type";
 
 /**
@@ -37,7 +38,7 @@ export class CapabilityService {
     // refus d'état ci-dessous sont des 409 : aucun changement d'état ne lèverait celui-ci — c'est
     // le type de compte qui refuse. Le CHECK `user_company_exclusive` tiendrait aussi, mais en 500.
     if (capabilities.isCompany) {
-      throw new ForbiddenException("un compte Entreprise ne coache ni ne s'entraîne");
+      throw new ForbiddenException(refusal("capability.company"));
     }
     // « Au moins une » est déjà refusé par le schéma partagé (400) : ici on ne garde que ce qui
     // dépend de l'ÉTAT — ce que le schéma ne peut pas connaître.
@@ -102,7 +103,7 @@ export class CapabilityService {
         throw new ProblemException(
           HttpStatus.CONFLICT,
           ProblemType.ACTIVE_ATHLETES,
-          "Des athlètes sont encore rattachés à ce coach",
+          refusal("capability.activeAthletes"),
         );
       }
     }
@@ -115,7 +116,7 @@ export class CapabilityService {
         throw new ProblemException(
           HttpStatus.CONFLICT,
           ProblemType.ACTIVE_COACH,
-          "Cet athlète est encore rattaché à un coach",
+          refusal("capability.activeCoach"),
         );
       }
     }

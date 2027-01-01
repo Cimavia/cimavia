@@ -39,6 +39,7 @@ import { explainForeignKeyViolation } from "../../infra/prisma/prisma-error";
 import { fileKeysOf } from "../../infra/storage/document.mapper";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { StorageService } from "../../infra/storage/storage.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import {
@@ -67,9 +68,9 @@ import {
 import { exerciseListWhere, type ListExercisesFilters } from "../exercise.where";
 import { ExerciseCopyService } from "./exercise-copy.service";
 
-const EXERCISE_NOT_FOUND = "Exercice introuvable";
-const UNKNOWN_EXERCISES = "Un ou plusieurs exercices sont inconnus";
-const CITED_MEANWHILE = "Une séance vient de citer cet exercice : réessaie la suppression";
+const EXERCISE_NOT_FOUND = refusal("exercise.notFound");
+const UNKNOWN_EXERCISES = refusal("exercise.unknown");
+const CITED_MEANWHILE = refusal("exercise.citedMeanwhile");
 
 @Injectable()
 export class ExerciseService {
@@ -532,9 +533,7 @@ export class ExerciseService {
   private foreignCitersOrThrow(exercise: ExerciseWithDocuments): string[] {
     const { ownSessionCount, foreignCoachIds } = citationsOf(exercise);
     if (ownSessionCount > 0) {
-      throw new ConflictException(
-        `Exercice utilisé dans ${ownSessionCount} séance(s) : retire-le d'abord de ces séances`,
-      );
+      throw new ConflictException(refusal("exercise.usedInSessions", { count: ownSessionCount }));
     }
     return foreignCoachIds;
   }

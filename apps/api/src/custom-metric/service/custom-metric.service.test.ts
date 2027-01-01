@@ -3,6 +3,7 @@ import { ConflictException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import type { PrismaService } from "../../infra/prisma/prisma.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { CustomMetricService } from "./custom-metric.service";
 
@@ -32,7 +33,7 @@ function serviceFailingWith(error: Error) {
 describe("CustomMetricService — erreurs d'écriture", () => {
   it("traduit la violation d'unicité en 409", async () => {
     await expect(serviceFailingWith(knownError("P2002")).create(INPUT)).rejects.toThrow(
-      new ConflictException("Une métrique porte déjà ce nom"),
+      new ConflictException(refusal("metric.nameTaken")),
     );
   });
 

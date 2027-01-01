@@ -20,6 +20,7 @@ import { toInvitationDto } from "../../account/invitation.mapper";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { InvitationMailer } from "../../infra/mail/invitation.mailer";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import {
@@ -112,7 +113,7 @@ export class OrganizationService {
         where: { coach: sameEmail },
         select: { id: true },
       });
-      if (coach != null) throw new ConflictException("Ce coach est déjà membre de ton entreprise");
+      if (coach != null) throw new ConflictException(refusal("company.coachAlreadyMember"));
       return;
     }
     const athlete = await this.db.organizationAthlete.findFirst({
@@ -120,7 +121,7 @@ export class OrganizationService {
       select: { id: true },
     });
     if (athlete != null) {
-      throw new ConflictException("Cet athlète est déjà suivi par ton entreprise");
+      throw new ConflictException(refusal("company.athleteAlreadyFollowed"));
     }
   }
 

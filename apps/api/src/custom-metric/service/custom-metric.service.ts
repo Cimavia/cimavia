@@ -15,6 +15,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { isUniqueViolation } from "../../infra/prisma/prisma-error";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import {
@@ -41,7 +42,7 @@ export class CustomMetricService {
   private async getOwnedOrThrow(id: string) {
     const metric = await this.db.customMetric.findFirst({ where: { id } });
     if (metric == null) {
-      throw new NotFoundException("Métrique introuvable");
+      throw new NotFoundException(refusal("metric.notFound"));
     }
     return metric;
   }
@@ -143,7 +144,7 @@ export class CustomMetricService {
       return toCustomMetricDto(await operation());
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException("Une métrique porte déjà ce nom");
+        throw new ConflictException(refusal("metric.nameTaken"));
       }
       throw error;
     }
@@ -165,9 +166,7 @@ export function assertCitesCatalog(
 ): void {
   const known = new Set([...customMetricIdsIn(before), ...catalog.map((metric) => metric.id)]);
   if (customMetricIdsIn(blocks).some((id) => !known.has(id))) {
-    throw new BadRequestException(
-      "Une métrique maison citée n'existe pas dans le catalogue du propriétaire de l'exercice",
-    );
+    throw new BadRequestException(refusal("metric.notInCatalog"));
   }
 }
 

@@ -20,6 +20,7 @@ import {
 import type { ConfigService } from "@nestjs/config";
 import type { PinoLogger } from "nestjs-pino";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { refusal } from "../../problem/refusal";
 import { MULTIPART_SIGNED_URL_TTL_SECONDS, StorageService } from "./storage.service";
 
 // ConfigService réduit à ce que lit StorageService : un getteur sur les variables S3_*.
@@ -223,7 +224,7 @@ describe("StorageService — réponses du storage", () => {
     });
 
     await expect(storage.completeMultipartUpload("media.mp4", "upload-1", 2)).rejects.toEqual(
-      new ConflictException("Upload incomplet : 1 part(s) reçue(s) sur 2 attendue(s)"),
+      new ConflictException(refusal("storage.incompleteUpload", { received: 1, expected: 2 })),
     );
     expect(sent.map((call) => call.name)).toEqual([ListPartsCommand.name]);
   });
@@ -244,7 +245,7 @@ describe("StorageService — réponses du storage", () => {
     const { storage } = storageAnswering(noSuchUpload());
 
     await expect(storage.completeMultipartUpload("media.mp4", "upload-1", 1)).rejects.toEqual(
-      new NotFoundException("Upload découpé introuvable (abandonné ou expiré)"),
+      new NotFoundException(refusal("storage.uploadNotFound")),
     );
   });
 
@@ -325,9 +326,7 @@ describe("StorageService — réponses du storage", () => {
       const { storage } = storageAnswering(head);
 
       await expect(storage.assertUploadedAsDeclared("doc.pdf", declared)).rejects.toEqual(
-        new ConflictException(
-          "Le fichier envoyé ne correspond pas au type ou à la taille déclarés",
-        ),
+        new ConflictException(refusal("storage.mismatch")),
       );
     });
 
@@ -338,7 +337,7 @@ describe("StorageService — réponses du storage", () => {
       );
 
       await expect(storage.assertUploadedAsDeclared("doc.pdf", declared)).rejects.toEqual(
-        new NotFoundException("Aucun fichier n'a été envoyé à ce chemin de storage"),
+        new NotFoundException(refusal("storage.nothingUploaded")),
       );
     });
 

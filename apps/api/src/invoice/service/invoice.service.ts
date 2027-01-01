@@ -35,6 +35,7 @@ import { type Identity, UserDirectoryService } from "../../account/service/user-
 import { buildObjectKey } from "../../infra/storage/object-key";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { StorageService } from "../../infra/storage/storage.service";
+import { refusal } from "../../problem/refusal";
 import { ReminderService } from "../../reminder/service/reminder.service";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
@@ -180,9 +181,7 @@ export class InvoiceService {
       where: { planId, status: InvoiceStatus.DRAFT },
     });
     if (draft != null) {
-      throw new ConflictException(
-        "Ce cycle a une facturation saisie : affecte-le à un autre athlète plutôt que de le laisser sans destinataire",
-      );
+      throw new ConflictException(refusal("invoice.athleteRequired"));
     }
   }
 
@@ -199,9 +198,7 @@ export class InvoiceService {
       where: { planId, status: InvoiceStatus.DRAFT, documentPath: { not: null } },
     });
     if (draft != null) {
-      throw new ConflictException(
-        "Un justificatif est joint à la facturation de ce cycle : retire-le avant de changer d'athlète",
-      );
+      throw new ConflictException(refusal("invoice.documentBlocksAthlete"));
     }
   }
 
@@ -222,13 +219,11 @@ export class InvoiceService {
       where: { planId: plan.id, status: InvoiceStatus.DRAFT },
     });
     if (draft == null) {
-      throw new BadRequestException("Renseigne la facturation avant de diffuser le cycle");
+      throw new BadRequestException(refusal("invoice.requiredToPublish"));
     }
     const documentPrefix = invoiceDocumentKeyPrefix(draft.athleteId, plan.id);
     if (draft.documentPath != null && !draft.documentPath.startsWith(documentPrefix)) {
-      throw new ConflictException(
-        "Le justificatif joint a été préparé pour un autre athlète : retire-le ou remplace-le avant de diffuser",
-      );
+      throw new ConflictException(refusal("invoice.documentForAnotherAthlete"));
     }
     return tx.invoice.update({
       where: { id: draft.id },
@@ -345,7 +340,7 @@ export class InvoiceService {
     const { invoice, plan } = await this.getWritableIssuedOrThrow(id);
     // Une annulation est définitive : la rouvrir par le toggle contournerait la garde de `cancel`.
     if (invoice.status === InvoiceStatus.CANCELLED) {
-      throw new ConflictException("Facture annulée : son statut ne change plus");
+      throw new ConflictException(refusal("invoice.cancelledIsFinal"));
     }
     if (invoice.status === input.status) return this.toDto(invoice, plan);
 
@@ -370,7 +365,7 @@ export class InvoiceService {
   async cancel(id: string): Promise<InvoiceDto> {
     const { invoice, plan } = await this.getWritableIssuedOrThrow(id);
     if (invoice.status !== InvoiceStatus.PENDING) {
-      throw new ConflictException("Seule une facture en attente de règlement peut être annulée");
+      throw new ConflictException(refusal("invoice.onlyPendingCancelled"));
     }
 
     const cancelled = await this.db.$transaction(async (tx) => {
@@ -397,7 +392,7 @@ export class InvoiceService {
   ): Promise<Prisma.PlanGetPayload<{ include: typeof ACCESS_INCLUDE }>> {
     const plan = await this.db.plan.findFirst({ where: { id: planId }, include: ACCESS_INCLUDE });
     if (plan == null) {
-      throw new NotFoundException("Cycle introuvable");
+      throw new NotFoundException(refusal("plan.cycleNotFound"));
     }
     return plan;
   }
@@ -414,7 +409,7 @@ export class InvoiceService {
     const { row: plan } = await this.access.loadFor(this.getReadablePlanOrThrow(planId), "write");
     assertFollowOngoing(plan.followEndedAt);
     if (plan.status === PlanStatus.PUBLISHED) {
-      throw new BadRequestException("Cycle déjà diffusé : sa facturation est figée");
+      throw new BadRequestException(refusal("invoice.frozen"));
     }
     /**
      * Pas encore de destinataire (#144) : `Invoice.athleteId` est NOT NULL, et on ne facture pas
@@ -426,7 +421,7 @@ export class InvoiceService {
      * la facturation ensuite. La seule règle qui existe, et elle est dite.
      */
     if (plan.athleteId == null) {
-      throw new ConflictException("Choisis l'athlète de ce cycle avant d'en saisir la facturation");
+      throw new ConflictException(refusal("invoice.chooseAthlete"));
     }
     /**
      * Auto-coaching (#14) : on ne se facture pas soi-même. Un refus EXPLICITE plutôt qu'un
@@ -435,7 +430,7 @@ export class InvoiceService {
      * refus ici, le coach saisirait des termes qui ne seraient jamais émis.
      */
     if (plan.coachId === plan.athleteId) {
-      throw new ConflictException("Un cycle que tu t'écris à toi-même ne se facture pas");
+      throw new ConflictException(refusal("invoice.selfCoached"));
     }
     return { ...plan, athleteId: plan.athleteId };
   }
@@ -464,7 +459,7 @@ export class InvoiceService {
       where: { id, status: { not: InvoiceStatus.DRAFT } },
     });
     if (invoice == null) {
-      throw new NotFoundException("Facture introuvable");
+      throw new NotFoundException(refusal("invoice.notFound"));
     }
     return invoice;
   }
@@ -476,7 +471,7 @@ export class InvoiceService {
       where: { planId, status: InvoiceStatus.DRAFT },
     });
     if (draft == null) {
-      throw new BadRequestException("Enregistre d'abord la facturation avant de joindre un PDF");
+      throw new BadRequestException(refusal("invoice.saveBeforeDocument"));
     }
     return draft;
   }

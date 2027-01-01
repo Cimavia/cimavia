@@ -1,11 +1,12 @@
 import { isDateInPlanWeek } from "@cmv/shared";
 import { NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
+import { refusal } from "../problem/refusal";
 import type { TenantTx } from "../tenancy/tenancy.extension";
 import { toIsoDate } from "../util/date.util";
 import { StaleWriteException, writeAtVersion } from "../util/stale-write.util";
 
-export const WEEK_NOT_FOUND = "Semaine introuvable";
+export const WEEK_NOT_FOUND = refusal("plan.weekNotFound");
 
 /**
  * Fait avancer la version des semaines visées (#604). Les gestes sur une semaine — type, collage,

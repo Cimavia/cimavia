@@ -6,6 +6,7 @@ import {
   SetMetadata,
 } from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
+import { refusal } from "../../problem/refusal";
 
 // Stryker disable next-line StringLiteral: clé opaque, écrite et lue par la même constante
 export const REQUIRED_CAPABILITY_KEY = "cmv:required-capability";
@@ -128,13 +129,11 @@ export function resolveExercisedCapability(
     return asParam;
   }
   if (asParam != null) {
-    throw new BadRequestException(`${AS_CAPABILITY_QUERY} : « coach » ou « athlete » attendu`);
+    throw new BadRequestException(refusal("capability.asInvalid", { param: AS_CAPABILITY_QUERY }));
   }
 
   if (capabilities.isCoach && !capabilities.isAthlete) return "coach";
   if (capabilities.isAthlete && !capabilities.isCoach) return "athlete";
 
-  throw new BadRequestException(
-    `${AS_CAPABILITY_QUERY} requis : ce compte porte les deux capacités, préciser « coach » ou « athlete »`,
-  );
+  throw new BadRequestException(refusal("capability.asRequired", { param: AS_CAPABILITY_QUERY }));
 }

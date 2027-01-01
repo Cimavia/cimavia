@@ -31,6 +31,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectPinoLogger, type PinoLogger } from "nestjs-pino";
+import { refusal } from "../../problem/refusal";
 import { assertKeyUnder } from "./object-key";
 
 const UNCONFIRMED_UPLOAD = "Le storage n'a pas pu confirmer la réception du fichier";
@@ -296,7 +297,10 @@ export class StorageService {
     const parts = await this.listParts(key, uploadId);
     if (parts.length !== expectedPartCount) {
       throw new ConflictException(
-        `Upload incomplet : ${parts.length} part(s) reçue(s) sur ${expectedPartCount} attendue(s)`,
+        refusal("storage.incompleteUpload", {
+          received: parts.length,
+          expected: expectedPartCount,
+        }),
       );
     }
     await client.send(
@@ -353,7 +357,7 @@ export class StorageService {
         )
         .catch((error: unknown) => {
           if (error instanceof Error && error.name === "NoSuchUpload") {
-            throw new NotFoundException("Upload découpé introuvable (abandonné ou expiré)");
+            throw new NotFoundException(refusal("storage.uploadNotFound"));
           }
           throw error;
         });
@@ -413,15 +417,13 @@ export class StorageService {
       .send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === "NotFound") {
-          throw new NotFoundException("Aucun fichier n'a été envoyé à ce chemin de storage");
+          throw new NotFoundException(refusal("storage.nothingUploaded"));
         }
         this.logger.error({ err: error, storagePath: key }, UNCONFIRMED_UPLOAD);
         throw new BadGatewayException(UNCONFIRMED_UPLOAD);
       });
     if (head.ContentType !== declared.mimeType || head.ContentLength !== declared.size) {
-      throw new ConflictException(
-        "Le fichier envoyé ne correspond pas au type ou à la taille déclarés",
-      );
+      throw new ConflictException(refusal("storage.mismatch"));
     }
   }
 

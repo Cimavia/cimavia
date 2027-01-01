@@ -13,11 +13,12 @@ import { fileKeysOf, toDocumentDto } from "../../infra/storage/document.mapper";
 import { buildObjectKey } from "../../infra/storage/object-key";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { StorageService } from "../../infra/storage/storage.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { ExerciseService } from "./exercise.service";
 
-const DOCUMENT_NOT_FOUND = "Document introuvable";
+const DOCUMENT_NOT_FOUND = refusal("exercise.documentNotFound");
 
 @Injectable()
 export class ExerciseDocumentService {

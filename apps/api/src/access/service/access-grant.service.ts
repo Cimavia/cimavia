@@ -1,6 +1,7 @@
 import type { AccessLevel, ChangeAccessInput, CoachChange, ElementAccessDto } from "@cmv/shared";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import {
@@ -73,22 +74,18 @@ export class AccessGrantService {
   ): Promise<AccessContext> {
     const found = new Set(rows.map((row) => row.id));
     if (ids.some((id) => !found.has(id))) {
-      throw new NotFoundException("Un ou plusieurs éléments sont introuvables");
+      throw new NotFoundException(refusal("access.itemsNotFound"));
     }
     const context = await this.access.context();
     for (const row of rows) this.access.assertCan(toAccessView(row, context), "share");
     if (changes.some((c) => c.level != null && !context.organizationIds.has(c.organizationId))) {
-      throw new BadRequestException(
-        "Tu ne peux ouvrir un accès qu'à une entreprise dont tu es membre",
-      );
+      throw new BadRequestException(refusal("access.notYourCompany"));
     }
     const set = coachChanges.filter((change) => change.level != null);
     if (set.length > 0) {
       const colleagues = await this.colleaguesOf(context);
       if (set.some((change) => !colleagues.has(change.coachId))) {
-        throw new BadRequestException(
-          "Tu ne peux régler l'accès que d'un Coach de tes entreprises, autre que toi",
-        );
+        throw new BadRequestException(refusal("access.notYourColleague"));
       }
     }
     return context;

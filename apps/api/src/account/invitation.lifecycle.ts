@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Invitation, Prisma } from "@prisma/client";
+import { type Refusal, refusal } from "../problem/refusal";
 
 /**
  * Le cycle de vie d'une invitation, commun à ses deux émetteurs (#601) : un Coach qui invite un
@@ -56,19 +57,19 @@ export function pendingFor(email: string, role: InvitationRole): Prisma.Invitati
  */
 export function assertActionable(
   invitation: Invitation | null,
-  recipient: { email: string; role: InvitationRole; revokedMessage: string },
+  recipient: { email: string; role: InvitationRole; revoked: Refusal },
 ): Invitation {
   if (invitation?.email !== normalizeEmail(recipient.email) || invitation.role !== recipient.role) {
-    throw new NotFoundException("Invitation introuvable");
+    throw new NotFoundException(refusal("invitation.notFound"));
   }
   if (invitation.status === InvitationStatus.REVOKED) {
-    throw new GoneException(recipient.revokedMessage);
+    throw new GoneException(recipient.revoked);
   }
   if (invitation.status !== InvitationStatus.PENDING) {
-    throw new NotFoundException("Invitation introuvable ou déjà utilisée");
+    throw new NotFoundException(refusal("invitation.notFoundOrUsed"));
   }
   if (invitation.expiresAt.getTime() < Date.now()) {
-    throw new BadRequestException("Invitation expirée");
+    throw new BadRequestException(refusal("invitation.expired"));
   }
   return invitation;
 }
@@ -90,7 +91,7 @@ type IssuerInvitations = {
 async function findIssued(invitations: IssuerInvitations, id: string) {
   const invitation = await invitations.findFirst({ where: { id } });
   if (invitation == null) {
-    throw new NotFoundException("Invitation introuvable");
+    throw new NotFoundException(refusal("invitation.notFound"));
   }
   return invitation;
 }
@@ -110,7 +111,7 @@ export async function revokePending(invitations: IssuerInvitations, id: string):
     data: { status: InvitationStatus.REVOKED },
   });
   if (count === 0) {
-    throw new ConflictException("Seule une invitation en attente peut être retirée");
+    throw new ConflictException(refusal("invitation.onlyPendingRevoked"));
   }
 }
 
@@ -122,7 +123,7 @@ export async function revokePending(invitations: IssuerInvitations, id: string):
 export async function removeDeclined(invitations: IssuerInvitations, id: string): Promise<void> {
   const invitation = await findIssued(invitations, id);
   if (invitation.status !== InvitationStatus.DECLINED) {
-    throw new ConflictException("Seule une invitation refusée peut être effacée");
+    throw new ConflictException(refusal("invitation.onlyDeclinedRemoved"));
   }
   await invitations.delete({ where: { id } });
 }

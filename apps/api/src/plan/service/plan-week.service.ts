@@ -9,6 +9,7 @@ import { DAYS_PER_WEEK, PLAN_MAX_WEEKS, PlanStatus } from "@cmv/shared";
 import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import {
@@ -156,9 +157,7 @@ export class PlanWeekService {
     // ait vues (#604) : le conflit passe avant le verrou de diffusion, comme sur l'en-tête.
     assertReadAtVersion(week.updatedAt, expected);
     if (plan.status === PlanStatus.PUBLISHED) {
-      throw new ConflictException(
-        "Un cycle diffusé ne perd plus de semaine : son athlète s'entraîne dessus",
-      );
+      throw new ConflictException(refusal("plan.publishedKeepsWeeks"));
     }
 
     await this.db.$transaction(async (tx) => {
@@ -186,7 +185,7 @@ export class PlanWeekService {
   private async assertRoomForWeek(planId: string): Promise<number> {
     const weekCount = await this.db.planWeek.count({ where: { planId } });
     if (weekCount >= PLAN_MAX_WEEKS) {
-      throw new BadRequestException(`Un cycle ne peut pas dépasser ${PLAN_MAX_WEEKS} semaines`);
+      throw new BadRequestException(refusal("plan.tooManyWeeks", { max: PLAN_MAX_WEEKS }));
     }
     return weekCount;
   }
