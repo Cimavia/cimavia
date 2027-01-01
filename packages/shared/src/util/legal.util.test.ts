@@ -13,8 +13,8 @@ describe("LEGAL_DOCUMENTS", () => {
     ]);
   });
 
-  it("ne rédige pour l'instant que le français", () => {
-    expect(LEGAL_LOCALES).toEqual(["fr"]);
+  it("sont rédigés en français et en anglais", () => {
+    expect(LEGAL_LOCALES).toEqual(["fr", "en"]);
   });
 });
 
@@ -37,9 +37,15 @@ describe("legalDocumentUrl", () => {
     );
   });
 
+  it.each(["en", "en-GB"])("mène un lecteur en %s à la version anglaise (#938)", (language) => {
+    expect(legalDocumentUrl("https://app.cimavia.fr", "privacy", language)).toBe(
+      "https://app.cimavia.fr/legal/en/privacy",
+    );
+  });
+
   // Une langue d'interface sans texte rédigé renverrait sur une 404.
   it("retombe sur le français pour une langue non rédigée", () => {
-    expect(legalDocumentUrl("https://app.cimavia.fr", "privacy", "en")).toBe(
+    expect(legalDocumentUrl("https://app.cimavia.fr", "privacy", "de")).toBe(
       "https://app.cimavia.fr/legal/fr/privacy",
     );
   });
