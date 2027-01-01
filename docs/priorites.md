@@ -72,10 +72,10 @@ priorités revues sur le fond, et les manques trouvés ont reçu une issue (#942
 | #3 | Rôle admin et back-office | 🟡 | |
 | #2 | Feedback in-app | ⚪ | |
 | #725 | Enregistrer le temps et le score d'un bloc | ⚪ | |
-| #936 | Anglais : les refus de l'API dans la langue de la requête | ⚪ | |
-| #938 | Anglais : documents légaux | ⚪ | |
-| #950 | Anglais : les durées d'entraînement s'écrivent à la française | ⚪ | |
-| #951 | Anglais : l'e-mail d'invitation part toujours en français | ⚪ | |
+| #936 | Anglais : les refus de l'API dans la langue de la requête | ⚪ | ✅ |
+| #938 | Anglais : documents légaux | ⚪ | ✅ |
+| #950 | Anglais : les durées d'entraînement s'écrivent à la française | ⚪ | ✅ |
+| #951 | Anglais : l'e-mail d'invitation part toujours en français | ⚪ | ✅ |
 | #203 | Cadrage : archiver un cycle terminé | ⚪ | |
 | #223 | Cadrage : relancer sur une facture en retard | ⚪ | |
 | #149 | Export Google Calendar | ⚪ | |
