@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatCountdown,
   formatTrainingDuration,
   parseTrainingDuration,
   TRAINING_DURATION_MAX_SECONDS,
@@ -32,7 +33,7 @@ describe("parseTrainingDuration", () => {
     // « 2:75 » vaut 3'15. Le rendu canonique montre aussitôt ce qui a été compris — c'est ce qui
     // rattrape la faute de frappe, mieux qu'un refus muet.
     expect(parseTrainingDuration("2:75")).toBe(195);
-    expect(formatTrainingDuration(parseTrainingDuration("2:75"))).toBe("3'15");
+    expect(formatTrainingDuration(parseTrainingDuration("2:75"), "fr")).toBe("3'15");
   });
 
   it.each([
@@ -66,26 +67,56 @@ describe("parseTrainingDuration", () => {
 });
 
 describe("formatTrainingDuration", () => {
+  // Aux bornes de chaque forme, dans les deux langues. Une heure et demie reste en minutes : c'est
+  // ce qui empêche « 2:30 » de se lire comme une heure (#950).
   it.each([
-    [45, "45 s"],
-    [30, "30 s"],
-    [0, "0 s"],
-    [180, "3'"],
-    [60, "1'"],
-    [150, "2'30"],
-    [125, "2'05"],
-  ])("rend %s secondes en %s", (seconds, expected) => {
-    expect(formatTrainingDuration(seconds)).toBe(expected);
+    [0, "0 s", "0 s"],
+    [59, "59 s", "59 s"],
+    [60, "1'", "1 min"],
+    [61, "1'01", "1:01"],
+    [90, "1'30", "1:30"],
+    [3600, "60'", "60 min"],
+    [5430, "90'30", "90:30"],
+  ])("rend %s secondes en « %s », en anglais « %s »", (seconds, french, english) => {
+    expect(formatTrainingDuration(seconds, "fr")).toBe(french);
+    expect(formatTrainingDuration(seconds, "en")).toBe(english);
+  });
+
+  it("ne lit que la langue d'une étiquette régionale, et s'écrit à la française sinon", () => {
+    expect(formatTrainingDuration(150, "en-GB")).toBe("2:30");
+    expect(formatTrainingDuration(150, "de")).toBe("2'30");
   });
 
   it("rend null sur une durée absente — jamais « 0 s »", () => {
-    expect(formatTrainingDuration(null)).toBeNull();
-    expect(formatTrainingDuration(undefined)).toBeNull();
+    expect(formatTrainingDuration(null, "fr")).toBeNull();
+    expect(formatTrainingDuration(undefined, "en")).toBeNull();
   });
 
-  it("fait l'aller-retour avec la saisie tolérante", () => {
-    for (const input of ["150", "2:30", "2m30", "2'30"]) {
-      expect(formatTrainingDuration(parseTrainingDuration(input))).toBe("2'30");
+  // Un champ remis en forme à la sortie se relit à la validation suivante : une écriture que la
+  // saisie ne comprendrait pas fermerait l'enregistrement sur une valeur juste.
+  it.each(["fr", "en"])("se relit par la saisie tolérante (%s)", (locale) => {
+    for (const seconds of [0, 59, 60, 61, 90, 3600, 5430]) {
+      expect(parseTrainingDuration(formatTrainingDuration(seconds, locale))).toBe(seconds);
     }
+  });
+});
+
+describe("formatCountdown", () => {
+  it.each([
+    [720, "12:00"],
+    [121, "2:01"],
+    [120, "2:00"],
+    [45, "0:45"],
+    [0, "0:00"],
+  ])("garde m:ss en anglais, minute pleine comprise (%i s)", (seconds, expected) => {
+    expect(formatCountdown(seconds, "en")).toBe(expected);
+  });
+
+  it.each([
+    [121, "2'01"],
+    [120, "2'"],
+    [45, "45 s"],
+  ])("s'écrit comme la consigne en français (%i s)", (seconds, expected) => {
+    expect(formatCountdown(seconds, "fr")).toBe(expected);
   });
 });

@@ -757,7 +757,7 @@ function shownText(
 ): string {
   const series = shownSeries(values);
   if (target.kind === "setting") {
-    return series.map((value) => settingText(value, target.field)).join(" / ");
+    return series.map((value) => settingText(value, target.field, locale)).join(" / ");
   }
   const shown = series
     .map((value) => formatMetricValue(value, target.metric, customMetrics, locale))
@@ -769,7 +769,7 @@ function shownText(
 }
 
 /** Des tours se comptent ; tout le reste d'un bloc est une durée. */
-function settingText(value: MetricValue, field: SettingValue): string {
+function settingText(value: MetricValue, field: SettingValue, locale: string): string {
   if (typeof value !== "number") return "—";
-  return field === SettingValue.ROUNDS ? String(value) : formatTrainingDuration(value);
+  return field === SettingValue.ROUNDS ? String(value) : formatTrainingDuration(value, locale);
 }

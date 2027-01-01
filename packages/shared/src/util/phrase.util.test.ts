@@ -5,6 +5,7 @@ import { type PhraseTools, phraseId, translatePhrase, translatePhrases } from ".
 const tools: PhraseTools = {
   translate: (key, params) => `${key}(${JSON.stringify(params)})`,
   formatList: (items) => items.join(" + "),
+  formatDuration: (seconds) => `<${seconds}>`,
 };
 
 describe("translatePhrase", () => {
@@ -23,6 +24,11 @@ describe("translatePhrase", () => {
     expect(translatePhrase({ key: "flow", params: { labels: ["A1", "A2"] } }, tools)).toBe(
       'flow({"labels":"A1 + A2"})',
     );
+  });
+
+  it("confie une durée à la langue du lecteur, zéro compris", () => {
+    const phrase = { key: "rest", params: { rest: { seconds: 150 }, none: { seconds: 0 } } };
+    expect(translatePhrase(phrase, tools)).toBe('rest({"rest":"<150>","none":"<0>"})');
   });
 });
 

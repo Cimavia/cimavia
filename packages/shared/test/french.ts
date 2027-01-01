@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Phrase, PhraseTools } from "../src/util/phrase.util";
 import { translatePhrase, translatePhrases } from "../src/util/phrase.util";
+import { formatTrainingDuration } from "../src/util/training-duration.util";
 
 // Un i18next minimal branché sur le VRAI catalogue français : les règles de blocs (#715) rendent
 // des clés, et c'est la phrase lue par l'athlète que la maquette décrit. Tester les clés seules
@@ -64,6 +65,7 @@ export const french: PhraseTools = {
       return String(value);
     }),
   formatList: (items) => new Intl.ListFormat("fr", { type: "conjunction" }).format(items),
+  formatDuration: (seconds) => formatTrainingDuration(seconds, "fr"),
 };
 
 /** Ce qu'on lit : une phrase, ou des morceaux bout à bout. `null` reste `null`. */

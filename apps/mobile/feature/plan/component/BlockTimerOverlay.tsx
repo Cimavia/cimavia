@@ -1,5 +1,6 @@
 import {
   clockCounter,
+  formatCountdown,
   formatTrainingDuration,
   type ReadBlock,
   type RunStep,
@@ -133,15 +134,15 @@ function ClockFace({
   remaining,
   total,
 }: Readonly<{ step: RunStep; remaining: number; total: number }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const up = step.kind === RunStepKind.UP;
   const shown = up ? total - remaining : remaining;
-  const duration = formatTrainingDuration(total);
+  const duration = formatTrainingDuration(total, i18n.language);
 
   return (
     <>
       <CmvText className="font-cmv-display text-cmv-chrono text-cmv-text-hi">
-        {formatTrainingDuration(shown)}
+        {formatCountdown(shown, i18n.language)}
       </CmvText>
       <CmvText className="text-cmv-text-mid text-sm">
         {up ? t("plan.clock.limit", { duration }) : t("plan.clock.outOf", { duration })}

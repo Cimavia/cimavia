@@ -17,7 +17,7 @@ describe("CmvDurationField", () => {
   it("affiche la durée reçue mise en forme", () => {
     const { input } = setup(150);
 
-    expect(input).toHaveValue(formatTrainingDuration(150));
+    expect(input).toHaveValue(formatTrainingDuration(150, "fr"));
   });
 
   it("ne propage rien quand on quitte le champ sans l'avoir touché", async () => {

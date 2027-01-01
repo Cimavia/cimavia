@@ -56,7 +56,7 @@ describe("StructureSettingsForm — les questions", () => {
     );
     expect(toggle(view, REST_ROUNDS)).toBeChecked();
     expect(view.getByRole("textbox", { name: REST_ROUNDS })).toHaveValue(
-      formatTrainingDuration(120),
+      formatTrainingDuration(120, "fr"),
     );
   });
 
@@ -66,7 +66,7 @@ describe("StructureSettingsForm — les questions", () => {
     await view.user.click(choice(view, BEEP));
 
     expect(view.getByRole("textbox", { name: "library.structure.form.every" })).toHaveValue(
-      formatTrainingDuration(60),
+      formatTrainingDuration(60, "fr"),
     );
     expect(choice(view, MAX)).toBeDisabled();
     expect(choice(view, ONCE)).toBeDisabled();
@@ -111,7 +111,7 @@ describe("StructureSettingsForm — les questions", () => {
     await view.user.click(choice(view, MAX));
 
     expect(view.getByRole("textbox", { name: "library.structure.form.capIn" })).toHaveValue(
-      formatTrainingDuration(720),
+      formatTrainingDuration(720, "fr"),
     );
     expect(toggle(view, LIMIT)).toBeDisabled();
     expect(view.getByText("block.disabled.capAlready")).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe("StructureSettingsForm — les questions", () => {
 
     await view.user.click(toggle(view, REST_EXERCISES));
     expect(view.getByRole("textbox", { name: REST_EXERCISES })).toHaveValue(
-      formatTrainingDuration(30),
+      formatTrainingDuration(30, "fr"),
     );
     await view.user.click(toggle(view, REST_EXERCISES));
 
@@ -170,7 +170,7 @@ describe("StructurePreview", () => {
   it("déduit la durée d'un bip, et la porte sur l'axe", () => {
     const view = setup(STRUCTURE_PRESETS.EMOM);
 
-    expect(view.getAllByText(formatTrainingDuration(600) as string)).toHaveLength(2);
+    expect(view.getAllByText(formatTrainingDuration(600, "fr"))).toHaveLength(2);
     expect(view.getByText("library.structure.preview.durationWhy")).toBeInTheDocument();
     expect(view.getByText("library.structure.preview.beep")).toBeInTheDocument();
   });
@@ -183,7 +183,7 @@ describe("StructurePreview", () => {
     });
 
     // La durée, puis le milieu arrondi et la fin de l'axe, qui valent tous une seconde.
-    expect(view.getAllByText(formatTrainingDuration(1) as string)).toHaveLength(3);
+    expect(view.getAllByText(formatTrainingDuration(1, "fr"))).toHaveLength(3);
   });
 
   it("légende l'effort et le repos d'un cycle", () => {

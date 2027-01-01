@@ -1436,6 +1436,7 @@ export {
   olderPageOutcome,
 } from "./util/thread-pages.util";
 export {
+  formatCountdown,
   formatTrainingDuration,
   parseTrainingDuration,
   TRAINING_DURATION_MAX_SECONDS,

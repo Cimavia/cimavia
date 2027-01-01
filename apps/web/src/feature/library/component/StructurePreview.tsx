@@ -18,7 +18,8 @@ import { cn } from "@/shared/util/cn.util";
  * qu'il a dit ce qu'il voulait.
  */
 export function StructurePreview({ settings }: Readonly<{ settings: StructureSettings }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
   const text = usePhraseText();
   const duration = structureDuration(settings);
   const timeline = structureTimeline(settings);
@@ -42,13 +43,13 @@ export function StructurePreview({ settings }: Readonly<{ settings: StructureSet
         </h2>
         {/* Rien d'inventé quand l'athlète va à son rythme : personne ne connaît la durée. */}
         <p className="text-cmv-body text-cmv-text-hi tabular-nums">
-          {duration == null ? "—" : formatTrainingDuration(duration.totalSeconds)}
+          {duration == null ? "—" : formatTrainingDuration(duration.totalSeconds, locale)}
         </p>
         {duration == null ? null : (
           <p className="text-cmv-caption text-cmv-text-lo">
             {t("library.structure.preview.durationWhy", {
               count: duration.rounds,
-              unit: formatTrainingDuration(duration.unitSeconds),
+              unit: formatTrainingDuration(duration.unitSeconds, locale),
             })}
           </p>
         )}
@@ -75,7 +76,7 @@ export function StructurePreview({ settings }: Readonly<{ settings: StructureSet
         </div>
         {timeline.axisSeconds == null ? null : <Axis seconds={timeline.axisSeconds} />}
         <ul className="flex flex-wrap gap-cmv-md text-cmv-caption text-cmv-text-mid">
-          {legendItems(timeline.legend, t, (seconds) => text([everyPhrase(seconds)])).map(
+          {legendItems(timeline.legend, t, locale, (seconds) => text([everyPhrase(seconds)])).map(
             (item) => (
               <li key={item.label} className="flex items-center gap-cmv-xs">
                 <span
@@ -100,12 +101,14 @@ export function StructurePreview({ settings }: Readonly<{ settings: StructureSet
  * seconde, le milieu arrondi vaut la fin.
  */
 function Axis({ seconds }: Readonly<{ seconds: readonly [number, number, number] }>) {
+  const { i18n } = useTranslation();
+  const locale = i18n.language;
   const [, middle, end] = seconds;
   return (
     <div aria-hidden className="flex justify-between text-cmv-caption text-cmv-text-lo">
       <span className="tabular-nums">0</span>
-      <span className="tabular-nums">{formatTrainingDuration(middle)}</span>
-      <span className="tabular-nums">{formatTrainingDuration(end)}</span>
+      <span className="tabular-nums">{formatTrainingDuration(middle, locale)}</span>
+      <span className="tabular-nums">{formatTrainingDuration(end, locale)}</span>
     </div>
   );
 }
@@ -114,6 +117,7 @@ function Axis({ seconds }: Readonly<{ seconds: readonly [number, number, number]
 function legendItems(
   legend: TimelineLegend,
   t: TFunction,
+  locale: string,
   every: (seconds: number) => string,
 ): { label: string; rest: boolean }[] {
   if (legend.kind === "beep") {
@@ -128,13 +132,13 @@ function legendItems(
     return [
       {
         label: t("library.structure.preview.work", {
-          duration: formatTrainingDuration(legend.workSeconds),
+          duration: formatTrainingDuration(legend.workSeconds, locale),
         }),
         rest: false,
       },
       {
         label: t("library.structure.preview.rest", {
-          duration: formatTrainingDuration(legend.restSeconds),
+          duration: formatTrainingDuration(legend.restSeconds, locale),
         }),
         rest: true,
       },
@@ -144,13 +148,13 @@ function legendItems(
     legend.capSeconds == null
       ? t("library.structure.preview.ownPace")
       : t("library.structure.preview.roundsDuring", {
-          duration: formatTrainingDuration(legend.capSeconds),
+          duration: formatTrainingDuration(legend.capSeconds, locale),
         });
   const items = [{ label: work, rest: false }];
   if (legend.restSeconds != null) {
     items.push({
       label: t("library.structure.preview.rest", {
-        duration: formatTrainingDuration(legend.restSeconds),
+        duration: formatTrainingDuration(legend.restSeconds, locale),
       }),
       rest: true,
     });

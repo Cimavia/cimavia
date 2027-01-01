@@ -4,7 +4,6 @@ import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import type { Phrase } from "./phrase.util";
 import { sameJson } from "./same-json.util";
-import { formatTrainingDuration } from "./training-duration.util";
 
 // Les règles des réglages d'une structure (#715), reprises de `structure_model.js` : `rowsOf`,
 // `togglesOf`, `orderOf`, `dur` et `phrase`. Elles rendent des clés i18next et leurs paramètres,
@@ -78,7 +77,7 @@ function limitReason(settings: StructureSettings): Phrase | null {
   if (settings.repeat.kind === StructureRepeat.MAX) {
     return {
       key: "block.disabled.capAlready",
-      params: { cap: formatTrainingDuration(settings.repeat.capSeconds) },
+      params: { cap: { seconds: settings.repeat.capSeconds } },
     };
   }
   const duration = structureDuration(settings);
@@ -87,8 +86,8 @@ function limitReason(settings: StructureSettings): Phrase | null {
     key: "block.disabled.durationDerived",
     params: {
       count: duration.rounds,
-      unit: formatTrainingDuration(duration.unitSeconds),
-      total: formatTrainingDuration(duration.totalSeconds),
+      unit: { seconds: duration.unitSeconds },
+      total: { seconds: duration.totalSeconds },
     },
   };
 }
@@ -274,7 +273,7 @@ export function everyPhrase(seconds: number): Phrase {
   if (seconds === SECOND) return { key: "block.every.second", params: {} };
   if (seconds === MINUTE) return { key: "block.every.minute", params: {} };
   if (seconds === HOUR) return { key: "block.every.hour", params: {} };
-  return { key: "block.every.interval", params: { duration: formatTrainingDuration(seconds) } };
+  return { key: "block.every.interval", params: { duration: { seconds: seconds } } };
 }
 
 /** « 4 séries » avec un exercice, « 4 tours » à partir de deux — ou sans exercice (structure seule). */
@@ -345,7 +344,7 @@ function leadPhrase(
   if (repeat.kind === StructureRepeat.MAX) {
     return {
       key: "block.phrase.max",
-      params: { cap: formatTrainingDuration(repeat.capSeconds) },
+      params: { cap: { seconds: repeat.capSeconds } },
     };
   }
 
@@ -361,8 +360,8 @@ function leadPhrase(
       key: "block.phrase.roundsCycle",
       params: {
         rounds,
-        work: formatTrainingDuration(advance.workSeconds),
-        rest: formatTrainingDuration(advance.restSeconds),
+        work: { seconds: advance.workSeconds },
+        rest: { seconds: advance.restSeconds },
       },
     };
   }
@@ -384,12 +383,12 @@ function detailPhrases(
   if (betweenExercises != null && disabled.REST_BETWEEN_EXERCISES == null && exerciseCount !== 1) {
     details.push({
       key: "block.phrase.restBetweenExercises",
-      params: { rest: formatTrainingDuration(betweenExercises) },
+      params: { rest: { seconds: betweenExercises } },
     });
   }
   const betweenRounds = settings.restBetweenRoundsSeconds;
   if (betweenRounds != null && disabled.REST_BETWEEN_ROUNDS == null) {
-    const rest = formatTrainingDuration(betweenRounds);
+    const rest = { seconds: betweenRounds };
     details.push(
       sets
         ? { key: "block.phrase.restBetweenSets", params: { rest } }
@@ -399,7 +398,7 @@ function detailPhrases(
   if (settings.limitSeconds != null && disabled.LIMIT == null) {
     details.push({
       key: "block.phrase.limit",
-      params: { limit: formatTrainingDuration(settings.limitSeconds) },
+      params: { limit: { seconds: settings.limitSeconds } },
     });
   }
   return details;
@@ -432,8 +431,8 @@ function oneByOnePhrase(
           key: "block.phrase.intervalsCycle",
           params: {
             intervals: { key: "block.count.intervals", params: { count: rounds } },
-            work: formatTrainingDuration(advance.workSeconds),
-            rest: formatTrainingDuration(advance.restSeconds),
+            work: { seconds: advance.workSeconds },
+            rest: { seconds: advance.restSeconds },
           },
         };
   const who: Phrase =
