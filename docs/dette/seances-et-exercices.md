@@ -431,9 +431,7 @@ liste des domaines vivent dans l'index.
 
 ## Post-MVP — Lisibilité du constructeur ([#525](https://github.com/Cimavia/cimavia/issues/525))
 
-| # | Dette | Statut | Suivi |
-|---|---|---|---|
-| L-1 | **L'écriture des durées est figée en français, hors i18next** : `formatTrainingDuration` (`@cmv/shared`) rend « 45 s · 3' · 2'30 », notation qui n'a pas de sens en anglais. Pris en #528, qui en fait la seule voie d'affichage d'une durée d'entraînement. | 🟡 | — *(déclencheur atteint : l'anglais est actif depuis #88, et un anglophone écrit « 2:30 » ou « 3 min » ; issue proposée à la revue de #87-89)* |
+*Résolues, à l'[archive](archive.md) : L-1.*
 
 > **Tranché en [#520](https://github.com/Cimavia/cimavia/issues/520)** (une ligne par série, et les
 > lignes restent un tableau) : la grille d'une Séries montrait les lignes STOCKÉES, et le coach qui

@@ -439,10 +439,16 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| I-1 | **L'e-mail d'invitation part en français**, quelle que soit la langue du destinataire. Il n'y a pas de `User.locale` à lire pour une adresse SANS compte, et `mailStringsFor(null)` replie sur le français. Seule une invitation portant elle-même une langue fermerait l'écart. | 🟡 | — *(déclencheur atteint : l'anglais est actif depuis #88, et un coach peut inviter un athlète anglophone ; l'anglais est écrit au catalogue, il manque de quoi le choisir — issue proposée à la revue de #87-89)* |
 | I-2 | **Les mailers nomment une route WEB en clair** — `/account` (`NotificationMailer`), `/register` (`InvitationMailer`), et depuis [#270](https://github.com/Cimavia/cimavia/issues/270) `/verify-email`, `/login` et `/forgot-password` (`EmailVerificationMailer`). Aucun test ne peut les garder : l'API ne connaît pas le routeur du client. Renommer l'un de ces fichiers de route casse le lien **en silence**. Tous passent par `webPage` (`infra/mail/web-page.ts`), et le nom du fichier est cité à côté de chaque appel — c'est la seule parade, un `grep` le trouve. | 🟢 | — *(déclencheur : le jour où l'on renomme une route web ; rien à préparer avant)* |
 
-*Résolues, à l'[archive](archive.md) : I-3, I-4.*
+*Résolues, à l'[archive](archive.md) : I-1, I-3, I-4.*
+
+> **Tranché en [#951](https://github.com/Cimavia/cimavia/issues/951)** (l'e-mail d'invitation part dans la langue de l'inviteur) : celle du
+> compte Coach ou Entreprise qui invite, lien vers la politique compris. L'invité sans compte n'a
+> pas de langue à lire. Un sélecteur à chaque invitation, et sa colonne en base, ont été écartés :
+> un geste de plus pour tous, là où coach et athlète parlent presque toujours la même langue. Écart
+> assumé : un Coach francophone écrit en français à un anglophone. Le nom et la langue se lisent
+> avant de savoir si l'adresse a un compte, pour que la durée de la réponse ne le dise pas (#924).
 
 > **Tranché en #146** (le canal dépend de l'adresse, et la réponse HTTP ne le trahit jamais) :
 > émettre une invitation nominative prend l'une de deux voies, et ce qu'elles ont en commun est le
@@ -1410,7 +1416,7 @@ liste des domaines vivent dans l'index.
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
-| RG-1 | **Textes rédigés sans juriste** : politique de confidentialité, mentions légales et conditions d'utilisation (`apps/web/legal/fr/`) partent d'un brouillon relu par l'éditeur seul. Les rôles RGPD y sont simplifiés : l'éditeur est posé seul responsable, alors que le Coach décide lui-même d'une partie de ce qu'il fait des données de ses athlètes. | 🔴 | — *(déclencheur : la mise en production — une relecture juridique, pas une issue de code)* |
+| RG-1 | **Textes rédigés sans juriste** : politique de confidentialité, mentions légales et conditions d'utilisation (`apps/web/legal/fr/`, traduits dans `legal/en/`) partent d'un brouillon relu par l'éditeur seul. Les rôles RGPD y sont simplifiés : l'éditeur est posé seul responsable, alors que le Coach décide lui-même d'une partie de ce qu'il fait des données de ses athlètes. | 🔴 | — *(déclencheur : la mise en production — une relecture juridique, pas une issue de code)* |
 | RG-2 | **Prestataires nommés sans inventaire complet** : la politique cite Sentry, Axiom, Scaleway, Expo, Cloudflare et le NAS tels que le code les montre. Vérifié le 2026-11-11 dans les consoles et sur la liste DPF : DPA Sentry 5.1.0 signé ; Sentry et Expo certifiés Data Privacy Framework (Expo en recertification) ; Axiom absent de la liste, couvert par les clauses contractuelles types de son DPA, accepté par l'usage ; rétention de 30 jours chez les deux (offre Developer de Sentry, dataset Axiom `cimavia-logs`), que la politique annonce telle quelle — à amender si l'une des offres change, l'offre Team de Sentry gardant les erreurs 90 jours. Restent la région de Sentry et d'Axiom, le DPA d'Expo (aucun en libre-service), Scaleway et Cloudflare, et le registre des traitements. À amender à la clôture de #783. | 🔴 | [#783](https://github.com/Cimavia/cimavia/issues/783) |
 | RG-3 | **Mention, et non case, à l'inscription** : juste tant que la base du traitement est le contrat, et que Cimavia ne demande aucune donnée de santé (« Tranché en #259 »). Si l'une le devient (RGPD art. 9), il faut un consentement explicite et spécifique — une case distincte des conditions d'utilisation, et la date et la version acceptées en base. | 🟡 | — *(déclencheur : l'un de ceux de « Tranché en #259 »)* |
 | RG-6 | **Identité de l'éditeur non renseignée** : « prenom nom », « adresse postale » et « telephone » sont publiés tels quels par `legal-notice`, `privacy` et `terms`. `0b63cc7e` a retiré les `&lt;…&gt;`, et le test « n'a plus de champ à remplir » ne voit plus rien. Tant que le NAS héberge, l'éditeur est aussi l'hébergeur : LCEN art. 1-1 exige nom, adresse et téléphone, sans anonymat possible. | 🔴 | — *(déclencheur : l'ouverture publique de `/legal`, avant l'URL en Play Console)* |
@@ -1439,7 +1445,7 @@ liste des domaines vivent dans l'index.
 >   dix pages par langue n'y sont pas des libellés. Les libellés et la phrase de la mention, eux,
 >   passent par i18next. Un fichier par langue ; `legalDocumentUrl` (`@cmv/shared`) retombe sur le
 >   français tant qu'une langue n'est pas rédigée — c'est le texte qui fait foi, et un lien vers une
->   page absente serait une 404.
+>   page absente serait une 404. L'anglais est rédigé depuis #938.
 > - **L'URL suit l'environnement** : `${WEB_URL}/legal/…` sur le mobile, un chemin relatif sur le
 >   web. Celle déclarée aux stores est une donnée de la fiche, modifiable sans nouveau build : pas
 >   d'hébergement dédié pour la garder fixe.
