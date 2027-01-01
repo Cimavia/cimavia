@@ -1,4 +1,4 @@
-import { ABOUT_BLANK } from "@cmv/shared";
+import { ABOUT_BLANK, Locale, schemaMessage } from "@cmv/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ProblemException } from "../problem/problem.exception";
@@ -100,5 +100,57 @@ describe("zodSafeParse — un refus sans message écrit sort en français (#319)
     expect(message(z.string().max(2, { message: "Titre trop long" }), "abc")).toBe(
       "Titre trop long",
     );
+  });
+});
+
+describe("zodSafeParse — un refus se rend dans la langue de la requête (#936)", () => {
+  function inEnglish(schema: z.ZodType, data: unknown): string | undefined {
+    try {
+      zodSafeParse(schema, data);
+    } catch (error) {
+      return (error as ProblemException).errorsIn?.(Locale.EN)[0]?.detail;
+    }
+    throw new Error("zodSafeParse aurait dû refuser");
+  }
+
+  it.each([
+    [z.string().max(5000), "x".repeat(5001), "This text is longer than 5,000 characters."],
+    [z.string().max(1), "xy", "This text is longer than 1 character."],
+    [z.string().min(1), "", "This field is required."],
+    [z.string().min(2), "x", "This text must be at least 2 characters long."],
+    [z.array(z.string()).max(1), ["a", "b"], "This list has more than 1 item."],
+    [z.array(z.string()).min(2), [], "This list must have at least 2 items."],
+    [z.number().max(10), 11, "This value can't exceed 10."],
+    [z.number().lt(10), 10, "This value must stay below 10."],
+    [z.number().min(0), -5, "This value must be at least 0."],
+    [z.number().positive(), 0, "This value must be more than 0."],
+    [z.object({ title: z.string() }), {}, "This field is required."],
+    [z.object({ title: z.string() }), { title: 42 }, "Invalid value."],
+    [z.email(), "pas-une-adresse", "This email address isn't valid."],
+    [z.enum(["A", "B"]), "C", "Invalid value."],
+  ])("%#. dit en anglais le défaut de Zod", (schema, data, expected) => {
+    expect(inEnglish(schema, data)).toBe(expected);
+  });
+
+  it("dit en anglais le message écrit par un schéma partagé", () => {
+    const schema = z
+      .string()
+      .refine(() => false, { message: schemaMessage("plan.startsOnMonday") });
+
+    expect(inEnglish(schema, "mardi")).toBe("The start date must be a Monday");
+  });
+
+  // Pino ne copie que les propriétés propres d'une erreur : en accesseur, la ligne de journal
+  // perdrait les champs fautifs.
+  it("garde les erreurs en français en propriété propre, pour la ligne de journal", () => {
+    try {
+      zodSafeParse(z.string().min(1), "");
+    } catch (error) {
+      expect(Object.entries(error as object)).toContainEqual([
+        "errors",
+        [{ detail: "Ce champ est requis.", pointer: "#" }],
+      ]);
+    }
+    expect.assertions(1);
   });
 });

@@ -46,15 +46,15 @@ describe("problemOf", () => {
   it("porte le code, le titre et les erreurs d'un ProblemException", () => {
     const errors = [{ detail: "Requis", pointer: "#/title" }];
 
-    expect(problemOf(new ProblemException(400, "urn:x:y", "Titre", "Détail", errors), 400)).toEqual(
-      {
-        type: "urn:x:y",
-        title: "Titre",
-        status: 400,
-        detail: "Détail",
-        errors,
-      },
-    );
+    expect(
+      problemOf(new ProblemException(400, "urn:x:y", "Titre", "Détail", () => errors), 400),
+    ).toEqual({
+      type: "urn:x:y",
+      title: "Titre",
+      status: 400,
+      detail: "Détail",
+      errors,
+    });
   });
 
   it("ne reprend pas le message d'une exception imprévue", () => {

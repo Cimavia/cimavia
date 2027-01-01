@@ -23,6 +23,7 @@ import { gridCatalogOf, toCustomMetricDto } from "../../custom-metric/custom-met
 import { CustomMetricService } from "../../custom-metric/service/custom-metric.service";
 import { ExerciseService } from "../../exercise/service/exercise.service";
 import { ProblemException } from "../../problem/problem.exception";
+import { schemaMessageIn } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { parseGrid } from "../../util/block-json.util";
@@ -288,7 +289,12 @@ export class SessionService {
  * carte fautive par son rang, que le Coach lit — la clé de l'exercice ne lui dirait rien.
  */
 function gridRefusal(blockIndex: number, exerciseIndex: number, detail: string): ProblemException {
-  return new ProblemException(HttpStatus.BAD_REQUEST, ABOUT_BLANK, "Bad Request", undefined, [
-    { detail, pointer: toJsonPointer(["blocks", blockIndex, "exercises", exerciseIndex, "grid"]) },
-  ]);
+  const pointer = toJsonPointer(["blocks", blockIndex, "exercises", exerciseIndex, "grid"]);
+  return new ProblemException(
+    HttpStatus.BAD_REQUEST,
+    ABOUT_BLANK,
+    "Bad Request",
+    undefined,
+    (locale) => [{ detail: schemaMessageIn(detail, locale), pointer }],
+  );
 }
