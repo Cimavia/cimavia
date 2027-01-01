@@ -1,0 +1,32 @@
+language js
+
+// Un refus de l'API (4xx) se nomme, il ne s'écrit pas en dur : `new NotFoundException(
+// refusal("plan.notFound"))`. Le catalogue `apps/api/src/problem/locale/` le dit dans chaque
+// langue, et une clé sans anglais n'y compile pas — mais une phrase écrite sur place compile, et un
+// compte anglais la lirait en français sans que rien ne le signale (#936).
+//
+// Hors règle : les 5xx, le 401 et les erreurs de Better Auth, que les clients n'affichent pas ou
+// traduisent eux-mêmes. Un `BadRequestException(issue.message)` passe : le message vient d'un
+// schéma partagé, qui sait se traduire.
+//
+// Limite assumée : une phrase rangée dans une constante n'est pas vue.
+or {
+  `new $class($text, $...)`,
+  `new $class($text)`
+} as $refusal where {
+  $class <: or {
+    `BadRequestException`,
+    `ForbiddenException`,
+    `NotFoundException`,
+    `ConflictException`,
+    `GoneException`,
+    `HttpException`,
+    `PayloadTooLargeException`,
+    `UnprocessableEntityException`
+  },
+  $text <: or {
+    JsStringLiteralExpression(),
+    JsTemplateExpression()
+  },
+  register_diagnostic(span=$text, message="Refus écrit en dur : il resterait en français pour un compte anglais. Le nommer par refusal(), dans problem/locale (#936).", severity="error")
+}

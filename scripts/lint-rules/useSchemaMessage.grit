@@ -1,0 +1,19 @@
+language js
+
+// Le message d'un schéma partagé passe par `schemaMessage("…")` (#936) : l'API le rend dans la
+// langue de la requête. Écrit en dur, il resterait en français pour un compte anglais, sans que
+// rien ne le signale.
+//
+// `env.schema.ts` est hors périmètre : ses messages s'adressent à qui déploie.
+or {
+  JsPropertyObjectMember(name=`message`, value=$text),
+  `$schema.regex($rule, $text)`,
+  `$schema.min($rule, $text)`,
+  `$schema.max($rule, $text)`
+} as $written where {
+  $text <: or {
+    JsStringLiteralExpression(),
+    JsTemplateExpression()
+  },
+  register_diagnostic(span=$text, message="Message de schéma écrit en dur : il resterait en français pour un compte anglais. Le ranger dans schema-message.ts (#936).", severity="error")
+}

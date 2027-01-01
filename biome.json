@@ -70,6 +70,18 @@
     {
       "path": "./scripts/lint-rules/noRawSql.grit",
       "includes": ["**", "!**/*.test.ts", "!**/*.e2e-spec.ts", "!**/test/**"]
+    },
+    {
+      "path": "./scripts/lint-rules/useNamedRefusal.grit",
+      "includes": ["**/apps/api/src/**", "!**/*.test.ts"]
+    },
+    {
+      "path": "./scripts/lint-rules/useSchemaMessage.grit",
+      "includes": [
+        "**/packages/shared/src/dto/**",
+        "**/packages/shared/src/util/**",
+        "!**/*.test.ts"
+      ]
     }
   ],
   "assist": {
