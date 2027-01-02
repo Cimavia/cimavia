@@ -11,13 +11,14 @@ import {
 import { HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { ProblemException } from "../../problem/problem.exception";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { toJsonInput } from "../../util/block-json.util";
 import { assertReadAtVersion, deleteAtVersion, writeAtVersion } from "../../util/stale-write.util";
 import { toStructureDto } from "../structure.mapper";
 
-const STRUCTURE_NOT_FOUND = "Structure introuvable";
+const STRUCTURE_NOT_FOUND = refusal("structure.notFound");
 
 /** Combien de séances-types citent chaque origine : structure prête, ou structure du Coach. */
 type SessionCounts = {
@@ -111,7 +112,7 @@ export class StructureService {
       throw new ProblemException(
         HttpStatus.CONFLICT,
         ProblemType.STRUCTURE_NAME_TAKEN,
-        "Le Coach a déjà une structure de ce nom",
+        refusal("structure.nameTaken"),
       );
     }
   }

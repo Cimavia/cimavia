@@ -1,6 +1,7 @@
 import { ProblemType } from "@cmv/shared";
 import { HttpStatus } from "@nestjs/common";
 import { ProblemException } from "../problem/problem.exception";
+import { refusal } from "../problem/refusal";
 
 /**
  * Le 409 d'une écriture dans l'archive d'un suivi terminé (#909) : le lien du couple est rompu, ce
@@ -13,7 +14,7 @@ import { ProblemException } from "../problem/problem.exception";
  */
 export class FollowEndedException extends ProblemException {
   constructor() {
-    super(HttpStatus.CONFLICT, ProblemType.FOLLOW_ENDED, "Ce suivi est terminé");
+    super(HttpStatus.CONFLICT, ProblemType.FOLLOW_ENDED, refusal("follow.ended"));
   }
 }
 

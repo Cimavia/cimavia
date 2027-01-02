@@ -34,6 +34,7 @@ import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { StorageService } from "../../infra/storage/storage.service";
 import { InvoiceService } from "../../invoice/service/invoice.service";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import { ReminderService } from "../../reminder/service/reminder.service";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
@@ -58,7 +59,7 @@ import { PlanAccessService, settledOrganizations } from "./plan-access.service";
 /** Un cycle lu avec de quoi dire qui le possède, et ce que l'acteur peut en faire (#607). */
 export type PlanWithAccess = Prisma.PlanGetPayload<{ include: typeof ACCESS_INCLUDE }>;
 
-export const PLAN_NOT_FOUND = "Planification introuvable";
+export const PLAN_NOT_FOUND = refusal("plan.notFound");
 
 @Injectable()
 export class PlanService {
@@ -259,9 +260,7 @@ export class PlanService {
    */
   private async assertReassignable(plan: Plan, athleteId: string | null): Promise<void> {
     if (plan.status === PlanStatus.PUBLISHED) {
-      throw new ConflictException(
-        "Le destinataire d'un cycle diffusé ne change plus : il en a déjà été prévenu",
-      );
+      throw new ConflictException(refusal("plan.publishedKeepsAthlete"));
     }
     if (athleteId != null) {
       await this.assertAthleteOwned(athleteId);
@@ -292,9 +291,7 @@ export class PlanService {
     // relit et la montre, au lieu d'opposer un refus à un état que le Coach ignore.
     assertReadAtVersion(plan.updatedAt, expected);
     if (plan.status === PlanStatus.PUBLISHED) {
-      throw new ConflictException(
-        "Un cycle diffusé ne se supprime plus : sa facture est émise et son athlète s'entraîne dessus",
-      );
+      throw new ConflictException(refusal("plan.publishedNotDeleted"));
     }
     // Semaines, séances, exercices et copies de documents partent en cascade (schéma). Les objets
     // S3 de ces copies ne sont PAS touchés : ils appartiennent à la bibliothèque, qui les partage.
@@ -421,7 +418,7 @@ export class PlanService {
     const actor = currentActor(this.cls);
     if (athleteId === actor.userId) {
       if (!actor.capabilities.isAthlete) {
-        throw new BadRequestException("Athlète inconnu");
+        throw new BadRequestException(refusal("athlete.unknown"));
       }
       return;
     }
@@ -431,7 +428,7 @@ export class PlanService {
       select: { status: true },
     });
     if (relation == null) {
-      throw new BadRequestException("Athlète inconnu");
+      throw new BadRequestException(refusal("athlete.unknown"));
     }
     if (relation.status !== CoachAthleteStatus.ACTIVE) throw new FollowEndedException();
   }
@@ -481,9 +478,7 @@ function assertHeaderWritable(plan: Plan, input: UpdatePlanInput): void {
   if (plan.status !== PlanStatus.PUBLISHED) return;
   const rewritesHeader = input.title !== undefined || input.description !== undefined;
   if (!rewritesHeader) return;
-  throw new ConflictException(
-    "L'en-tête d'un cycle diffusé ne se réécrit plus : son athlète s'entraîne dessus",
-  );
+  throw new ConflictException(refusal("plan.publishedHeader"));
 }
 
 /** Le droit du Coach courant sur un cycle lu, et ses droits accordés pour le propriétaire seul. */

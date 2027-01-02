@@ -24,6 +24,7 @@ import { explainForeignKeyViolation } from "../../infra/prisma/prisma-error";
 import { chunked, citedStorageKeys } from "../../infra/storage/object-citations";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { ProblemException } from "../../problem/problem.exception";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { runAsCoach } from "../../tenancy/tenant-context.type";
@@ -39,7 +40,7 @@ const ERASURE_TRANSACTION = { timeout: 60_000, maxWait: 10_000 };
 /** À la place du nom dans « Cotation (…) » : le libellé est stocké, il survivrait au compte. */
 const ERASED_OWNER_LABEL = "copie";
 
-const BUSY_MESSAGE = "Ton compte vient d'être utilisé ailleurs : réessaie dans un instant";
+const BUSY_MESSAGE = refusal("account.busy");
 
 type ErasedUser = { name: string; email: string; locale: string; emailVerified: boolean };
 
@@ -89,7 +90,7 @@ export class AccountErasureService {
       throw new ProblemException(
         HttpStatus.FORBIDDEN,
         ProblemType.ERASURE_PASSWORD_REJECTED,
-        "Mot de passe incorrect",
+        refusal("account.wrongPassword"),
       );
     }
     // Avant l'effacement : un « réessaie » (409) avec le bon mot de passe n'est pas un essai perdu.
@@ -137,12 +138,12 @@ export class AccountErasureService {
       where: { id: userId },
       select: { name: true, email: true, locale: true, emailVerified: true, updatedAt: true },
     });
-    if (user == null) throw new NotFoundException("Compte introuvable");
+    if (user == null) throw new NotFoundException(refusal("account.notFound"));
     // Hors de la purge : rien à faire ici, pas même figer les citations des autres Coachs.
     // `eraseRows` le revérifie, pour ce qui arriverait après cette lecture.
     const { staleBefore } = mode;
     if (staleBefore != null && (user.emailVerified || user.updatedAt >= staleBefore)) {
-      throw new NotFoundException("Compte confirmé ou redaté : hors de la purge");
+      throw new NotFoundException(refusal("account.outOfPurge"));
     }
 
     await this.freezeForeignCitations(userId);
@@ -252,7 +253,7 @@ export class AccountErasureService {
     const { count } = await tx.user.deleteMany({ where: { id: userId, ...stillStale } });
     // Un double envoi : l'autre requête vient de tout effacer, celle-ci n'a plus rien à faire. Ou
     // le compte a été confirmé ou redaté : la levée annule la transaction, rien n'est parti.
-    if (count === 0) throw new NotFoundException("Compte introuvable");
+    if (count === 0) throw new NotFoundException(refusal("account.notFound"));
     await this.resetGroupActivity(tx, footprint.groupConversationIds);
 
     // Comptées APRÈS les suppressions : seules restent les citations des autres comptes.

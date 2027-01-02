@@ -1,31 +1,38 @@
-import { ABOUT_BLANK, toJsonPointer } from "@cmv/shared";
+import { ABOUT_BLANK, type Locale, type ProblemFieldError, toJsonPointer } from "@cmv/shared";
 import { HttpStatus } from "@nestjs/common";
 import type { ZodType } from "zod";
 import { ProblemException } from "../problem/problem.exception";
-import { frenchIssueMessage } from "./zod-issue-message";
+import { schemaMessageIn } from "../problem/refusal";
+import { issueMessageIn } from "./zod-issue-message";
 
 // Une classe DTO fabriquée par createZodDto porte son schéma Zod en statique.
 export type ZodDtoClass = { schema: ZodType };
 
 // Valide `data` contre `schema` et renvoie la donnée typée, ou lève une 400 avec des
 // erreurs structurées ({ detail, pointer }, RFC 9457) exploitables côté client. Un refus sans message écrit
-// par le schéma reçoit le sien de `frenchIssueMessage`, jamais le texte anglais de Zod (#319).
+// par le schéma reçoit le sien d'`issueMessageIn`, jamais le texte anglais de Zod (#319).
+//
+// La langue n'est connue qu'au filtre (#936), et un refus de Zod, une fois rendu, a perdu la valeur
+// fautive dont son message dépend : il est donc REJOUÉ dans la langue de la réponse. Le coût ne
+// porte que sur les refus, et la même donnée contre le même schéma redonne les mêmes.
 export function zodSafeParse<T>(schema: ZodType<T>, data: unknown): T {
-  const result = schema.safeParse(data, { error: frenchIssueMessage });
-  if (!result.success) {
-    const errors = result.error.issues.map((issue) => ({
-      detail: issue.message,
-      pointer: toJsonPointer(issue.path),
-    }));
-    throw new ProblemException(
-      HttpStatus.BAD_REQUEST,
-      ABOUT_BLANK,
-      "Bad Request",
-      undefined,
-      errors,
-    );
-  }
-  return result.data;
+  const result = schema.safeParse(data);
+  if (result.success) return result.data;
+  throw new ProblemException(
+    HttpStatus.BAD_REQUEST,
+    ABOUT_BLANK,
+    "Bad Request",
+    undefined,
+    (locale) => fieldErrorsIn(schema, data, locale),
+  );
+}
+
+function fieldErrorsIn(schema: ZodType, data: unknown, locale: Locale): ProblemFieldError[] {
+  const issues = schema.safeParse(data, { error: issueMessageIn(locale) }).error?.issues ?? [];
+  return issues.map((issue) => ({
+    detail: schemaMessageIn(issue.message, locale),
+    pointer: toJsonPointer(issue.path),
+  }));
 }
 
 /**

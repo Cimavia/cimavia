@@ -14,6 +14,7 @@ import { assertKeyUnder, buildObjectKey } from "../../infra/storage/object-key";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { StorageService } from "../../infra/storage/storage.service";
 import { AthletePlanService } from "../../plan/service/athlete-plan.service";
+import { type RefusalKey, refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { toFeedbackMediaDto } from "../feedback.mapper";
@@ -30,7 +31,7 @@ import { FeedbackService } from "./feedback.service";
  * hors de la séance (`assertOwnedKey`). Son retrait passe pourtant par `ObjectPurgeService`, comme
  * un document (#75) : c'est la file qui reprend l'objet quand le stockage est en panne.
  */
-const MEDIA_NOT_FOUND = "Média introuvable";
+const MEDIA_NOT_FOUND = refusal("feedback.mediaNotFound");
 
 @Injectable()
 export class FeedbackMediaService {
@@ -180,17 +181,17 @@ export class FeedbackMediaService {
     });
     const max = maxFeedbackMediaCount(type);
     if (count >= max) {
-      throw new ConflictException(`Maximum ${max} ${QUOTA_LABEL[type]} par débrief`);
+      throw new ConflictException(refusal(QUOTA_REFUSAL[type], { max }));
     }
   }
 }
 
-// Libellé du type pour le message de quota (409).
-const QUOTA_LABEL: Record<MediaTypeType, string> = {
-  [MediaType.IMAGE]: "photos",
-  [MediaType.VIDEO]: "vidéos",
-  [MediaType.AUDIO]: "notes vocales",
-};
+// Une phrase par type, et non un libellé à insérer : chaque langue place le sien (409).
+const QUOTA_REFUSAL = {
+  [MediaType.IMAGE]: "feedback.photoQuota",
+  [MediaType.VIDEO]: "feedback.videoQuota",
+  [MediaType.AUDIO]: "feedback.voiceQuota",
+} as const satisfies Record<MediaTypeType, RefusalKey>;
 
 // Segment commun à tous les médias d'une séance. Extrait pour que la construction de la clé et sa
 // VÉRIFICATION (assertOwnedKey) ne puissent pas diverger : deux littéraux se seraient désynchronisés

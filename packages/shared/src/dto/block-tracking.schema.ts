@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import { BLOCK_MAX_EXERCISES } from "./session-block.schema";
 import { STRUCTURE_MAX_ROUNDS } from "./structure.schema";
 
@@ -56,7 +57,7 @@ export const sessionBlockTrackingInputSchema = z
       .array(z.object({ ...blockCheckShape, row: checkRow.max(STRUCTURE_MAX_ROUNDS - 1) }).strict())
       .max(BLOCK_MAX_CHECKS)
       .refine((checked) => new Set(checked.map(blockCheckId)).size === checked.length, {
-        message: "Une case ne peut être cochée qu'une fois.",
+        message: schemaMessage("tracking.checkedTwice"),
       }),
   })
   .strict();

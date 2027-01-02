@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { gridRowLimit, roundsError } from "../util/structure-settings.util";
 import { blockGridSchema } from "./block-grid.schema";
@@ -119,7 +120,7 @@ function refineBlock(block: BlockLike, context: z.RefinementCtx): void {
     context.addIssue({
       code: "custom",
       path: ["sourcePreset"],
-      message: "Un bloc vient d'une structure prête ou d'une structure du Coach, pas des deux.",
+      message: schemaMessage("block.oneSource"),
     });
   }
   const exerciseCount = block.exercises.length;
@@ -127,7 +128,7 @@ function refineBlock(block: BlockLike, context: z.RefinementCtx): void {
     context.addIssue({
       code: "custom",
       path: ["settings"],
-      message: "« Un seul par… » demande au moins autant de bips ou d'intervalles que d'exercices.",
+      message: schemaMessage("block.onePerNeedsSlots"),
     });
     // Un exercice qui ne passe jamais n'a pas de borne de lignes à tenir : le refus est déjà dit.
     return;
@@ -137,7 +138,7 @@ function refineBlock(block: BlockLike, context: z.RefinementCtx): void {
       context.addIssue({
         code: "custom",
         path: ["exercises", index, "grid", "rows"],
-        message: "La grille a plus de lignes que l'exercice n'a de tours ou de passages.",
+        message: schemaMessage("block.tooManyRows"),
       });
     }
   });
@@ -180,13 +181,13 @@ function refineBlocks(
   if (new Set(keys).size !== keys.length) {
     context.addIssue({
       code: "custom",
-      message: "Deux exercices d'une séance ne peuvent pas partager la même clé.",
+      message: schemaMessage("session.duplicateExerciseKey"),
     });
   }
   if (new Set(blocks.map((block) => block.id)).size !== blocks.length) {
     context.addIssue({
       code: "custom",
-      message: "Deux blocs ne peuvent pas partager le même identifiant.",
+      message: schemaMessage("session.duplicateBlockId"),
     });
   }
 }
@@ -205,20 +206,18 @@ function refineReferencePlaces(
   if (new Set(places).size !== places.length) {
     context.addIssue({
       code: "custom",
-      message: "Un exercice de la séance-type ne peut être gardé ou remplacé qu'une fois.",
+      message: schemaMessage("session.exerciseKeptOnce"),
     });
   }
 }
 
-const TOO_MANY_BLOCKS = `Une séance ne peut pas dépasser ${SESSION_MAX_BLOCKS} blocs.`;
-
 export const sessionBlocksSchema = z
   .array(sessionBlockSchema)
-  .max(SESSION_MAX_BLOCKS, TOO_MANY_BLOCKS)
+  .max(SESSION_MAX_BLOCKS, schemaMessage("session.tooManyBlocks", { max: SESSION_MAX_BLOCKS }))
   .superRefine(refineBlocks);
 
 export const scheduledSessionBlocksSchema = z
   .array(scheduledSessionBlockSchema)
-  .max(SESSION_MAX_BLOCKS, TOO_MANY_BLOCKS)
+  .max(SESSION_MAX_BLOCKS, schemaMessage("session.tooManyBlocks", { max: SESSION_MAX_BLOCKS }))
   .superRefine(refineBlocks)
   .superRefine(refineReferencePlaces);

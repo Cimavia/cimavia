@@ -17,6 +17,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Prisma, Reminder } from "@prisma/client";
 import { ClsService } from "nestjs-cls";
 import { ownedBy } from "../../access/access.mapper";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { currentActor } from "../../tenancy/tenant-context.type";
@@ -322,7 +323,7 @@ export class ReminderService {
   private async getOwnedOrThrow(id: string): Promise<Reminder> {
     const reminder = await this.db.reminder.findFirst({ where: { id } });
     if (reminder == null) {
-      throw new NotFoundException("Rappel introuvable");
+      throw new NotFoundException(refusal("reminder.notFound"));
     }
     return reminder;
   }
@@ -348,7 +349,7 @@ export class ReminderService {
         : await this.db.invoice.count({ where });
 
     if (count === 0) {
-      throw new BadRequestException("Cible du rappel introuvable");
+      throw new BadRequestException(refusal("reminder.targetNotFound"));
     }
   }
 

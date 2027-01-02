@@ -32,7 +32,7 @@ export function CmvDurationField({
   bounds,
   nullable = true,
 }: Readonly<CmvDurationFieldProps>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   function read(text: string): DraftReading<number | null> {
     if (text === "") {
@@ -43,8 +43,8 @@ export function CmvDurationField({
     if (bounds != null && (seconds < bounds.min || seconds > bounds.max)) {
       return {
         refused: t("common.durationOutOfBounds", {
-          min: formatTrainingDuration(bounds.min),
-          max: formatTrainingDuration(bounds.max),
+          min: formatTrainingDuration(bounds.min, i18n.language),
+          max: formatTrainingDuration(bounds.max, i18n.language),
         }),
       };
     }
@@ -55,7 +55,7 @@ export function CmvDurationField({
     <CmvDraftInput
       label={label}
       labelHidden={labelHidden}
-      formatted={formatTrainingDuration(value) ?? ""}
+      formatted={formatTrainingDuration(value, i18n.language) ?? ""}
       read={read}
       onChange={onChange}
       placeholder={placeholder}

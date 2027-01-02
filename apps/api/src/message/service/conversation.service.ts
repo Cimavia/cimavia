@@ -21,6 +21,7 @@ import { ClsService } from "nestjs-cls";
 import { InjectPinoLogger, type PinoLogger } from "nestjs-pino";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { isUniqueViolation } from "../../infra/prisma/prisma-error";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { currentActor, type TenantContext } from "../../tenancy/tenant-context.type";
@@ -80,12 +81,12 @@ export class ConversationService {
       }),
     );
     if (others.some((other) => other.userId === actor.userId)) {
-      throw new ConflictException("Tu ne peux pas ouvrir un fil avec toi-même");
+      throw new ConflictException(refusal("conversation.withSelf"));
     }
     const members = [actorMemberOf(actor), ...others];
     const existing = await this.findByKey(participantKeyOf(members));
     if (existing == null && !(await this.candidates.reachesAll(others))) {
-      throw new BadRequestException("Participant inconnu");
+      throw new BadRequestException(refusal("conversation.unknownParticipant"));
     }
 
     const conversation = existing ?? (await this.createFor(members));
@@ -117,7 +118,7 @@ export class ConversationService {
   async getJoinedOrThrow(conversationId: string): Promise<JoinedConversation> {
     const conversation = await this.db.conversation.findFirst({ where: { id: conversationId } });
     if (conversation == null) {
-      throw new NotFoundException("Conversation introuvable");
+      throw new NotFoundException(refusal("conversation.notFound"));
     }
     const [joined] = await this.withParticipants([conversation]);
     return required(joined, `[message] conversation ${conversationId} sans participants`);

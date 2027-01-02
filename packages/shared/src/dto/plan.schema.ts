@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { isMondayIsoDate } from "../util/date.util";
 import { accessGrantDtoSchema, coachGrantDtoSchema, myAccessSchema } from "./access.schema";
@@ -47,7 +48,7 @@ export const scheduledSessionStatusSchema = z.enum(ScheduledSessionStatus);
 // et réutilisable par le client pour n'offrir que des lundis au choix). Sans elle, la plage
 // d'une semaine (planWeekRange) ne correspondrait plus à un lundi→dimanche affichable.
 export const planStartDateSchema = z.iso.date().refine(isMondayIsoDate, {
-  message: "La date de début doit être un lundi",
+  message: schemaMessage("plan.startsOnMonday"),
 });
 
 // ── Entrées coach ────────────────────────────────────────────────────────────

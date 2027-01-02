@@ -44,7 +44,7 @@
       "day": "{{count}} day ago",
       "day_other": "{{count}} days ago"
     },
-    "durationInvalid": "Duration not understood. E.g. 1'30, 45 s, or 90 (in seconds).",
+    "durationInvalid": "Duration not understood. E.g. 1:30, 45 s, or 90 (in seconds).",
     "durationOutOfBounds": "Between {{min}} and {{max}}.",
     "durationRequired": "Enter a duration.",
     "countOutOfBounds": "A whole number, from {{min}} to {{max}}.",
@@ -380,7 +380,7 @@
         "moveRow": "Move row",
         "removeRow": "Remove row",
         "emptyValue": "—",
-        "durationInvalid": "Duration not understood. E.g. 1'30",
+        "durationInvalid": "Duration not understood. E.g. 1:30",
         "numberInvalid": "Number not understood. E.g. 12.5"
       },
       "column": {

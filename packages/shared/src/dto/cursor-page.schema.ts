@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 
 /**
  * Pagination par CURSEUR, pour les flux lus du plus récent vers le passé (#77) : les messages
@@ -49,7 +50,7 @@ export function cursorPageQuerySchema(defaultLimit: number) {
     .object({ ...boxPageQueryShape(defaultLimit), since: pageCursorSchema.optional() })
     .strict()
     .refine((query) => query.before == null || query.since == null, {
-      message: "before et since s'excluent",
+      message: schemaMessage("page.beforeOrSince"),
     });
 }
 

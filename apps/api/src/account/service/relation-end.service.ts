@@ -10,6 +10,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { CoachAthlete, Prisma } from "@prisma/client";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { withNames } from "../coach-athlete.mapper";
@@ -60,7 +61,7 @@ export class RelationEndService {
       select: { id: true },
     });
     if (found == null) {
-      throw new NotFoundException("Lien introuvable");
+      throw new NotFoundException(refusal("relation.notFound"));
     }
     const { relation, ended } = await this.prisma.$transaction((tx) => endLink(tx, found.id));
     // APRÈS la transaction : une notification est un effet de bord d'une rupture déjà acquise.

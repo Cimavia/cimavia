@@ -4,12 +4,15 @@ import { requireApiUrl } from "./runtime-config";
 
 /**
  * Client HTTP web. La mécanique (erreurs NestJS, 204, verbes) vit dans @cmv/shared ; ne restent
- * ici que les deux choses réellement propres au web : l'URL de base (lue dans `config.js`, #417) et
- * l'authentification par cookie de session du navigateur (`credentials: "include"`).
+ * ici que ce qui est réellement propre au web : l'URL de base (lue dans `config.js`, #417),
+ * l'authentification par cookie de session du navigateur (`credentials: "include"`) et la langue
+ * AFFICHÉE, dans laquelle l'API rend ses refus (#936) — sans elle, le navigateur enverrait la sienne,
+ * et un compte en français lirait ses refus en anglais sur un système anglais.
  */
 export const api = createApiClient({
   baseUrl: requireApiUrl(),
   credentials: "include",
+  headers: () => ({ "Accept-Language": i18n.language }),
 });
 
 export type { ApiFieldError } from "@cmv/shared";

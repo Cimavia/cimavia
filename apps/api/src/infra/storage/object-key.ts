@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ForbiddenException } from "@nestjs/common";
+import { refusal } from "../../problem/refusal";
 
 // Ce qui suit le préfixe dans une clé que NOUS avons construite : un UUID, un tiret, puis le nom
 // de fichier assaini — et rien d'autre, surtout pas de `/`.
@@ -29,7 +30,7 @@ export function buildObjectKey(prefix: string, fileName: string): string {
  */
 export function assertKeyUnder(prefix: string, key: string): void {
   if (!isKeyUnder(prefix, key)) {
-    throw new ForbiddenException("Ce chemin de storage n'appartient pas à ce périmètre");
+    throw new ForbiddenException(refusal("storage.foreignPath"));
   }
 }
 

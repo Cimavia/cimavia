@@ -25,6 +25,7 @@ import { CustomMetricService } from "../../custom-metric/service/custom-metric.s
 import { type LibraryExercise, tagNamesOf } from "../../exercise/exercise.mapper";
 import { ExerciseService } from "../../exercise/service/exercise.service";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import {
   SCHEDULED_SESSION_BLOCKS_INCLUDE,
   toScheduledSessionBlockDto,
@@ -47,7 +48,7 @@ import { type ComposedRow, rewriteScheduledComposition } from "../scheduled-sess
 import { PlanService } from "./plan.service";
 import { ScheduledSessionService } from "./scheduled-session.service";
 
-const SESSION_NOT_FOUND = "Séance planifiée introuvable";
+const SESSION_NOT_FOUND = refusal("plan.sessionNotFound");
 
 /**
  * Une copie avec ce que sa composition récrit : ses blocs, et ses lignes pour leurs définitions —
@@ -288,7 +289,7 @@ export class ScheduledCompositionService {
         (row) => {
           const exercise = library.loaded.get(row.exerciseId);
           // `place` ne rend que ce que `loaded` porte : le geste ne place rien d'autre.
-          if (exercise === undefined) throw new BadRequestException("Exercice introuvable");
+          if (exercise === undefined) throw new BadRequestException(refusal("exercise.notFound"));
           return {
             exercise: {
               sourceExerciseId: exercise.id,
@@ -369,14 +370,14 @@ export class ScheduledCompositionService {
 function copyOf(copies: readonly Copy[], id: string): Copy {
   const copy = copies.find((each) => each.row.id === id);
   if (copy === undefined) {
-    throw new BadRequestException(`La séance ${id} n'est pas une copie de cette séance-type`);
+    throw new BadRequestException(refusal("composition.notACopy", { id }));
   }
   return copy;
 }
 
-function refused(copy: Copy, refusal: CompositionRefusal): BadRequestException {
+function refused(copy: Copy, reason: CompositionRefusal): BadRequestException {
   return new BadRequestException(
-    `La séance du ${toIsoDate(copy.row.scheduledDate)} refuse ce changement (${refusal})`,
+    refusal("composition.refused", { date: toIsoDate(copy.row.scheduledDate), reason }),
   );
 }
 

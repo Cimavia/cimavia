@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from "@nestjs/common";
+import { refusal } from "../../problem/refusal";
 
 export const ERASURE_MAX_FAILURES = 5;
 export const ERASURE_FAILURE_WINDOW_MS = 15 * 60_000;
@@ -27,7 +28,7 @@ export class ErasureAttemptsService {
       return;
     }
     if (current.count >= ERASURE_MAX_FAILURES) {
-      throw new HttpException("Trop d'essais : réessaie plus tard", HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(refusal("account.tooManyAttempts"), HttpStatus.TOO_MANY_REQUESTS);
     }
     current.count += 1;
   }

@@ -1,4 +1,10 @@
-import { joinNames, type Phrase, type PhraseTools, translatePhrases } from "@cmv/shared";
+import {
+  formatTrainingDuration,
+  joinNames,
+  type Phrase,
+  type PhraseTools,
+  translatePhrases,
+} from "@cmv/shared";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,12 +15,13 @@ import { useTranslation } from "react-i18next";
  * les deux apps doivent écrire la même phrase.
  */
 export function usePhraseText(): (phrases: readonly Phrase[]) => string {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return useMemo(() => {
     const tools: PhraseTools = {
       translate: (key, params) => t(key, params),
       formatList: (items) => joinNames(items, t("common.and")),
+      formatDuration: (seconds) => formatTrainingDuration(seconds, i18n.language),
     };
     return (phrases) => translatePhrases(phrases, tools);
-  }, [t]);
+  }, [t, i18n.language]);
 }

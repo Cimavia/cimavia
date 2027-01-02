@@ -80,3 +80,19 @@ describe("UserDirectoryService.contactsByIds (#119)", () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 });
+
+describe("UserDirectoryService.inviterById (#951)", () => {
+  it("lit le nom et la langue de l'inviteur, et rien d'autre", async () => {
+    const findUnique = vi.fn().mockResolvedValue({ name: "Marc", locale: "en" });
+    const directory = new UserDirectoryService(
+      { user: { findUnique } } as unknown as PrismaService,
+      {} as StorageService,
+    );
+
+    await expect(directory.inviterById("u1")).resolves.toEqual({ name: "Marc", locale: "en" });
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      select: { name: true, locale: true },
+    });
+  });
+});

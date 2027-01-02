@@ -29,6 +29,7 @@ l'[index](../dette-technique.md).
 
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
+| ~~I-1~~ | ~~**L'e-mail d'invitation part en français**~~, quelle que soit la langue du destinataire : une adresse sans compte n'a pas de `User.locale` à lire. | ✅ | résolue en [#951](https://github.com/Cimavia/cimavia/issues/951) — il prend la langue de l'inviteur, Coach ou entreprise |
 | ~~I-3~~ | ~~**`InvitationStatus.REVOKED` reste une valeur sans chemin**~~ : aucune route ne la posait, et un coach ne pouvait pas annuler une invitation encore en attente — il attendait son expiration (7 jours). | ✅ | résolue en [#524](https://github.com/Cimavia/cimavia/issues/524) — `POST /invitations/:id/revoke`, « Retirer » sur le web et le mobile |
 | ~~I-4~~ | ~~**Rien ne rattrape un `.env` local en retard sur `.env.example`**~~ (transverse, découvert ici). Les variables `SMTP_*` / `WEB_URL` ajoutées en [#61](https://github.com/Cimavia/cimavia/issues/61) manquaient un mois plus tard sur la machine de dev : l'e-mail d'invitation ne partait pas, et **rien ne le disait à l'écran** — seul un `WARN` dans les logs. Même famille que la migration non appliquée, qui a produit une notification muette le même jour. | ✅ | résolue en [#212](https://github.com/Cimavia/cimavia/issues/212) — au démarrage, l'API journalise une ligne par groupe de configuration optionnel et les migrations en attente, en échec ou inconnues du code |
 
@@ -104,6 +105,18 @@ l'[index](../dette-technique.md).
 | ~~P6-2~~ | ~~**Objet S3 orphelin quand un cycle est supprimé**~~ : un cycle DRAFT cascade sa facture en base **sans** purger le justificatif. Le balayage de [#72](https://github.com/Cimavia/cimavia/issues/72) le ramasse, mais à la main. | ✅ | résolue en [#73](https://github.com/Cimavia/cimavia/issues/73) — la clé lue dans la transaction, l'objet retiré après le commit, la file en secours (cf. « Tranché en #73 ») |
 
 ## Interface et i18n
+
+### P7 — i18n
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~EN-1~~ | ~~**Les documents légaux n'existent qu'en français**~~ : un compte anglais y était mené en français, y compris depuis l'inscription, où il les accepte. | ✅ | résolue en [#938](https://github.com/Cimavia/cimavia/issues/938) — traduits, le français prévaut ; un test tient les deux versions ensemble |
+
+### Post-MVP — Refus de validation en français ([#319](https://github.com/Cimavia/cimavia/issues/319))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~VE-1~~ | ~~**Les refus de l'API sont rédigés en français côté serveur**~~, ceux de Zod compris : les clients les affichent tels quels, et un compte anglais les lisait en français. | ✅ | résolue en [#936](https://github.com/Cimavia/cimavia/issues/936) — refus nommés, rendus dans la langue de la requête par le filtre d'exception |
 
 ### Post-MVP — Parité multi-plateforme ([#20](https://github.com/Cimavia/cimavia/issues/20))
 
@@ -275,6 +288,12 @@ l'[index](../dette-technique.md).
 | # | Dette | Statut | Suivi |
 |---|---|---|---|
 | ~~G-1~~ | ~~**Le panneau d'une séance planifiée n'est pas gardé** : son titre, ses notes et sa date se perdent sans confirmation, qu'on navigue hors du cycle ou qu'on referme le panneau. Il ne remonte aucun état « modifié » au constructeur, qui ne garde que l'en-tête et la facturation. Trois champs courts, là où les constructeurs de bibliothèque portent des grilles entières.~~ | ✅ | résolue par [#518](https://github.com/Cimavia/cimavia/issues/518) : le panneau porte désormais une grille de dosage par exercice, et le déclencheur (« trois champs courts ») ne tenait plus. Fermer le panneau ou quitter le cycle demande, comme les constructeurs |
+
+### Post-MVP — Lisibilité du constructeur ([#525](https://github.com/Cimavia/cimavia/issues/525))
+
+| # | Dette | Statut | Suivi |
+|---|---|---|---|
+| ~~L-1~~ | ~~**L'écriture des durées est figée en français**~~ : `formatTrainingDuration` rendait « 45 s · 3' · 2'30 » à un compte anglais aussi. | ✅ | résolue en [#950](https://github.com/Cimavia/cimavia/issues/950) — la langue est un paramètre obligatoire : « 45 s · 3 min · 2:30 » en anglais |
 
 ### Post-MVP — La séance par blocs ([#714](https://github.com/Cimavia/cimavia/issues/714))
 

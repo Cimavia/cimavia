@@ -3,6 +3,7 @@ import { PlanStatus, required, selectVisiblePlans } from "@cmv/shared";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { ScheduledSession } from "@prisma/client";
 import { StorageService } from "../../infra/storage/storage.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { productToday, toIsoDate } from "../../util/date.util";
@@ -116,7 +117,7 @@ export class AthletePlanService {
       include: SESSION_DETAIL_INCLUDE,
     });
     if (session == null) {
-      throw new NotFoundException("Séance introuvable");
+      throw new NotFoundException(refusal("session.notFound"));
     }
     return toScheduledSessionDto(session, this.storage);
   }
@@ -133,7 +134,7 @@ export class AthletePlanService {
       include: { plan: { select: { followEndedAt: true } } },
     });
     if (found == null) {
-      throw new NotFoundException("Séance introuvable");
+      throw new NotFoundException(refusal("session.notFound"));
     }
     const { plan, ...session } = found;
     // Le destinataire est résolu ICI, au point de contrôle unique des écritures athlète : ses

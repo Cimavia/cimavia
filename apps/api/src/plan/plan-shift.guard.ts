@@ -6,6 +6,7 @@ import {
   type ShiftableWeek,
 } from "@cmv/shared";
 import { ConflictException } from "@nestjs/common";
+import { type Refusal, refusal } from "../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../tenancy/tenancy.extension";
 
 // Les gardes du décalage d'un cycle (#231) : reporter son début, insérer une semaine devant la
@@ -19,14 +20,11 @@ import type { TenantPrisma, TenantTx } from "../tenancy/tenancy.extension";
 // déjà décalée — que la notification vient d'annoncer à l'athlète.
 
 const REFUSAL_MESSAGE = {
-  [PlanShiftRefusal.EARLIER]:
-    "Un cycle diffusé ne s'avance pas : il se reporte seulement, vers une date plus tardive",
-  [PlanShiftRefusal.SETTLED]:
-    "Une séance de ce cycle est déjà faite ou passée : il ne se reporte plus en entier",
-} as const satisfies Record<PlanShiftRefusal, string>;
+  [PlanShiftRefusal.EARLIER]: refusal("plan.neverEarlier"),
+  [PlanShiftRefusal.SETTLED]: refusal("plan.settled"),
+} as const satisfies Record<PlanShiftRefusal, Refusal>;
 
-const SETTLED_WEEK_MESSAGE =
-  "Une séance est déjà faite ou passée à partir de cette semaine : la suite ne glisse plus";
+const SETTLED_WEEK_MESSAGE = refusal("plan.weeksSettled");
 
 /**
  * Les séances que l'athlète a touchées, une entrée chacune avec le rang de sa semaine : tout ce

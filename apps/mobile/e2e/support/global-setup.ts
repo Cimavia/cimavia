@@ -9,6 +9,7 @@ import {
   relayAdbServer,
   reverseApiPort,
   uninstallApk,
+  waitForDevice,
 } from "./device";
 import { DEVICE_LOCALE_ENV } from "./env";
 
@@ -28,6 +29,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const undo: Array<() => Promise<void>> = [];
   const teardown = async () => {
     const failures: unknown[] = [];
+    // La liaison adb peut être coupée à cet instant : sans attendre son retour, le nettoyage ferait
+    // échouer une suite verte. Un appareil parti pour de bon se dira étape par étape, ci-dessous.
+    if (undo.length > 0) await waitForDevice(0).catch(() => undefined);
     for (const step of [...undo].reverse()) {
       try {
         await step();

@@ -62,3 +62,50 @@ describe("Sondes de santé", () => {
     expect(res.body).toEqual({ status: "ok", database: "up", timestamp: expect.any(String) });
   });
 });
+
+/**
+ * Un refus se lit dans la langue de la requête (#936), de bout en bout : le 404 nommé par un service,
+ * et la 400 d'un schéma — celle de Zod comme celle que nous écrivons. Sans en-tête, le français :
+ * c'est ce que lisent toutes les autres assertions de cette suite.
+ */
+describe("Langue des refus (#936)", () => {
+  let coach: Agent;
+
+  beforeAll(async () => {
+    coach = await signUp("coach-refusals@cmv.test", Role.COACH);
+  });
+
+  it.each([
+    [undefined, "Planification introuvable"],
+    ["en-GB,en;q=0.9", "Plan not found"],
+    ["es", "Planification introuvable"],
+  ])("rend le 404 d'un plan inconnu pour Accept-Language « %s »", async (language, detail) => {
+    const call = coach.get("/plans/inconnu");
+    const res = await (language === undefined ? call : call.set("Accept-Language", language));
+
+    expect(res.status).toBe(404);
+    expect(res.body.detail).toBe(detail);
+  });
+
+  it("dit à qui la route est réservée quand le compte n'a pas la capacité", async () => {
+    const res = await coach.get("/me/plans").set("Accept-Language", "en");
+
+    expect(res.status).toBe(403);
+    expect(res.body.detail).toBe("Only athletes can do this");
+  });
+
+  it("traduit les erreurs de champ, celle de Zod et la nôtre", async () => {
+    const res = await coach
+      .post("/plans")
+      .set("Accept-Language", "en")
+      .send({ startDate: "2027-01-05" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual(
+      expect.arrayContaining([
+        { detail: "This field is required.", pointer: "#/title" },
+        { detail: "The start date must be a Monday", pointer: "#/startDate" },
+      ]),
+    );
+  });
+});

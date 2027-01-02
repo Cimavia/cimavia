@@ -2,8 +2,12 @@ import { PROBLEM_CONTENT_TYPE } from "@cmv/shared";
 import { type ArgumentsHost, Catch, type ExceptionFilter } from "@nestjs/common";
 import { type CapturedRequest, captureHttpException } from "../observability/sentry-capture";
 import { problemOf, statusOf } from "./problem";
+import { requestLocale } from "./request-locale";
 
-type RequestShape = CapturedRequest & { url?: string };
+type RequestShape = CapturedRequest & {
+  url?: string;
+  headers?: Record<string, string | string[] | undefined>;
+};
 /** Ce que le filtre écrit sur la réponse Fastify, sans dépendre de `fastify`. */
 type ReplyShape = {
   raw?: object;
@@ -15,7 +19,8 @@ type ReplyShape = {
 /**
  * Filtre d'exception global : toute exception devient un `application/problem+json` (RFC 9457,
  * #698) — l'erreur d'une route, le 404 d'une route inconnue, et les refus de Fastify qui traversent
- * aussi le filtre de Nest.
+ * aussi le filtre de Nest. C'est ici, et nulle part avant, que le refus prend la langue de la requête
+ * (#936).
  *
  * Avant de répondre il envoie l'exception à Sentry (`captureHttpException`) et la dépose sur la
  * réponse, avec le `type` du problème, pour que la ligne de journal de la requête porte la VRAIE
@@ -30,7 +35,8 @@ export class ProblemExceptionFilter implements ExceptionFilter {
     const reply = http.getResponse<ReplyShape>();
     const status = statusOf(exception);
 
-    const problem = problemOf(exception, status, request?.url);
+    const locale = requestLocale(request?.headers?.["accept-language"]);
+    const problem = problemOf(exception, status, request?.url, locale);
 
     captureHttpException(exception, status, request);
     // `problemType` : lu par `requestLogProps` pour la ligne de journal de la requête.

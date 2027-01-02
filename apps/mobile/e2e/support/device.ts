@@ -46,6 +46,41 @@ export async function adb(...args: string[]): Promise<string> {
   return stdout.trim();
 }
 
+/** Ce que `waitForDevice` peut attendre au plus : une rafale dure environ une minute. */
+export const DEVICE_WAIT_MS = 180_000;
+
+/**
+ * Attend que la liaison adb tienne `seconds` secondes d'affilée ; `0` se contente d'un appareil qui
+ * répond.
+ *
+ * L'émulateur de la CI ferme parfois sa liaison adb de lui-même, par rafales : une coupure d'une
+ * seconde, toutes les 14 à 20 s, pendant environ une minute. Un flux lancé au milieu est coupé à son
+ * tour. Une seule commande `adb shell`, ouverte toute la durée, meurt avec la liaison : elle voit
+ * donc une coupure que des sondes espacées manqueraient. Seul le mot qu'elle écrit en finissant
+ * prouve qu'elle a tenu.
+ */
+export async function waitForDevice(seconds: number): Promise<void> {
+  const deadline = Date.now() + DEVICE_WAIT_MS;
+  while (Date.now() < deadline) {
+    try {
+      const { stdout } = await execFileAsync(
+        adbPath(),
+        ["shell", `sleep ${seconds}; echo stable`],
+        // Une liaison coupée peut laisser la commande sans réponse.
+        { encoding: "utf8", timeout: (seconds + 10) * 1000 },
+      );
+      if (stdout.trim() === "stable") return;
+    } catch {
+      // Appareil absent ou liaison coupée : le compte repart de zéro.
+    }
+    await delay(1000);
+  }
+  throw new Error(
+    `La liaison adb n'a pas tenu ${seconds} s d'affilée en ${DEVICE_WAIT_MS / 1000} s : ` +
+      "l'émulateur est en cause, pas le parcours.",
+  );
+}
+
 /** Le temps laissé aux process arrêtés par SIGTERM pour finir, avant SIGKILL. */
 const KILL_GRACE_MS = 30_000;
 

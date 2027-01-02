@@ -1,12 +1,7 @@
 import { type CapabilitySource, capabilitiesOf, hasCapability } from "@cmv/shared";
-import {
-  type CanActivate,
-  type ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from "@nestjs/common";
+import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { requiredCapabilityOf } from "../decorator/require-capability.decorator";
+import { missingCapability, requiredCapabilityOf } from "../decorator/require-capability.decorator";
 
 /**
  * Exige la capacité déclarée par la route (#10), en remplacement du `@Roles` de
@@ -49,7 +44,7 @@ export class CapabilitiesGuard implements CanActivate {
         ? capabilities.isCoach || capabilities.isAthlete
         : hasCapability(capabilities, required);
     if (!allowed) {
-      throw new ForbiddenException();
+      throw missingCapability(required);
     }
     return true;
   }

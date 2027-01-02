@@ -27,6 +27,7 @@ import { markSentByLog, sentryLevelOf } from "../observability/sentry-capture";
 import { StaleWriteException } from "../util/stale-write.util";
 import { zodSafeParse } from "../zod/zod.util";
 import { ProblemExceptionFilter } from "./problem-exception.filter";
+import { refusal } from "./refusal";
 
 /**
  * Ce qui partirait chez Sentry : le vrai `init` (donc `pinoIntegration`, `beforeSend`), seul le
@@ -61,6 +62,11 @@ class FailingController {
   @Get("session")
   session(): never {
     throw new UnauthorizedException();
+  }
+
+  @Get("nomme")
+  nomme(): never {
+    throw new NotFoundException(refusal("plan.notFound"));
   }
 
   @Get("conflit")
@@ -349,6 +355,37 @@ describe("ProblemExceptionFilter — la réponse est un problème (RFC 9457)", (
     const { body } = await problem("/jeton/x?token=secret");
 
     expect(JSON.stringify(body)).not.toContain("secret");
+  });
+
+  describe("dans la langue de la requête (#936)", () => {
+    async function inEnglish(url: string, payload?: object) {
+      const response = await app.inject({
+        method: payload === undefined ? "GET" : "POST",
+        url,
+        headers: { "accept-language": "en" },
+        ...(payload !== undefined && { payload }),
+      });
+      await Sentry.flush(2000);
+      return response.json() as Record<string, unknown>;
+    }
+
+    it("traduit le detail d'un refus nommé, et Sentry garde le français", async () => {
+      expect((await inEnglish("/nomme")).detail).toBe("Plan not found");
+      expect(sent[0]?.exception?.values?.[0]?.value).toBe("Planification introuvable");
+    });
+
+    it("traduit le titre d'un refus codé, que le client affiche faute de detail", async () => {
+      expect(await inEnglish("/conflit")).toMatchObject({
+        type: ProblemType.STALE_WRITE,
+        title: "This change was based on an outdated version",
+      });
+    });
+
+    it("traduit les erreurs de champ", async () => {
+      expect((await inEnglish("/valide", { plan: {} })).errors).toEqual([
+        { detail: "This field is required.", pointer: "#/plan/title" },
+      ]);
+    });
   });
 
   describe("les refus de Fastify, prononcés avant la route", () => {

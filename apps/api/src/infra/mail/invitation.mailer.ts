@@ -20,10 +20,10 @@ import { webPage } from "./web-page";
  * `INVITATION_*` restent d'ailleurs hors de `EMAILABLE_NOTIFICATION_TYPES` — ils s'adressent, eux,
  * à des comptes existants.
  *
- * **La langue est le français**, faute de mieux : `mailStringsFor(null)` replie sur elle, et il n'y
- * a aucun `User.locale` à lire pour quelqu'un qui n'existe pas encore. C'est un écart assumé que
- * seule une invitation portant une langue pourrait fermer (#951) — `INVITATION_LOCALE` est la
- * seule chose à changer : elle choisit le texte ET la langue de la politique liée.
+ * **La langue est celle de l'inviteur** (#951), Coach ou entreprise : il n'y a aucun `User.locale`
+ * à lire pour quelqu'un qui n'existe pas encore. Elle choisit le texte ET la politique liée. Un
+ * Coach francophone écrit donc en français à un anglophone : écart assumé, plutôt que de demander
+ * une langue à chaque invitation.
  *
  * **Il renvoie à la politique de confidentialité** (#943) : la personne n'a pas donné son adresse
  * elle-même, et RGPD art. 14 veut qu'elle soit informée dès ce premier message.
@@ -36,14 +36,10 @@ import { webPage } from "./web-page";
  * plus lentement pour une adresse inconnue, et sa durée disait au Coach, ou à l'entreprise, qui est
  * inscrit chez nous.
  */
-// La langue de l'e-mail et de la politique qu'il lie : une seule valeur, que `mailCatalog` et
-// `legalDocumentUrl` replient tous deux sur le français.
-const INVITATION_LOCALE = undefined;
-
 @Injectable()
 export class InvitationMailer {
   private readonly registerUrl: string | null;
-  private readonly privacyUrl: string | null;
+  private readonly webUrl: string | null;
 
   constructor(
     private readonly mail: MailDispatcher,
@@ -56,17 +52,26 @@ export class InvitationMailer {
     this.registerUrl = webPage(config, "/register");
     // Sans `WEB_URL`, le paragraphe nomme la politique sans y mener. Le chemin vient de
     // `@cmv/shared`, que le web et le mobile lisent aussi : pas de route recopiée ici (dette I-2).
-    const webUrl = webUrlOf(config);
-    this.privacyUrl =
-      webUrl == null ? null : legalDocumentUrl(webUrl, "privacy", INVITATION_LOCALE);
+    this.webUrl = webUrlOf(config);
   }
 
-  send(params: { to: string; coachName: string | null; expiresInDays: number }): void {
-    const template = mailCatalog(INVITATION_LOCALE).invitation({
+  /** La politique, dans la langue de l'e-mail qui y renvoie. */
+  private privacyUrl(locale: string): string | null {
+    return this.webUrl == null ? null : legalDocumentUrl(this.webUrl, "privacy", locale);
+  }
+
+  /** `locale` : `User.locale` de l'inviteur, un `String` en base — le catalogue replie sur `fr`. */
+  send(params: {
+    to: string;
+    coachName: string | null;
+    locale: string;
+    expiresInDays: number;
+  }): void {
+    const template = mailCatalog(params.locale).invitation({
       coachName: params.coachName,
       expiresInDays: params.expiresInDays,
       registerUrl: this.registerUrl,
-      privacyUrl: this.privacyUrl,
+      privacyUrl: this.privacyUrl(params.locale),
     });
     this.mail.dispatch({ to: params.to, ...template });
   }
@@ -80,14 +85,15 @@ export class InvitationMailer {
     to: string;
     role: InvitationRole;
     organizationName: string;
+    locale: string;
     expiresInDays: number;
   }): void {
-    const template = mailCatalog(INVITATION_LOCALE).organizationInvitation({
+    const template = mailCatalog(params.locale).organizationInvitation({
       role: params.role,
       organizationName: params.organizationName,
       expiresInDays: params.expiresInDays,
       registerUrl: this.registerUrl,
-      privacyUrl: this.privacyUrl,
+      privacyUrl: this.privacyUrl(params.locale),
     });
     this.mail.dispatch({ to: params.to, ...template });
   }

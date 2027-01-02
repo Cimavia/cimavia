@@ -3,6 +3,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { AthleteSheet, Prisma } from "@prisma/client";
 import { ClsService } from "nestjs-cls";
 import { isUniqueViolation } from "../../infra/prisma/prisma-error";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { currentActor } from "../../tenancy/tenant-context.type";
@@ -38,7 +39,7 @@ export class AthleteSheetService {
       select: { endedAt: true },
     });
     if (relation == null) {
-      throw new NotFoundException("Athlète introuvable parmi les vôtres");
+      throw new NotFoundException(refusal("athlete.notYours"));
     }
     if (gesture === "write") assertFollowOngoing(relation.endedAt);
   }

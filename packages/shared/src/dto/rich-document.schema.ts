@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 
 // Document de consigne d'un exercice (refonte #162).
@@ -41,7 +42,7 @@ export const LINK_URL_MAX_LENGTH = 2048;
 export const linkHrefSchema = z
   .url()
   .max(LINK_URL_MAX_LENGTH)
-  .regex(LINK_PROTOCOL_PATTERN, { message: "Un lien doit être en http ou https." });
+  .regex(LINK_PROTOCOL_PATTERN, { message: schemaMessage("document.linkProtocol") });
 
 // Fragment de texte homogène. Un lien est un fragment porteur de `href` : il peut donc être
 // gras ou italique comme n'importe quel autre.
@@ -154,7 +155,7 @@ export const richDocumentSchema = z
   .array(richBlockSchema)
   .max(RICH_DOCUMENT_MAX_BLOCKS)
   .refine((blocks) => !isRichDocumentTooLong(blocks), {
-    message: `Le texte du document dépasse ${RICH_DOCUMENT_MAX_TEXT_LENGTH} caractères.`,
+    message: schemaMessage("document.tooLong", { max: RICH_DOCUMENT_MAX_TEXT_LENGTH }),
   });
 export type RichDocument = z.infer<typeof richDocumentSchema>;
 

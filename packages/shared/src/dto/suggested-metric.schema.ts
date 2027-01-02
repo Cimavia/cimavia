@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import {
   catalogMetricShape,
   customMetricShape,
@@ -38,5 +39,5 @@ export const suggestedMetricsSchema = z
   .array(suggestedMetricSchema)
   .max(GRID_MAX_METRICS)
   .refine((metrics) => new Set(metrics.map(suggestedMetricIdentity)).size === metrics.length, {
-    message: "Un exercice ne peut pas suggérer deux fois la même métrique.",
+    message: schemaMessage("exercise.duplicateMetric"),
   });

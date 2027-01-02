@@ -1,12 +1,18 @@
 import { type Account, PASSWORD, Seed } from "@cmv/e2e/seed";
 import { test as base } from "@playwright/test";
-import { linkApiPort } from "./device";
+import { DEVICE_WAIT_MS, linkApiPort, waitForDevice } from "./device";
 import { API_URL } from "./env";
 import { beforeLoginLabel, label } from "./i18n";
 import { runFlow } from "./maestro";
 
 /** Joue un flux de `e2e/flows/` sur l'appareil, avec ses variables. */
 type Flow = (flow: string, vars: Record<string, string>) => Promise<void>;
+
+/**
+ * Ce que la liaison adb doit tenir avant une relance : plus que l'écart entre deux coupures d'une
+ * même rafale (14 à 20 s), pour repartir une fois la rafale finie et non au milieu.
+ */
+const STABLE_BEFORE_RETRY_S = 30;
 
 /**
  * Le `test` des parcours : un jeu de données propre à chaque test, posé par l'API, dont les
@@ -31,6 +37,9 @@ export const test = base.extend<{ seed: Seed; flow: Flow }>({
   flow: async ({}, use, testInfo) => {
     const controller = new AbortController();
     await use(async (flow, vars) => {
+      // L'attente ne se prend pas sur le temps du parcours.
+      testInfo.setTimeout(testInfo.timeout + DEVICE_WAIT_MS);
+      await waitForDevice(testInfo.retry > 0 ? STABLE_BEFORE_RETRY_S : 0);
       await linkApiPort();
       await runFlow(testInfo, flow, vars, controller.signal);
     });

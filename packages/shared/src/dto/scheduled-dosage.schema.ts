@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import { blockGridSchema } from "./block-grid.schema";
 import { expectedVersionSchema } from "./expected-version.schema";
 import { COMPOSITION_MAX_SESSIONS } from "./scheduled-composition.schema";
@@ -49,6 +50,6 @@ export const scheduledDosageInputSchema = z
   .strict()
   .refine(
     (input) => new Set(input.sessions.map((session) => session.id)).size === input.sessions.length,
-    { message: "Une séance est citée deux fois." },
+    { message: schemaMessage("session.citedTwice") },
   );
 export type ScheduledDosageInput = z.infer<typeof scheduledDosageInputSchema>;

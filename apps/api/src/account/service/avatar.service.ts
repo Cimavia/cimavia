@@ -11,6 +11,7 @@ import { ClsService } from "nestjs-cls";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { ObjectPurgeService } from "../../infra/storage/object-purge.service";
 import { StorageService } from "../../infra/storage/storage.service";
+import { refusal } from "../../problem/refusal";
 import { currentActor } from "../../tenancy/tenant-context.type";
 import {
   AVATAR_SELECT,
@@ -122,9 +123,7 @@ export class AvatarService {
     });
     if (count === 0) {
       await this.readOwn();
-      throw new ConflictException(
-        "Ta photo de profil vient d'être changée depuis un autre appareil : vérifie-la, puis réessaie si besoin",
-      );
+      throw new ConflictException(refusal("account.photoChanged"));
     }
     return { ...read, avatarPath: next };
   }
@@ -136,7 +135,7 @@ export class AvatarService {
       select: AVATAR_SELECT,
     });
     // Une session sans compte : effacé entre-temps (#256).
-    if (user == null) throw new NotFoundException("Compte introuvable");
+    if (user == null) throw new NotFoundException(refusal("account.notFound"));
     return user;
   }
 

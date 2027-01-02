@@ -8,6 +8,7 @@ import {
 } from "@cmv/shared";
 import { BadRequestException } from "@nestjs/common";
 import { citedCustomMetrics } from "../custom-metric/custom-metric.mapper";
+import { refusal } from "../problem/refusal";
 import type { ComposedRow } from "./scheduled-session.writer";
 
 /** Le verrou du niveau planifié, contre la référence stockée, et les clés de la séance-type. */
@@ -19,7 +20,7 @@ export function assertComposable(
   assertLocked(stored, blocks);
   const referenceKeys = stored.flatMap((block) => block.baseline.exercises.map(({ key }) => key));
   if (takenKeys(blocks, [...referenceKeys, ...sessionTypeKeys]).length > 0) {
-    throw new BadRequestException("Un exercice nouveau prend une clé de la séance-type");
+    throw new BadRequestException(refusal("composition.keyFromTemplate"));
   }
 }
 
@@ -45,7 +46,7 @@ export function assertLocked(
     exercises: block.exercises,
   }));
   if (plannedLockIssues(reference, planned).length > 0) {
-    throw new BadRequestException("Structure verrouillée au niveau séance planifiée");
+    throw new BadRequestException(refusal("composition.locked"));
   }
 }
 

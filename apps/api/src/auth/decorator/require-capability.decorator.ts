@@ -6,6 +6,7 @@ import {
   SetMetadata,
 } from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
+import { type RefusalKey, refusal } from "../../problem/refusal";
 
 // Stryker disable next-line StringLiteral: clé opaque, écrite et lue par la même constante
 export const REQUIRED_CAPABILITY_KEY = "cmv:required-capability";
@@ -97,6 +98,18 @@ export function requiredCapabilityOf(
   return declared === NO_CAPABILITY ? null : declared;
 }
 
+const MISSING_CAPABILITY = {
+  coach: "capability.coachOnly",
+  athlete: "capability.athleteOnly",
+  company: "capability.companyOnly",
+  either: "capability.coachOrAthleteOnly",
+} as const satisfies Record<RouteCapability, RefusalKey>;
+
+/** Le 403 d'un compte sans la capacité exigée — retirée depuis un autre appareil, par exemple. */
+export function missingCapability(required: RouteCapability): ForbiddenException {
+  return new ForbiddenException(refusal(MISSING_CAPABILITY[required]));
+}
+
 /** Nom du paramètre par lequel une route `"either"` apprend à quel titre on l'appelle. */
 export const AS_CAPABILITY_QUERY = "as";
 
@@ -123,18 +136,16 @@ export function resolveExercisedCapability(
 
   if (asParam === "coach" || asParam === "athlete") {
     if (!hasCapability(capabilities, asParam)) {
-      throw new ForbiddenException();
+      throw missingCapability(asParam);
     }
     return asParam;
   }
   if (asParam != null) {
-    throw new BadRequestException(`${AS_CAPABILITY_QUERY} : « coach » ou « athlete » attendu`);
+    throw new BadRequestException(refusal("capability.asInvalid", { param: AS_CAPABILITY_QUERY }));
   }
 
   if (capabilities.isCoach && !capabilities.isAthlete) return "coach";
   if (capabilities.isAthlete && !capabilities.isCoach) return "athlete";
 
-  throw new BadRequestException(
-    `${AS_CAPABILITY_QUERY} requis : ce compte porte les deux capacités, préciser « coach » ou « athlete »`,
-  );
+  throw new BadRequestException(refusal("capability.asRequired", { param: AS_CAPABILITY_QUERY }));
 }

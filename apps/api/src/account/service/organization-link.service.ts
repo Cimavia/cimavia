@@ -3,6 +3,7 @@ import { ConflictException, Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import { withNames } from "../coach-athlete.mapper";
 import { CoachGraphService } from "./coach-graph.service";
 import { UserDirectoryService } from "./user-directory.service";
@@ -59,7 +60,7 @@ export class OrganizationLinkService {
         select: { id: true },
       });
       if (member != null) {
-        throw new ConflictException("Tu es déjà athlète de cette entreprise");
+        throw new ConflictException(refusal("company.alreadyAthlete"));
       }
 
       const coachIds = (
@@ -118,7 +119,7 @@ export class OrganizationLinkService {
         select: { id: true },
       });
       if (member != null) {
-        throw new ConflictException("Tu es déjà membre de cette entreprise");
+        throw new ConflictException(refusal("company.alreadyMember"));
       }
 
       const athleteIds = (
@@ -130,7 +131,7 @@ export class OrganizationLinkService {
       await this.graph.assertNoCycle(
         [coach.id],
         athleteIds,
-        "Un athlète de cette entreprise te coache déjà, directement ou non",
+        refusal("relation.coachedByCompanyAthlete"),
       );
 
       await tx.organizationCoach.create({ data: { organizationId, coachId: coach.id } });

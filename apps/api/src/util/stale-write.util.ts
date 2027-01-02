@@ -2,6 +2,7 @@ import { ProblemType } from "@cmv/shared";
 import { HttpStatus, NotFoundException } from "@nestjs/common";
 import { isUniqueViolation } from "../infra/prisma/prisma-error";
 import { ProblemException } from "../problem/problem.exception";
+import { type Refusal, refusal } from "../problem/refusal";
 
 /**
  * Le 409 d'une écriture fondée sur une version périmée (#440) : l'élément a changé depuis que
@@ -14,7 +15,7 @@ import { ProblemException } from "../problem/problem.exception";
  */
 export class StaleWriteException extends ProblemException {
   constructor() {
-    super(HttpStatus.CONFLICT, ProblemType.STALE_WRITE, "Écriture fondée sur une version périmée");
+    super(HttpStatus.CONFLICT, ProblemType.STALE_WRITE, refusal("write.stale"));
   }
 }
 
@@ -29,11 +30,11 @@ export class StaleWriteException extends ProblemException {
 export async function assertWrittenAtVersion(
   count: number,
   exists: () => Promise<boolean>,
-  notFoundMessage: string,
+  notFound: Refusal,
 ): Promise<void> {
   if (count > 0) return;
   if (await exists()) throw new StaleWriteException();
-  throw new NotFoundException(notFoundMessage);
+  throw new NotFoundException(notFound);
 }
 
 /**
@@ -70,7 +71,7 @@ export async function writeAtVersion<Data extends object>(
   id: string,
   expected: Date,
   data: Data,
-  notFoundMessage: string,
+  notFound: Refusal,
 ): Promise<void> {
   const { count } = await delegate.updateMany({
     where: { id, updatedAt: expected },
@@ -79,7 +80,7 @@ export async function writeAtVersion<Data extends object>(
   await assertWrittenAtVersion(
     count,
     async () => (await delegate.count({ where: { id } })) > 0,
-    notFoundMessage,
+    notFound,
   );
 }
 
@@ -98,13 +99,13 @@ export async function deleteAtVersion(
   delegate: VersionedDeleteDelegate,
   id: string,
   expected: Date,
-  notFoundMessage: string,
+  notFound: Refusal,
 ): Promise<void> {
   const { count } = await delegate.deleteMany({ where: { id, updatedAt: expected } });
   await assertWrittenAtVersion(
     count,
     async () => (await delegate.count({ where: { id } })) > 0,
-    notFoundMessage,
+    notFound,
   );
 }
 

@@ -21,8 +21,10 @@ export default defineConfig({
   // Un flux Maestro relance l'app, se connecte et attend l'écran : bien plus qu'un test navigateur.
   timeout: 180_000,
   forbidOnly: CI,
-  // Un essai de plus en CI, et le rapport dit « flaky » : le flake se voit sans faire rougir le job.
-  retries: CI ? 1 : 0,
+  // Deux essais de plus en CI, et le rapport dit « flaky » : le flake se voit sans faire rougir le
+  // job. Deux et non un : l'émulateur coupe sa liaison adb par rafales, que `waitForDevice` laisse
+  // passer avant chaque relance, mais une autre peut commencer pendant elle.
+  retries: CI ? 2 : 0,
   reporter: CI
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],

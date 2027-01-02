@@ -307,7 +307,7 @@ function leafKeys(node, prefix = "") {
  * Le jour où `en.json` arrive (#87) il ne doit PAS passer ici : le contrôle est branché sur les
  * seuls catalogues `fr.json`.
  */
-const VOUVOIEMENT = /(?<!\p{L})(?:vous|votre|vos|veuillez)(?!\p{L})/giu;
+const VOUVOIEMENT = /(?<!\p{L})(?:vous|votre|vos|vôtres?|veuillez)(?!\p{L})/giu;
 const IMPERATIF = /(?<!\p{L})\p{L}+ez(?!\p{L})/giu;
 
 // Les mots en -ez qui ne sont pas des verbes. À compléter, jamais à contourner.
@@ -352,6 +352,8 @@ function checkApiRegistre() {
     "apps/api/src",
     (name) => name.endsWith(".ts") && !name.endsWith(".spec.ts"),
   );
+  // Les messages des schémas partagés s'affichent comme un refus de l'API (#936).
+  files.push(join(ROOT, "packages/shared/src/schema-message.ts"));
   for (const file of files) {
     const src = readFileSync(file, "utf8");
     for (const pattern of LITTERAUX) {

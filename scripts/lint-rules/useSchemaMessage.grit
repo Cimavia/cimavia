@@ -1,0 +1,37 @@
+language js
+
+pattern literal() {
+  or {
+    JsStringLiteralExpression(),
+    JsTemplateExpression()
+  }
+}
+
+// Le message d'un schéma partagé passe par `schemaMessage("…")` (#936) : l'API le rend dans la
+// langue de la requête. Écrit en dur, il resterait en français pour un compte anglais, sans que
+// rien ne le signale.
+//
+// Une constante n'est admise qu'en second argument d'un `.refine`, où c'est un objet
+// `{ message, path }` dont le message est vérifié à sa déclaration. Limite assumée : une phrase
+// passée à une fonction de notre cru n'est pas vue.
+//
+// `env.schema.ts` est hors périmètre : ses messages s'adressent à qui déploie.
+or {
+  JsPropertyObjectMember(name=`message`, value=$text) where { $text <: literal() },
+  JsPropertyObjectMember(name=`error`, value=$text) where { $text <: literal() },
+  `$schema.refine($rule, $text)` where { $text <: literal() },
+  or {
+    `$schema.regex($rule, $text)`,
+    `$schema.length($rule, $text)`,
+    `$schema.min($rule, $text)`,
+    `$schema.max($rule, $text)`
+  } where {
+    $schema <: not `Math`,
+    $text <: or {
+      literal(),
+      JsIdentifierExpression()
+    }
+  }
+} as $written where {
+  register_diagnostic(span=$text, message="Message de schéma écrit en dur : il resterait en français pour un compte anglais. Le ranger dans schema-message.ts (#936).", severity="error")
+}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 import { avatarDtoSchema } from "./avatar.schema";
 import {
@@ -93,7 +94,7 @@ export function maxFeedbackMediaSizeBytes(type: MediaType): number {
 export const feedbackBlockTrackingSchema = z
   .record(z.string(), sessionBlockTrackingInputSchema.nullable())
   .refine((tracking) => Object.keys(tracking).length <= SESSION_MAX_BLOCKS, {
-    message: `Le suivi ne peut pas citer plus de ${SESSION_MAX_BLOCKS} blocs.`,
+    message: schemaMessage("tracking.tooManyBlocks", { max: SESSION_MAX_BLOCKS }),
   });
 export type FeedbackBlockTracking = z.infer<typeof feedbackBlockTrackingSchema>;
 

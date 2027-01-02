@@ -7,9 +7,24 @@ liste des domaines vivent dans l'index.
 
 ## P7 — i18n
 
-| # | Dette | Statut | Suivi |
-|---|---|---|---|
-| EN-1 | **Les documents légaux n'existent qu'en français** : confidentialité, mentions légales, CGU et suppression de compte. Un compte anglais y est mené en français (`LEGAL_LOCALES`, repli voulu en #778 : c'est le texte qui fait foi), y compris depuis l'inscription, où il les accepte. | 🟡 | [#938](https://github.com/Cimavia/cimavia/issues/938) |
+*Résolues, à l'[archive](archive.md) : EN-1.*
+
+> **Tranché en [#938](https://github.com/Cimavia/cimavia/issues/938)** (les documents légaux existent en anglais, et le français prévaut) : la
+> version anglaise dit en tête qu'elle est une traduction et renvoie à l'original. Deux textes qui
+> feraient foi tous les deux finiraient par se contredire, et l'éditeur ne relit que le français.
+>
+> - **Un test tient les deux versions ensemble** (`legal-sources.test.ts`) : même date de mise à
+>   jour, même suite de titres, de listes et de tableaux. Modifier le français seul échoue — c'est
+>   voulu : la traduction suit dans la même PR.
+> - **Le repli de `legalDocumentUrl` sur le français reste** pour une langue à venir.
+
+> **Tranché en [#950](https://github.com/Cimavia/cimavia/issues/950)** (la notation d'une durée suit la langue) : « 45 s · 3' · 2'30 » en
+> français, « 45 s · 3 min · 2:30 » en anglais, où l'apostrophe se lit comme des pieds ou des
+> minutes d'arc. La langue est un paramètre OBLIGATOIRE de `formatTrainingDuration` : facultative,
+> un oubli afficherait la notation française sans que rien ne le dise. Une phrase (`Phrase`) porte
+> donc la durée en secondes, et chaque app l'écrit au rendu. La SAISIE, elle, accepte les deux
+> notations dans les deux langues : elle les acceptait déjà. Seul le décompte du minuteur mobile
+> garde « m:ss » en anglais (`formatCountdown`) : il changerait de forme à chaque minute pleine.
 
 > **Tranché en [#88](https://github.com/Cimavia/cimavia/issues/88)** (`User.locale` est la langue du
 > COMPTE, pas une préférence parmi d'autres) : connecté, c'est elle qui s'applique, toujours — sur
@@ -386,9 +401,28 @@ liste des domaines vivent dans l'index.
 
 ## Post-MVP — Refus de validation en français ([#319](https://github.com/Cimavia/cimavia/issues/319))
 
-| # | Dette | Statut | Suivi |
-|---|---|---|---|
-| VE-1 | **Les refus de l'API sont rédigés en français côté serveur**, ceux de Zod compris depuis #319 (`frenchIssueMessage`, `apps/api/src/zod/`) : les clients les affichent tels quels (`apiErrorMessage`). Antérieur à #319 pour tous les autres refus — #319 y range ceux de Zod au lieu de les traduire côté client. | 🟡 | [#936](https://github.com/Cimavia/cimavia/issues/936) *(l'anglais est actif depuis #88 : un compte anglais lit ces refus en français)* |
+*Résolues, à l'[archive](archive.md) : VE-1.*
+
+> **Tranché en [#936](https://github.com/Cimavia/cimavia/issues/936)** (un refus se nomme, et le filtre le dit dans la langue de la requête) :
+> le service lève `new NotFoundException(refusal("plan.notFound"))`, `ProblemExceptionFilter` le
+> rend dans la langue d'`Accept-Language`, le français sinon. L'autre voie, un code par refus que
+> chaque client traduirait, demandait cent vingt clés dans chacun des deux catalogues, et une app installée
+> n'aurait pas su lire un refus ajouté après elle.
+>
+> - **Le message de l'exception reste français**, quelle que soit la requête : logs, Sentry et tests
+>   gardent un seul texte par refus.
+> - **Les clients envoient TOUJOURS la langue affichée.** Le navigateur et iOS posent d'eux-mêmes un
+>   `Accept-Language`, celui du SYSTÈME : sans l'en-tête explicite, un compte français sur un
+>   ordinateur anglais lirait ses refus en anglais. Une app installée avant #936 est dans ce cas.
+> - **Un refus de Zod est rejoué dans la langue de la réponse** : une fois rendu, il a perdu la
+>   valeur fautive dont son message dépend. Amende #319, dont la table n'existait qu'en français.
+> - **Les messages des schémas partagés** passent par `schemaMessage("clé")` : le schéma garde son
+>   texte français, et l'anglais vit côté API (`problem/locale/schema.en.ts`) — dans `@cmv/shared`, il
+>   partirait dans les bundles des apps, qui ne l'affichent jamais.
+> - **Deux règles Biome** refusent une phrase écrite en dur, `useNamedRefusal` (API) et
+>   `useSchemaMessage` (schémas) : une clé sans anglais ne compile pas, mais une phrase sur place, si.
+> - **Restent en français** les pannes (5xx), le 401 et les erreurs de Better Auth : les apps ne les
+>   affichent pas, ou les traduisent elles-mêmes.
 
 > **Tranché en [#319](https://github.com/Cimavia/cimavia/issues/319)** (un refus de Zod se traduit
 > côté API, pas côté client) : un titre de cycle de 201 caractères affichait « Too big: expected
@@ -403,7 +437,8 @@ liste des domaines vivent dans l'index.
 > - **La table vit dans `zodSafeParse`**, passée à `safeParse` : Zod 4 la fait passer APRÈS le
 >   message du schéma, elle ne joue donc que là où personne n'a rien écrit. Elle dit la borne
 >   (« Ce texte dépasse 200 caractères. »), pas le champ — aucune table `path → libellé` à tenir.
->   Elle est au tutoiement, et c'est le contrôle **[F]** de `check:i18n` qui le garde.
+>   Elle est au tutoiement, et c'est le contrôle **[F]** de `check:i18n` qui le garde. **Amendé par
+>   #936** : une table par langue (`issueMessageIn`), choisie sur la langue de la requête.
 > - **Les `maxLength` sont posés depuis les constantes `*_MAX_LENGTH`** sur tous les champs qui
 >   n'en avaient pas : le refus devient l'exception.
 > - **La consigne riche est une saisie refusée, comme une cellule illisible (#566)**. Un éditeur

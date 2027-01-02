@@ -15,6 +15,7 @@ import { InvitationMailer } from "../../infra/mail/invitation.mailer";
 import { PrismaService } from "../../infra/prisma/prisma.service";
 import { isUniqueViolation } from "../../infra/prisma/prisma-error";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { withNames } from "../coach-athlete.mapper";
@@ -31,7 +32,7 @@ import { CoachGraphService } from "./coach-graph.service";
 import { OrganizationLinkService } from "./organization-link.service";
 import { type Identity, UserDirectoryService } from "./user-directory.service";
 
-const ALREADY_FOLLOWED = "Tu es déjà suivi par ce coach";
+const ALREADY_FOLLOWED = refusal("relation.alreadyFollowed");
 
 /**
  * Le Coach d'une invitation créée par CE service : la route `POST /invitations` est gardée
@@ -97,8 +98,8 @@ export class InvitationService {
     const coachId = issuingCoach(invitation);
     // Résolu une fois pour les deux canaux : c'est la même question — qui invite ? Le coach est
     // l'acteur courant : son nom introuvable serait une donnée incohérente, pas un e-mail anonyme.
-    const coachName = required(
-      (await this.users.namesByIds([coachId])).get(coachId),
+    const coach = required(
+      await this.users.inviterById(coachId),
       `[account] coach introuvable pour l'invitation ${invitation.id}`,
     );
 
@@ -114,7 +115,8 @@ export class InvitationService {
 
     this.mailer.send({
       to: invitation.email,
-      coachName,
+      coachName: coach.name,
+      locale: coach.locale,
       // L'e-mail part à la création : la durée annoncée est exactement celle qui reste.
       expiresInDays: INVITATION_TTL_DAYS,
     });
@@ -221,10 +223,10 @@ export class InvitationService {
     const invitation = assertActionable(found, {
       email: athlete.email,
       role: InvitationRole.ATHLETE,
-      revokedMessage:
+      revoked:
         found?.organizationId == null
-          ? "Invitation retirée par le coach"
-          : "Invitation retirée par l'entreprise",
+          ? refusal("invitation.revokedByCoach")
+          : refusal("invitation.revokedByCompany"),
     });
     return { ...invitation, issuer: issuerOf(invitation) };
   }
@@ -289,7 +291,7 @@ export class InvitationService {
     // Accepter exige la capacité athlète : seul un compte qui CUMULE peut présenter la sienne
     // (#9/#10). Ce refus-là n'est pas une boucle, il a son propre message.
     if (coachId === athlete.id) {
-      throw new ConflictException("Tu ne peux pas être ton propre coach");
+      throw new ConflictException(refusal("invitation.ownCoach"));
     }
     await this.graph.assertNoCycle([coachId], [athlete.id]);
 
@@ -310,7 +312,7 @@ export class InvitationService {
       if (claimed.count === 0) {
         // Le refus que mérite son état : retirée (410), déjà utilisée, expirée.
         await this.findActionable(athlete, invitation.id, tx);
-        throw new ConflictException("Invitation déjà utilisée");
+        throw new ConflictException(refusal("invitation.alreadyUsed"));
       }
       return joined;
     });

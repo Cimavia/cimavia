@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaMessage } from "../schema-message";
 import type { TypesValuesOf } from "../type/generics.type";
 
 /**
@@ -19,7 +20,7 @@ export const pushPlatformSchema = z.enum(PushPlatform);
 export const EXPO_PUSH_TOKEN_PATTERN = /^Expo(nent)?PushToken\[[^\]]+\]$/;
 
 export const expoPushTokenSchema = z.string().regex(EXPO_PUSH_TOKEN_PATTERN, {
-  message: "Token de notification Expo invalide",
+  message: schemaMessage("push.invalidToken"),
 });
 
 export function isExpoPushToken(token: string): boolean {
@@ -44,7 +45,7 @@ export function isExpoPushToken(token: string): boolean {
 export const PUSH_INSTALLATION_SECRET_BYTES = 32;
 
 export const installationSecretSchema = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, {
-  message: "Secret d'installation invalide",
+  message: schemaMessage("push.invalidSecret"),
 });
 
 export const registerPushTokenSchema = z

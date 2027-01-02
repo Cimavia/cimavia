@@ -1,5 +1,6 @@
-import { InvitationRole, InvitationStatus } from "@cmv/shared";
+import { InvitationRole, InvitationStatus, Locale } from "@cmv/shared";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { en } from "../../src/infra/mail/locale/en";
 import { fr } from "../../src/infra/mail/locale/fr";
 import { PrismaService } from "../../src/infra/prisma/prisma.service";
 import { type Agent, idOf, required, signUpUnverified, signUpWith } from "../support/actors";
@@ -129,6 +130,18 @@ describe("L'entreprise invite des Coachs (#601)", () => {
     expect(mail.to).toBe("org-nobody@cmv.test");
     expect(mail.subject).toContain("org-f@cmv.test");
     expect(mail.text).toContain(fr.organizationInvitation.COACH.addressLine);
+  });
+
+  // La langue de l'invité n'existe pas encore : l'e-mail prend celle de l'entreprise (#951).
+  it("écrit dans la langue de l'entreprise", async () => {
+    const english = await signUpWith("org-english@cmv.test", COMPANY);
+    await english.post("/api/auth/update-user").send({ locale: Locale.EN });
+    sentMails.length = 0;
+
+    await invite(english, "org-english-guest@cmv.test");
+
+    const mail = required(sentMails[0], "e-mail d'invitation");
+    expect(mail.text).toContain(en.organizationInvitation.COACH.addressLine);
   });
 
   /**

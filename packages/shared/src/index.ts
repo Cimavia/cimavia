@@ -800,6 +800,8 @@ export type { Locale as LocaleType } from "./locale";
 export { isLocale, Locale, localeSchema, resolveLocale } from "./locale";
 export type { Role as RoleType } from "./role";
 export { Role } from "./role";
+export type { NamedSchemaMessage, SchemaMessages } from "./schema-message";
+export { namedSchemaMessage, schemaMessage } from "./schema-message";
 export type { AccessSubject, SharedRight } from "./util/access.util";
 export {
   canWrite,
@@ -1420,6 +1422,12 @@ export {
   settingValues,
   structureDuration,
 } from "./util/structure-settings.util";
+export {
+  type CatalogIn,
+  type CatalogParams,
+  type CatalogText,
+  renderText,
+} from "./util/text-catalog.util";
 export type { OlderPageResult, PageEnd } from "./util/thread-pages.util";
 export {
   createThreadPages,
@@ -1428,6 +1436,7 @@ export {
   olderPageOutcome,
 } from "./util/thread-pages.util";
 export {
+  formatCountdown,
   formatTrainingDuration,
   parseTrainingDuration,
   TRAINING_DURATION_MAX_SECONDS,

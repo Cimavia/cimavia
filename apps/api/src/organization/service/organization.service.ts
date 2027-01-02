@@ -20,6 +20,7 @@ import { toInvitationDto } from "../../account/invitation.mapper";
 import { UserDirectoryService } from "../../account/service/user-directory.service";
 import { InvitationMailer } from "../../infra/mail/invitation.mailer";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import {
@@ -112,7 +113,7 @@ export class OrganizationService {
         where: { coach: sameEmail },
         select: { id: true },
       });
-      if (coach != null) throw new ConflictException("Ce coach est déjà membre de ton entreprise");
+      if (coach != null) throw new ConflictException(refusal("company.coachAlreadyMember"));
       return;
     }
     const athlete = await this.db.organizationAthlete.findFirst({
@@ -120,7 +121,7 @@ export class OrganizationService {
       select: { id: true },
     });
     if (athlete != null) {
-      throw new ConflictException("Cet athlète est déjà suivi par ton entreprise");
+      throw new ConflictException(refusal("company.athleteAlreadyFollowed"));
     }
   }
 
@@ -144,8 +145,8 @@ export class OrganizationService {
     // branche « pas de compte », il la rendait plus lente que « compte sans la capacité », et la
     // durée distinguait les deux. L'entreprise est l'acteur courant : son nom introuvable serait
     // une incohérence, pas un e-mail anonyme.
-    const organizationName = required(
-      (await this.users.namesByIds([organizationId])).get(organizationId),
+    const organization = required(
+      await this.users.inviterById(organizationId),
       `[organization] entreprise introuvable pour l'invitation ${invitation.id}`,
     );
     const account = await this.users.accountByEmail(invitation.email);
@@ -154,7 +155,8 @@ export class OrganizationService {
       this.mailer.sendOrganizationInvitation({
         to: invitation.email,
         role: invitation.role,
-        organizationName,
+        organizationName: organization.name,
+        locale: organization.locale,
         expiresInDays: INVITATION_TTL_DAYS,
       });
       return;

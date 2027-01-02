@@ -5,6 +5,7 @@ import { citedCustomMetrics, gridCatalogOf } from "../custom-metric/custom-metri
 import type { CustomMetricService } from "../custom-metric/service/custom-metric.service";
 import { tagNamesOf } from "../exercise/exercise.mapper";
 import type { ExerciseService } from "../exercise/service/exercise.service";
+import { refusal } from "../problem/refusal";
 import { receivedBlockOf, SESSION_BLOCKS_INCLUDE } from "../session/session-block.mapper";
 import type { TenantPrisma } from "../tenancy/tenancy.extension";
 import { parseGrid } from "../util/block-json.util";
@@ -44,7 +45,7 @@ export async function buildSessionDraft(
     include: { exercises: { orderBy: { position: "asc" } }, blocks: SESSION_BLOCKS_INCLUDE },
   });
   if (template == null) {
-    throw new BadRequestException("Séance modèle inconnue");
+    throw new BadRequestException(refusal("plan.unknownTemplate"));
   }
 
   // Prouvés accessibles, et lus à travers le modèle quand ils ne le sont que par lui : un

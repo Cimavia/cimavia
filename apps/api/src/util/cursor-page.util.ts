@@ -1,5 +1,6 @@
 import { CURSOR_PAGE_MAX_LIMIT } from "@cmv/shared";
 import { BadRequestException } from "@nestjs/common";
+import { refusal } from "../problem/refusal";
 
 /**
  * Le curseur des flux lus du plus récent vers le passé (#77) : les messages d'un fil, puis les
@@ -44,7 +45,7 @@ export function encodeCursor({ at, id }: CursorPosition): string {
  */
 export function decodeCursor(cursor: string): CursorPosition {
   const position = readPosition(cursor);
-  if (position == null) throw new BadRequestException("Curseur de page illisible");
+  if (position == null) throw new BadRequestException(refusal("page.unreadableCursor"));
   return position;
 }
 

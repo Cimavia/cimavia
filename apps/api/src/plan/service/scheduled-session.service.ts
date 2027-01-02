@@ -17,6 +17,7 @@ import { CustomMetricService } from "../../custom-metric/service/custom-metric.s
 import { ExerciseService } from "../../exercise/service/exercise.service";
 import { StorageService } from "../../infra/storage/storage.service";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { toDbDate, toIsoDate } from "../../util/date.util";
@@ -38,7 +39,7 @@ import { compactDay } from "../scheduled-session.position";
 import { insertScheduledSessionExercises } from "../scheduled-session.writer";
 import { PlanService } from "./plan.service";
 
-const SESSION_NOT_FOUND = "Séance planifiée introuvable";
+const SESSION_NOT_FOUND = refusal("plan.sessionNotFound");
 
 /**
  * Séances planifiées = COPIES ÉDITABLES d'un modèle de séance (CDC §5.4). Modifier une instance
@@ -290,7 +291,7 @@ export class ScheduledSessionService {
         ? null
         : await this.db.planWeek.findFirst({ where: { planId: plan.id, weekNumber } });
     if (week == null) {
-      throw new BadRequestException(`La date ${date} ne tombe dans aucune semaine du cycle`);
+      throw new BadRequestException(refusal("plan.dateOutOfCycle", { date }));
     }
     return week;
   }
@@ -318,9 +319,7 @@ async function assertDeleted(tx: TenantTx, id: string, count: number): Promise<v
   if (count > 0) return;
   const current = await tx.scheduledSession.findFirst({ where: { id }, select: { status: true } });
   if (current?.status === ScheduledSessionStatus.DONE) {
-    throw new ConflictException(
-      "Cette séance a été débriefée par l'athlète : elle ne peut plus être supprimée, mais reste modifiable",
-    );
+    throw new ConflictException(refusal("plan.sessionHasFeedback"));
   }
   await assertWrittenAtVersion(count, () => Promise.resolve(current != null), SESSION_NOT_FOUND);
 }

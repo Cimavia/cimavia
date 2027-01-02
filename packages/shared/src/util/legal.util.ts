@@ -22,17 +22,17 @@ export const LEGAL_DOCUMENTS = [
 export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number]["document"];
 
 /**
- * Les langues dans lesquelles les textes sont RÉDIGÉS — pas celles de l'interface. L'anglais est
- * prévu pour l'interface ; tant que les textes n'existent pas en anglais, un lien vers
- * `/legal/en/…` tomberait sur une 404.
+ * Les langues dans lesquelles les textes sont RÉDIGÉS — pas celles de l'interface : une langue
+ * ajoutée à `Locale` reste hors d'ici tant que `apps/web/legal/<langue>/` n'existe pas, sans quoi
+ * ses liens tomberaient sur une 404. L'anglais est une traduction, et chaque page le dit (#938).
  */
-export const LEGAL_LOCALES: readonly Locale[] = [Locale.FR];
+export const LEGAL_LOCALES: readonly Locale[] = [Locale.FR, Locale.EN];
 
 /**
  * L'URL publique d'un document, dans la langue de l'interface quand il y est rédigé.
  *
  * Le repli sur le français n'est pas une donnée inventée : c'est le texte qui fait foi, et une
- * personne qui lit l'app en anglais doit tout de même pouvoir lire ce qu'elle accepte. `language`
+ * personne qui lit l'app dans une autre langue doit tout de même pouvoir lire ce qu'elle accepte. `language`
  * vient d'i18next, qui peut porter une région (« fr-FR »), ou rien du tout avant sa première
  * initialisation : seule la langue compte, et son absence vaut le français, pour la même raison.
  */

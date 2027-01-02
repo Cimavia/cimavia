@@ -3,6 +3,7 @@ import { PlanStatus } from "@cmv/shared";
 import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
 import { InvoiceService } from "../../invoice/service/invoice.service";
 import { NotificationService } from "../../notification/notification.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 import { assertReadAtVersion, writeAtVersion } from "../../util/stale-write.util";
@@ -42,7 +43,7 @@ export class PlanPublishService {
     // destinataire choisi — « relire » le montrera, « choisis l'athlète » le ferait chercher.
     assertReadAtVersion(plan.updatedAt, expected);
     if (plan.status === PlanStatus.PUBLISHED) {
-      throw new ConflictException("Planification déjà diffusée");
+      throw new ConflictException(refusal("plan.alreadyPublished"));
     }
 
     /**
@@ -55,7 +56,7 @@ export class PlanPublishService {
      * dessus, et `athleteRecipientOrThrow` garde les chemins que ce contrôle ne domine pas.
      */
     if (plan.athleteId == null) {
-      throw new BadRequestException("Choisis l'athlète de ce cycle avant de le diffuser");
+      throw new BadRequestException(refusal("plan.chooseAthlete"));
     }
 
     /**
@@ -87,7 +88,7 @@ export class PlanPublishService {
       // attend notre verrou sur le cycle, puis bute sur la version (409). Le retrait d'une semaine,
       // lui, ne prend pas ce verrou : sa fenêtre est celle assumée en « Tranché en #312 ».
       if ((await tx.planWeek.count({ where: { planId: id } })) === 0) {
-        throw new BadRequestException("Un cycle sans semaine n'a rien à diffuser");
+        throw new BadRequestException(refusal("plan.noWeek"));
       }
       // Gating : lève si aucune facturation n'a été saisie → la transaction est annulée.
       const issued = solo ? null : await this.invoices.issueForPlan(tx, plan);

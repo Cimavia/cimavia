@@ -2,6 +2,7 @@ import { CoachAthleteStatus } from "@cmv/shared";
 import { ConflictException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import type { PrismaService } from "../../infra/prisma/prisma.service";
+import { refusal } from "../../problem/refusal";
 import { CoachGraphService } from "./coach-graph.service";
 
 type Link = { coachId: string; athleteId: string; status: CoachAthleteStatus };
@@ -68,8 +69,9 @@ describe("CoachGraphService.assertNoCycle", () => {
   it("dit le refus avec le message de l'appelant", async () => {
     const graph = serviceOver([link("te", "m")]);
 
-    await expect(graph.assertNoCycle(["m"], ["te"], "Refus du Coach")).rejects.toThrow(
-      "Refus du Coach",
+    const coachRefusal = refusal("relation.coachedByCompanyAthlete");
+    await expect(graph.assertNoCycle(["m"], ["te"], coachRefusal)).rejects.toThrow(
+      coachRefusal.message,
     );
   });
 

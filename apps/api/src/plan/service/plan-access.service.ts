@@ -11,6 +11,7 @@ import { ACCESS_INCLUDE, type AccessRow } from "../../access/access.mapper";
 import { AccessService } from "../../access/service/access.service";
 import { AccessGrantService, type GrantChange } from "../../access/service/access-grant.service";
 import { PrismaService } from "../../infra/prisma/prisma.service";
+import { refusal } from "../../problem/refusal";
 import type { TenantPrisma, TenantTx } from "../../tenancy/tenancy.extension";
 import { TENANT_PRISMA } from "../../tenancy/tenancy.module";
 
@@ -81,15 +82,13 @@ export class PlanAccessService {
       const organizations = eligible(plan.athleteId);
       const eligibleIds = new Set(organizations.map((organization) => organization.id));
       if (opened.some((change) => !eligibleIds.has(change.organizationId))) {
-        throw new BadRequestException(
-          "Personne d'autre dans cette entreprise ne suit l'athlète de ce cycle",
-        );
+        throw new BadRequestException(refusal("plan.noOtherCoach"));
       }
       const coachIds = new Set(
         organizations.flatMap((organization) => organization.coaches.map((coach) => coach.coachId)),
       );
       if (openedCoaches.some((change) => !coachIds.has(change.coachId))) {
-        throw new BadRequestException("Ce Coach ne suit pas l'athlète de ce cycle");
+        throw new BadRequestException(refusal("plan.coachNotFollowing"));
       }
     }
 

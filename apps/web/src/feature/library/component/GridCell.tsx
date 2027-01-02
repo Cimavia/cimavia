@@ -134,11 +134,12 @@ function TextCell({
  * à chaque frappe ferait remonter des durées intermédiaires que personne n'a voulues.
  */
 function DurationCell(props: Readonly<GridCellProps>) {
+  const { i18n } = useTranslation();
   return (
     <DraftCell
       {...props}
       parse={parseTrainingDuration}
-      format={formatTrainingDuration}
+      format={(seconds) => formatTrainingDuration(seconds, i18n.language)}
       refusedKey="library.builder.grid.durationInvalid"
     />
   );
