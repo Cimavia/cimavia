@@ -9,6 +9,8 @@ import { type CatalogParams, renderText } from "./util/text-catalog.util";
  */
 const MESSAGES = {
   "access.citedTwice": "Un élément ne peut pas être cité deux fois.",
+  "access.coachCitedTwice": "Un Coach ne peut pas être cité deux fois.",
+  "access.companyCitedTwice": "Une entreprise ne peut pas être citée deux fois.",
   "access.noChange": "Aucun changement à appliquer.",
   "block.onePerNeedsSlots":
     "« Un seul par… » demande au moins autant de bips ou d'intervalles que d'exercices.",
@@ -27,6 +29,7 @@ const MESSAGES = {
   "exercise.imageFormat": "Une image de consigne doit être au format PNG, JPEG ou WebP.",
   "grid.duplicateColumn": "Deux colonnes ne peuvent pas partager le même identifiant.",
   "grid.duplicateRow": "Deux lignes ne peuvent pas partager le même identifiant.",
+  "grid.invalidValue": "Cette valeur ne convient pas à sa colonne.",
   "grid.unknownMetric": "Cette colonne référence une métrique introuvable.",
   "grid.valueWithoutColumn": "Une ligne porte une valeur pour une colonne inexistante.",
   "invoice.period": "Période attendue au format YYYY-MM",
@@ -47,6 +50,8 @@ const MESSAGES = {
     "Deux exercices d'une séance ne peuvent pas partager la même clé.",
   "session.exerciseKeptOnce":
     "Un exercice de la séance-type ne peut être gardé ou remplacé qu'une fois.",
+  "session.tooManyBlocks": ({ max }: { max: number }) =>
+    `Une séance ne peut pas dépasser ${max} blocs.`,
   "session.tooManyExercises": ({ max }: { max: number }) =>
     `Une séance ne peut pas dépasser ${max} exercices.`,
   "structure.lockedSetting":

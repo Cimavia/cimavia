@@ -3,6 +3,7 @@ import { NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { en } from "./locale/en";
 import { fr } from "./locale/fr";
+import { schemaEn } from "./locale/schema.en";
 import { refusal, refusalText } from "./refusal";
 
 describe("refusal (#936)", () => {
@@ -54,5 +55,13 @@ describe("refusal (#936)", () => {
     );
 
     expect(same).toEqual([]);
+
+    // Le français d'un message de schéma n'est lisible que rendu, par `schemaMessage`.
+    const french = schemaMessage as (key: string, params: unknown) => string;
+    const sameSchema = Object.entries(schemaEn)
+      .filter(([key, entry]) => text(entry) === french(key, params))
+      .map(([key]) => key);
+
+    expect(sameSchema).toEqual([]);
   });
 });

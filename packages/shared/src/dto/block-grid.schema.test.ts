@@ -130,7 +130,11 @@ describe("gridValueIssues", () => {
 
   it("signale à sa cellule du texte dans une colonne numérique", () => {
     expect(gridValueIssues(gridOf([reps], [6], ["beaucoup"]), [])).toEqual([
-      { rowId: "row_1", metricId: reps.id, message: expect.any(String) },
+      {
+        rowId: "row_1",
+        metricId: reps.id,
+        message: "Cette valeur ne convient pas à sa colonne.",
+      },
     ]);
   });
 

@@ -211,15 +211,13 @@ function refineReferencePlaces(
   }
 }
 
-const TOO_MANY_BLOCKS = `Une séance ne peut pas dépasser ${SESSION_MAX_BLOCKS} blocs.`;
-
 export const sessionBlocksSchema = z
   .array(sessionBlockSchema)
-  .max(SESSION_MAX_BLOCKS, TOO_MANY_BLOCKS)
+  .max(SESSION_MAX_BLOCKS, schemaMessage("session.tooManyBlocks", { max: SESSION_MAX_BLOCKS }))
   .superRefine(refineBlocks);
 
 export const scheduledSessionBlocksSchema = z
   .array(scheduledSessionBlockSchema)
-  .max(SESSION_MAX_BLOCKS, TOO_MANY_BLOCKS)
+  .max(SESSION_MAX_BLOCKS, schemaMessage("session.tooManyBlocks", { max: SESSION_MAX_BLOCKS }))
   .superRefine(refineBlocks)
   .superRefine(refineReferencePlaces);

@@ -165,7 +165,11 @@ function cellIssues(
   valueSchema: z.ZodType<MetricValue>,
 ): GridValueIssue[] {
   return grid.rows.flatMap((row) => {
-    const parsed = valueSchema.safeParse(row.values[metric.id] ?? null);
+    // Le message de repli est le nôtre : celui de Zod, en anglais et technique, irait tel quel
+    // jusqu'au Coach. Un schéma qui écrit le sien (palier inconnu, durée trop longue) le garde.
+    const parsed = valueSchema.safeParse(row.values[metric.id] ?? null, {
+      error: () => schemaMessage("grid.invalidValue"),
+    });
     if (parsed.success) return [];
     return [
       {

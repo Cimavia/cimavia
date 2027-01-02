@@ -3,6 +3,8 @@ import type { CatalogIn, SchemaMessages } from "@cmv/shared";
 /** L'anglais des messages écrits par les schémas partagés, dont `@cmv/shared` porte le français. */
 export const schemaEn: CatalogIn<SchemaMessages> = {
   "access.citedTwice": "An item can't be listed twice.",
+  "access.coachCitedTwice": "A Coach can't be listed twice.",
+  "access.companyCitedTwice": "A company can't be listed twice.",
   "access.noChange": "There are no changes to apply.",
   "block.onePerNeedsSlots":
     "“Only one per…” needs at least as many beeps or intervals as there are exercises.",
@@ -20,6 +22,7 @@ export const schemaEn: CatalogIn<SchemaMessages> = {
   "exercise.imageFormat": "An image in the instructions must be a PNG, JPEG or WebP file.",
   "grid.duplicateColumn": "Two columns can't share the same identifier.",
   "grid.duplicateRow": "Two rows can't share the same identifier.",
+  "grid.invalidValue": "This value doesn't suit its column.",
   "grid.unknownMetric": "This column refers to a metric that can't be found.",
   "grid.valueWithoutColumn": "A row has a value for a column that doesn't exist.",
   "invoice.period": "The period must be in the YYYY-MM format",
@@ -39,6 +42,8 @@ export const schemaEn: CatalogIn<SchemaMessages> = {
   "session.duplicateExerciseKey": "Two exercises in a session can't share the same key.",
   "session.exerciseKeptOnce":
     "An exercise from the template session can only be kept or replaced once.",
+  "session.tooManyBlocks": ({ max }: { max: number }) =>
+    `A session can't have more than ${max} blocks.`,
   "session.tooManyExercises": ({ max }: { max: number }) =>
     `A session can't have more than ${max} exercises.`,
   "structure.lockedSetting": "This setting is greyed out by the other answers: it can't be chosen.",

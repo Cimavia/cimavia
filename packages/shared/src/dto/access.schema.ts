@@ -140,12 +140,12 @@ export const changeAccessSchema = z
     changes: changeList(
       organizationChangeSchema,
       (change) => change.organizationId,
-      "Une entreprise ne peut pas être citée deux fois.",
+      schemaMessage("access.companyCitedTwice"),
     ),
     coachChanges: changeList(
       coachChangeSchema,
       (change) => change.coachId,
-      "Un Coach ne peut pas être cité deux fois.",
+      schemaMessage("access.coachCitedTwice"),
     ),
   })
   .strict()
