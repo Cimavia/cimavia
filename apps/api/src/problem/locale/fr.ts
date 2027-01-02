@@ -29,7 +29,11 @@ export const fr = {
     `${param} : « coach » ou « athlete » attendu`,
   "capability.asRequired": ({ param }: { param: string }) =>
     `${param} requis : ce compte porte les deux capacités, préciser « coach » ou « athlete »`,
+  "capability.athleteOnly": "Cette action est réservée aux athlètes",
+  "capability.coachOnly": "Cette action est réservée aux Coachs",
+  "capability.coachOrAthleteOnly": "Cette action est réservée aux Coachs et aux athlètes",
   "capability.company": "un compte Entreprise ne coache ni ne s'entraîne",
+  "capability.companyOnly": "Cette action est réservée aux comptes Entreprise",
   "company.alreadyAthlete": "Tu es déjà athlète de cette entreprise",
   "company.alreadyMember": "Tu es déjà membre de cette entreprise",
   "company.athleteAlreadyFollowed": "Cet athlète est déjà suivi par ton entreprise",

@@ -25,7 +25,11 @@ export const en: CatalogIn<typeof fr> = {
     `${param}: expected “coach” or “athlete”`,
   "capability.asRequired": ({ param }: { param: string }) =>
     `${param} required: this account has both roles, specify “coach” or “athlete”`,
+  "capability.athleteOnly": "Only athletes can do this",
+  "capability.coachOnly": "Only Coaches can do this",
+  "capability.coachOrAthleteOnly": "Only Coaches and athletes can do this",
   "capability.company": "a Company account neither coaches nor trains",
+  "capability.companyOnly": "Only Company accounts can do this",
   "company.alreadyAthlete": "You're already an athlete in this company",
   "company.alreadyMember": "You're already a member of this company",
   "company.athleteAlreadyFollowed": "Your company already coaches this athlete",

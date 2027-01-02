@@ -2,8 +2,10 @@ import type { Capabilities } from "@cmv/shared";
 import { BadRequestException, type ExecutionContext, ForbiddenException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { describe, expect, it } from "vitest";
+import { refusal } from "../../problem/refusal";
 import {
   ExercisesNoCapability,
+  missingCapability,
   NO_CAPABILITY,
   RequireCapability,
   requiredCapabilityOf,
@@ -71,8 +73,18 @@ describe("capacité exercée par une route", () => {
   it("?as= est honoré si le compte porte la capacité, refusé sinon", () => {
     expect(resolveExercisedCapability("either", BOTH, "athlete")).toBe("athlete");
     expect(() => resolveExercisedCapability("either", COACH, "athlete")).toThrow(
-      ForbiddenException,
+      new ForbiddenException(refusal("capability.athleteOnly")),
     );
+  });
+
+  it.each([
+    ["coach", "Cette action est réservée aux Coachs"],
+    ["athlete", "Cette action est réservée aux athlètes"],
+    ["company", "Cette action est réservée aux comptes Entreprise"],
+    ["either", "Cette action est réservée aux Coachs et aux athlètes"],
+  ] as const)("le refus d'une route « %s » dit à qui elle est réservée", (required, message) => {
+    expect(missingCapability(required)).toBeInstanceOf(ForbiddenException);
+    expect(missingCapability(required).message).toBe(message);
   });
 
   it("une seule capacité s'impose quand ?as= est absent", () => {

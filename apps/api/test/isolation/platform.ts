@@ -87,6 +87,13 @@ describe("Langue des refus (#936)", () => {
     expect(res.body.detail).toBe(detail);
   });
 
+  it("dit à qui la route est réservée quand le compte n'a pas la capacité", async () => {
+    const res = await coach.get("/me/plans").set("Accept-Language", "en");
+
+    expect(res.status).toBe(403);
+    expect(res.body.detail).toBe("Only athletes can do this");
+  });
+
   it("traduit les erreurs de champ, celle de Zod et la nôtre", async () => {
     const res = await coach
       .post("/plans")

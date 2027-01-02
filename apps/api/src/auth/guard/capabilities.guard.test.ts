@@ -36,4 +36,11 @@ describe("CapabilitiesGuard — ordre des gardes", () => {
   it("laisse passer le coach que l'AuthGuard a posé", () => {
     expect(guard.canActivate(contextWith({ isCoach: true, isAthlete: false }))).toBe(true);
   });
+
+  // Une capacité retirée depuis un autre appareil : sans texte, l'écran affichait « Forbidden ».
+  it("dit à qui la route est réservée", () => {
+    expect(() => guard.canActivate(contextWith({ isCoach: false, isAthlete: true }))).toThrow(
+      "Cette action est réservée aux Coachs",
+    );
+  });
 });
