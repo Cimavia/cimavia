@@ -307,7 +307,7 @@ function leafKeys(node, prefix = "") {
  * Le jour où `en.json` arrive (#87) il ne doit PAS passer ici : le contrôle est branché sur les
  * seuls catalogues `fr.json`.
  */
-const VOUVOIEMENT = /(?<!\p{L})(?:vous|votre|vos|veuillez)(?!\p{L})/giu;
+const VOUVOIEMENT = /(?<!\p{L})(?:vous|votre|vos|vôtres?|veuillez)(?!\p{L})/giu;
 const IMPERATIF = /(?<!\p{L})\p{L}+ez(?!\p{L})/giu;
 
 // Les mots en -ez qui ne sont pas des verbes. À compléter, jamais à contourner.

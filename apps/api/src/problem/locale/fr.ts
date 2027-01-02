@@ -21,7 +21,7 @@ export const fr = {
     "Ta photo de profil vient d'être changée depuis un autre appareil : vérifie-la, puis réessaie si besoin",
   "account.tooManyAttempts": "Trop d'essais : réessaie plus tard",
   "account.wrongPassword": "Mot de passe incorrect",
-  "athlete.notYours": "Athlète introuvable parmi les vôtres",
+  "athlete.notYours": "Athlète introuvable parmi les tiens",
   "athlete.unknown": "Athlète inconnu",
   "capability.activeAthletes": "Des athlètes sont encore rattachés à ce coach",
   "capability.activeCoach": "Cet athlète est encore rattaché à un coach",
