@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -19,6 +19,19 @@ function maestroPath(): string {
   return existsSync(installed) ? installed : "maestro";
 }
 
+/** Ce que Maestro écrit quand la liaison adb tombe sous lui ; `dadb` est son client adb. */
+const LINK_LOST =
+  /DeviceServerDiedException|device offline|device '[^']+' not found|is not connected|at dadb\./;
+
+/**
+ * Dit si le flux a échoué parce que la liaison adb est tombée. Sa sortie ne le montre pas toujours :
+ * elle s'arrête au milieu d'une étape, comme si l'écran était en faute. Son journal, lui, le nomme.
+ */
+function lostLink(debugDir: string, output: string): boolean {
+  const log = join(debugDir, "maestro.log");
+  return LINK_LOST.test(output) || (existsSync(log) && LINK_LOST.test(readFileSync(log, "utf8")));
+}
+
 /**
  * Joue un flux Maestro (`e2e/flows/<flow>`) sur l'appareil. `vars` lui passe les comptes du seed
  * et les libellés du catalogue : un flux n'écrit aucun texte en dur.
@@ -35,10 +48,11 @@ export async function runFlow(
   vars: Record<string, string>,
   signal: AbortSignal,
 ): Promise<void> {
+  const debugDir = testInfo.outputPath("maestro");
   const args = [
     "--no-ansi",
     "test",
-    `--debug-output=${testInfo.outputPath("maestro")}`,
+    `--debug-output=${debugDir}`,
     "--flatten-debug-output",
     ...Object.entries({ APP_ID, ...vars }).flatMap(([key, value]) => ["-e", `${key}=${value}`]),
     join(FLOWS_DIR, flow),
@@ -56,6 +70,10 @@ export async function runFlow(
     });
   } catch (error) {
     const { stdout, stderr } = error as { stdout?: string; stderr?: string };
-    throw new Error(`Maestro — ${flow} :\n${stdout ?? ""}\n${stderr ?? ""}`);
+    const output = `${stdout ?? ""}\n${stderr ?? ""}`;
+    const cause = lostLink(debugDir, output)
+      ? "liaison adb coupée, le parcours n'est pas en cause"
+      : "échec du parcours";
+    throw new Error(`Maestro — ${flow} (${cause}) :\n${output}`);
   }
 }
