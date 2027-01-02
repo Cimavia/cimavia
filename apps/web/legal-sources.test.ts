@@ -2,10 +2,10 @@ import { LEGAL_DOCUMENTS, LEGAL_LOCALES, Locale, required } from "@cmv/shared";
 import { describe, expect, it } from "vitest";
 import { type LegalSource, legalTitle, readLegalSources } from "./legal-pages";
 
-/** « 30 décembre 2026 » et « 30 December 2026 » → `2026-12-30`, selon la langue du document. */
+/** « 1er janvier 2027 », « 30 décembre 2026 » et « 30 December 2026 » → `2026-12-30`, selon la langue du document. */
 function updatedOn({ locale, fragment }: LegalSource): string {
   const [, day, name, year] = required(
-    /class="updated">[^<]*?(\d{1,2}) (\p{L}+) (\d{4})</u.exec(fragment),
+    /class="updated">[^<]*?(\d{1,2})(?:er)? (\p{L}+) (\d{4})</u.exec(fragment),
     "date de mise à jour",
   );
   const monthName = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
