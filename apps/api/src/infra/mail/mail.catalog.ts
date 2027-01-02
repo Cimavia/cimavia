@@ -13,7 +13,8 @@ import { fr } from "./locale/fr";
  * laissée passer jusqu'au premier envoi.
  *
  * **Chaque texte part dans la langue de son destinataire**, `User.locale`, que l'inscription
- * prend à l'appareil et que l'écran de compte règle (#88).
+ * prend à l'appareil et que l'écran de compte règle (#88). Seule exception, l'invitation part dans
+ * celle de l'inviteur (#951) : l'invité n'a pas encore de compte.
  *
  * **Aucune couleur dans le rendu**, et ce n'est pas un oubli : la règle dure n°3 interdit tout
  * `#xxxxxx` hors `@cmv/tokens`, un client mail ne lit aucune classe Tailwind, et la palette est
