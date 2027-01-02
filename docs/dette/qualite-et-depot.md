@@ -1289,8 +1289,13 @@ liste des domaines vivent dans l'index.
 > rangée à côté de l'APK refuse d'installer une build faite pour un autre worktree. Le lien est
 > **reposé avant chaque flux** ([#899](https://github.com/Cimavia/cimavia/issues/899)) : il vit avec
 > la connexion adb, que l'émulateur du runner perd parfois en cours de suite, et tous les parcours
-> suivants échouaient alors sur l'écran de connexion. Une coupure en plein flux fait encore échouer
-> cet essai, mais son retry repart avec un lien neuf.
+> suivants échouaient alors sur l'écran de connexion. Une coupure en plein flux fait échouer cet
+> essai. Elle vient de l'émulateur, qui ferme sa liaison adb **par rafales**, toutes les 14 à 20 s
+> pendant environ une minute, sans option connue pour l'en empêcher
+> ([même constat ailleurs](https://github.com/alexberardi/jarvis-server/pull/477)). Une relance
+> immédiate repartait au milieu et tombait à son tour : elle attend désormais que la liaison ait
+> tenu 30 s, et la CI en accorde deux. Le nettoyage final attend lui aussi le retour de l'appareil,
+> et l'erreur dit si c'est la liaison ou le parcours qui a lâché.
 >
 > **Le fuseau de l'appareil est posé**, et remis après la suite : la séance « du jour » est datée
 > à Paris par le seed, l'app la cherche dans le jour de l'appareil, et un émulateur neuf est à GMT.
